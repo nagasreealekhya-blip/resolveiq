@@ -14,7 +14,20 @@ async function ensureUser(email:string, pw:string, first:string, last:string, ro
   await db.userRole.upsert({where:{userId_roleId:{userId:u.id,roleId:r.id}},update:{},create:{userId:u.id,roleId:r.id}});
   return u;
 }
+// Production guard: never seed well-known demo passwords when NODE_ENV=production.
+// Set SEED_ADMIN_PASSWORD (and rotate the other demo accounts immediately after first login),
+// or seed in development only. Demo defaults below are development-only by design.
+const DEMO_PASSWORDS = ["Admin@12345","Manager@123","Agent@12345","Employee@123"];
+function assertSafeSeedEnv(){
+  const configured = [process.env.SEED_ADMIN_PASSWORD, process.env.SEED_MANAGER_PASSWORD, process.env.SEED_AGENT_PASSWORD, process.env.SEED_EMPLOYEE_PASSWORD].filter(Boolean) as string[];
+  if(process.env.NODE_ENV==="production"){
+    if(!process.env.SEED_ADMIN_PASSWORD) throw new Error("SEED_ADMIN_PASSWORD is required in production (refusing demo default)");
+    if(configured.some(p=>DEMO_PASSWORDS.includes(p))) throw new Error("Demo seed password detected in production env — set strong unique passwords");
+    console.warn("Production seed: rotate ALL seeded demo-account passwords immediately after first login.");
+  }
+}
 async function main(){
+  assertSafeSeedEnv();
   for(const p of ALL.filter(p=>p!=="*")) await db.permission.upsert({where:{code:p},update:{},create:{code:p,resource:p.split(":")[0]}});
   for(const [name,perms] of Object.entries(PERMS)){
     const role = await db.role.upsert({where:{name},update:{},create:{name}});
@@ -24,10 +37,10 @@ async function main(){
   }
   const adminPw = process.env.SEED_ADMIN_PASSWORD || "Admin@12345";
   const admin = await ensureUser(process.env.SEED_ADMIN_EMAIL||"admin@resolveiq.local", adminPw, "System","Admin","SUPER_ADMIN");
-  const manager = await ensureUser("manager@resolveiq.local","Manager@123","Maya","Manager","MANAGER");
-  const agent = await ensureUser("agent@resolveiq.local","Agent@12345","Alex","Agent","AGENT");
-  const agent2 = await ensureUser("agent2@resolveiq.local","Agent@12345","Priya","Support","AGENT");
-  const emp = await ensureUser("employee@resolveiq.local","Employee@123","Emma","Employee","EMPLOYEE");
+  const manager = await ensureUser("manager@resolveiq.local",process.env.SEED_MANAGER_PASSWORD||"Manager@123","Maya","Manager","MANAGER");
+  const agent = await ensureUser("agent@resolveiq.local",process.env.SEED_AGENT_PASSWORD||"Agent@12345","Alex","Agent","AGENT");
+  const agent2 = await ensureUser("agent2@resolveiq.local",process.env.SEED_AGENT_PASSWORD||"Agent@12345","Priya","Support","AGENT");
+  const emp = await ensureUser("employee@resolveiq.local",process.env.SEED_EMPLOYEE_PASSWORD||"Employee@123","Emma","Employee","EMPLOYEE");
   const team = await db.team.upsert({where:{name:"Service Desk"},update:{},create:{name:"Service Desk",description:"Frontline IT support",managerId:manager.id}});
   for(const [u,r] of [[agent,"AGENT"],[agent2,"AGENT"],[manager,"MANAGER"]] as const)
     await db.teamMember.upsert({where:{teamId_userId:{teamId:team.id,userId:u.id}},update:{},create:{teamId:team.id,userId:u.id,roleInTeam:r}});

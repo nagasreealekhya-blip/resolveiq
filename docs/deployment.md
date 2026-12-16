@@ -3,4 +3,14 @@ Local: see installation.md. Containers: `docker build -f apps/api/Dockerfile -t 
 
 ## Docker verification (Windows, this host)
 Docker Desktop is installed per-user at `%LOCALAPPDATA%\Programs\DockerDesktop` (CLI may not be on PATH service). Start via that exe; first startup can take several minutes (WSL2 backend init). Local PostgreSQL already occupies port 5432 — for container tests use alternate host ports, e.g. `docker run -d --name riq-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=resolveiq_fresh -p 5433:5432 -v riq-pgdata:/var/lib/postgresql/data postgres:16-alpine` and point a *copy* of DATABASE_URL at 5433 for push/seed verification. Never point test commands at the primary `resolveiq_fresh`/`resolveiq` databases with destructive flags.
+## Production-readiness checklist
+- [ ] Secrets: strong `JWT_SECRET` ≥32 chars (enforced at startup in production); seed refuses known demo passwords in production (`SEED_ADMIN_PASSWORD` required, `SEED_*_PASSWORD` for other demo accounts — rotate all after first login). Never commit `.env`.
+- [ ] HTTPS in front of the API so `Secure` cookies (auto-enabled when `NODE_ENV=production`) work; verify login cookie flags after TLS termination.
+- [ ] Migrations: run `db:generate` → `db:migrate deploy` (or `db:push` on a fresh DB) → `db:seed` with production env; test restore from backup before first real use.
+- [ ] Backups: `node scripts/backup-db.mjs [dir]` (pg_dump custom format; restore with `pg_restore -d <db> <file>`); schedule + keep off-host copies. Backups dir is gitignored — never commit dumps.
+- [ ] Monitoring: poll `GET /api/v1/health` (public, reports DB up/down); alert on non-200. Application logs go to stdout (Nest logger) — ship to your platform log drain.
+- [ ] SMTP: set `SMTP_*` env and send one test mail (password-reset flow) before relying on email; local-sink protocol test only proves the adapter (`scripts/smtp-sink-test.mjs`).
+- [ ] AI: keep `OLLAMA_*` local-only (never expose Ollama publicly); heuristic fallback is the verified operating mode on slow CPUs.
+- [ ] Load expectations: measured @100 concurrency (mixed APIs, 1 machine) p95 ≈2.26s, 0 errors — re-measure on target hardware before promising capacity.
+
 Verification outcome (2026-12-16, this host): **BLOCKED — WSL2 not installed.** Docker Desktop (per-user install) was started; backend processes ran but the engine never responded to the CLI (repeated `docker ps`/`docker info` hangs >45–120s). Root cause confirmed: `wsl --status` → "The Windows Subsystem for Linux is not installed". Fix (admin PowerShell, then reboot): `wsl --install` → restart → launch Docker Desktop → `docker ps`. Container/migration/seed verification must be re-run after that; compose files + Dockerfiles are committed and unchanged. Local native PostgreSQL path (used for all verified tests) is unaffected.

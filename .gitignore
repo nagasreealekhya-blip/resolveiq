@@ -50,3 +50,5 @@ apps/api/storage/
 storage/
 test-results/
 playwright-report/
+
+backups/
