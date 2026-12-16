@@ -22,7 +22,7 @@ corepack pnpm --filter @apps/api db:seed
 corepack pnpm --filter @apps/api dev:server   # http://localhost:4000/api/v1 (docs: /api/docs)
 corepack pnpm --filter @apps/web dev:app      # http://localhost:3000
 ```
-Docker alternative: `docker compose up -d db` then same commands. Full guide: `docs/installation.md`. Troubleshooting: pnpm not found → use `corepack pnpm`; port in use → change PORT / kill node; DB auth → check pg password in DATABASE_URL.
+Docker alternative: `docker compose up -d db` then same commands. Full stack (db + api + web): `docker compose build api web`, `docker compose up -d db`, push schema + seed in a one-off api container, then `docker compose up -d api web` — see `docs/deployment.md`. Full guide: `docs/installation.md`. Troubleshooting: pnpm not found → use `corepack pnpm`; port in use → change PORT / kill node; DB auth → check pg password in DATABASE_URL.
 
 ## Demo accounts (seed)
 | Email | Password | Role |
@@ -42,7 +42,7 @@ corepack pnpm --filter @apps/api build    # tsc
 corepack pnpm --filter @apps/web build    # next build
 node scripts/load-test.mjs                # measured load smoke (25 conc.)
 ```
-Playwright spec in tests/e2e (requires browser download; not executed in the ₹0 sandbox build — see docs/IMPLEMENTATION_STATUS.md).
+Playwright E2E in `tests/e2e` (Chromium installed; 11/11 passed — see `docs/testing.md` and `docs/IMPLEMENTATION_STATUS.md`).
 
 ## API / Security / Deployment
 Swagger: http://localhost:4000/api/docs · Security checklist: `docs/security.md` · Deployment: `docs/deployment.md`
@@ -78,4 +78,4 @@ Captured from the running app with Playwright (`node scripts/screenshots.mjs`):
 - Email: configurable SMTP adapter (`SMTP_*` env, templates, 3-attempt retry, no-op when unconfigured) wired to password-reset + optional notification emails; unit-tested via stream transport.
 - SLA holidays: `Holiday` model + `/sla/holidays` CRUD + seed; business-hours calc skips weekends **and holidays** (unit-tested).
 - Authenticated load (mixed incidents/analytics/KB/notifications): 25/50/100 concurrency ×300 → **0 errors**; @100 after optimization ~111 rps, p50 558ms p95 2257ms; analytics avg 2091→1504ms after groupBy/slim-list fixes. Bottleneck remains analytics on larger datasets.
-- Docker: see docs/deployment.md verification notes.
+- Docker compose stack (db + api + web): built and booted successfully on alternate host ports — `/api/v1/health` 200 `database:up`, login 201, web `/login` 200 (see docs/deployment.md).

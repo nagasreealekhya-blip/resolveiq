@@ -1,5 +1,7 @@
 FROM node:22-alpine
 WORKDIR /repo
+# Prisma engines require OpenSSL on Alpine (runtime + generate-time detection)
+RUN apk add --no-cache openssl
 RUN corepack enable
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* ./
 COPY apps/api/package.json apps/api/
@@ -11,4 +13,5 @@ COPY prisma prisma
 COPY apps/api apps/api
 RUN pnpm --filter @apps/api db:generate && pnpm --filter @apps/api build
 EXPOSE 4000
-CMD ["sh","-c","pnpm --filter @apps/api db:push && pnpm --filter @apps/api start"]
+# Schema changes are a separately controlled deployment step (db:push/migrate against a verified DATABASE_URL) — never auto-run at container startup.
+CMD ["node","apps/api/dist/main.js"]

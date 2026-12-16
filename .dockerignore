@@ -1,0 +1,14 @@
+.git
+**/node_modules
+apps/api/dist
+apps/web/.next
+**/.env
+**/.env.local
+backups
+apps/api/storage
+storage
+test-results
+playwright-report
+*.dump
+*.sql
+docs/screenshots

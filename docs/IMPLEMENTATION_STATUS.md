@@ -1,5 +1,5 @@
 # Implementation Status
-Updated: Phase 20 verification pending execution results (see README Final Report).
+Updated: 2026-12-16 — all 20 phases complete; Phase 20 verification, hardening round and Docker compose stack verification recorded below and in README.
 
 | Phase | Area | Status |
 1 Environment inspection | Done — Node 24.18, npm 11.16, PG16 running, Ollama qwen3.5:9b present, Docker daemon off, pnpm via corepack (9.0.0 pinned)
@@ -33,6 +33,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Security regression script 11/11 PASS (CSRF origin 403 new, refresh reuse 401, IDOR 403, RBAC 403, SQLi probe, transitions). Fixes: parameterized full-text query, upload ext↔mime check, prod JWT_SECRET ≥32.
 - Authenticated load @25/50/100×300: 0 errors all levels; analytics optimized (avg @100: 2091→1504ms).
 - Docker: attempted — **blocked, WSL2 not installed on this host** (`wsl --status` confirms); Docker Desktop backend starts but engine/CLI hang. Exact remedy + re-verification steps in docs/deployment.md. Not claimed as verified.
+
+## Docker compose stack (2026-12-16, verified)
+- Docker engine became available on this host (Docker Server 29.10.1; earlier block was missing WSL2).
+- Compose stack updated: `db` (healthcheck + env parameterised), `api`, `web` services; `api` image installs `openssl` (Prisma engines on Alpine) and never auto-runs `db:push` at startup; `web` bakes `NEXT_PUBLIC_API_URL` at build time via build-arg; `.dockerignore` added at root, `apps/api`, `apps/web`.
+- Verified on alternate host ports (DB 55433, API 4400, WEB 3300; native services untouched): `docker compose config` OK; `docker compose build api web` OK; `docker compose up -d db` healthy; one-off api container `db:push` + seed with `SEED_ADMIN_PASSWORD` (prod guard) OK; `docker compose up -d api web` → `/api/v1/health` 200 `database:up`; `POST /api/v1/auth/login` 201; web `/login` 200; `docker compose down -v` cleanup.
 
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
