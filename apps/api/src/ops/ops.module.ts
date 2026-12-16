@@ -2,7 +2,7 @@ import { Module, Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, 
 import { ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "../prisma.service";
 import { Permissions, CurrentUser, JwtUser, isManager, isAdmin } from "../common/auth";
-import { pagination, paged, AuditService, NotificationService, slaDeadlines } from "../common/helpers";
+import { pagination, paged, AuditService, NotificationService, slaDeadlines, upcomingHolidayKeys } from "../common/helpers";
 
 const srInclude={requester:{select:{id:true,firstName:true,lastName:true,email:true}},approver:{select:{id:true,firstName:true,lastName:true}},assignee:{select:{id:true,firstName:true,lastName:true}},team:true,approvals:{include:{approver:true}}};
 @ApiTags("service-requests") @Controller("service-requests") class SrController {
@@ -77,12 +77,23 @@ const srInclude={requester:{select:{id:true,firstName:true,lastName:true,email:t
     const ok=all.filter(i=>i.resolvedAt&&i.resolutionDueAt&&i.resolvedAt<=i.resolutionDueAt).length;
     return {resolvedWithDeadline:due,withinDeadline:ok,compliance:due?+(ok/due*100).toFixed(2):100};
   }
+  @Get("holidays") @Permissions("sla:read","incidents:read")
+  async holidays(){ return this.db.holiday.findMany({orderBy:{date:"asc"}}); }
+  @Post("holidays") @Permissions("sla:manage")
+  async createHoliday(@Body() dto:any,@CurrentUser() u:JwtUser,@Req() req:any){
+    const h=await this.db.holiday.create({data:{date:new Date(dto.date),name:dto.name,region:dto.region||process.env.SLA_REGION||"IN"}});
+    await this.audit.log(u.sub,"HOLIDAY_CREATED","Holiday",h.id,{date:dto.date,name:dto.name},req); return h;
+  }
+  @Patch("holidays/:id") @Permissions("sla:manage")
+  async updateHoliday(@Param("id") id:string,@Body() dto:any){ return this.db.holiday.update({where:{id},data:{...(dto.date?{date:new Date(dto.date)}:{}),name:dto.name,region:dto.region}}); }
+  @Delete("holidays/:id") @Permissions("sla:manage")
+  async deleteHoliday(@Param("id") id:string){ await this.db.holiday.delete({where:{id}}); return {success:true}; }
   @Post("recalculate/:incidentId") @Permissions("sla:manage","incidents:update")
   async recalc(@Param("incidentId") id:string){
     const inc=await this.db.incident.findUnique({where:{id}}); if(!inc) throw new NotFoundException();
     const policy=inc.slaPolicyId?await this.db.sLAPolicy.findUnique({where:{id:inc.slaPolicyId}}):null;
     if(!policy) throw new BadRequestException("No SLA policy on incident");
-    return this.db.incident.update({where:{id},data:slaDeadlines(policy,inc.createdAt)});
+    return this.db.incident.update({where:{id},data:slaDeadlines(policy,inc.createdAt,await upcomingHolidayKeys(this.db,inc.createdAt))});
   }
 }
 
@@ -101,7 +112,7 @@ const srInclude={requester:{select:{id:true,firstName:true,lastName:true,email:t
   async fulltext(@Query() q:any){
     if(!q.q) return [];
     try{
-      return await this.db.$queryRawUnsafe(`SELECT id,title,summary,views,"helpfulCount" FROM "KnowledgeArticle" WHERE status='PUBLISHED' AND to_tsvector('english', title||' '||body) @@ plainto_tsquery('english', $1) ORDER BY views DESC LIMIT 20`, q.q);
+      return await this.db.$queryRaw`SELECT id,title,summary,views,"helpfulCount" FROM "KnowledgeArticle" WHERE status='PUBLISHED' AND to_tsvector('english', title||' '||body) @@ plainto_tsquery('english', ${q.q}) ORDER BY views DESC LIMIT 20`;
     }catch{ return this.list({search:q.q,limit:20},{} as any); }
   }
   @Get("categories") @Permissions("kb:read") async cats(){ return this.db.knowledgeCategory.findMany({include:{_count:{select:{articles:true}}}}); }

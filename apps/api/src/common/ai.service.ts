@@ -31,7 +31,8 @@ export function heuristicClassify(text:string){
     const ctrl=new AbortController(); const to=setTimeout(()=>ctrl.abort(),timeout);
     try{
       const r=await fetch(url,{method:"POST",signal:ctrl.signal,headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({model:process.env.OLLAMA_MODEL||"qwen3.5:9b",stream:false,format:"json",
+        body:JSON.stringify({model:process.env.OLLAMA_MODEL||"qwen3.5:9b",stream:false,format:"json",keep_alive:"10m",
+          options:{temperature:0.2,num_predict:150,num_ctx:1024},
           messages:[{role:"system",content:"You are an IT ITSM classifier. Respond only with JSON matching the requested schema."},{role:"user",content:prompt}]})});
       if(!r.ok) return null; const j:any=await r.json(); return j?.message?.content||null;
     }catch{ return null; } finally{ clearTimeout(to); }

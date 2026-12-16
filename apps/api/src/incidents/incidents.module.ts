@@ -4,9 +4,11 @@ import { ApiTags } from "@nestjs/swagger";
 import * as fs from "fs"; import * as path from "path"; import * as crypto from "crypto";
 import { PrismaService } from "../prisma.service";
 import { Permissions, CurrentUser, JwtUser, isAdmin, isManager, isAgent } from "../common/auth";
-import { pagination, paged, TRANSITIONS, slaDeadlines, AuditService, NotificationService } from "../common/helpers";
+import { pagination, paged, TRANSITIONS, slaDeadlines, AuditService, NotificationService, upcomingHolidayKeys } from "../common/helpers";
 
 const incInclude={category:true,reporter:{select:{id:true,firstName:true,lastName:true,email:true}},assignee:{select:{id:true,firstName:true,lastName:true,email:true}},team:true,problem:true,slaPolicy:true,comments:{include:{author:{select:{id:true,firstName:true,lastName:true}}}} ,attachments:true,_count:{select:{comments:true,attachments:true}}};
+// Slimmer include for list endpoints (detail uses incInclude): avoids loading every comment/attachment per row.
+const incListInclude={category:true,reporter:{select:{id:true,firstName:true,lastName:true,email:true}},assignee:{select:{id:true,firstName:true,lastName:true,email:true}},team:true,problem:true,slaPolicy:true,_count:{select:{comments:true,attachments:true}}};
 async function assertAccess(db:PrismaService,u:JwtUser,id:string){
   const inc=await db.incident.findFirst({where:{id,deletedAt:null}}); if(!inc) throw new NotFoundException("Incident not found");
   if(isAdmin(u)||isManager(u)) return inc;
@@ -38,13 +40,13 @@ async function findPolicy(db:PrismaService,priority:string,categoryId?:string){
     if(q.overdue==="true") where.resolutionDueAt={lt:new Date()};
     if(q.dateFrom||q.dateTo) where.createdAt={...(q.dateFrom?{gte:new Date(q.dateFrom)}:{}),...(q.dateTo?{lte:new Date(q.dateTo)}:{})};
     const order:any={}; const s=(q.sort||"createdAt").replace("-",""); order[s]=q.sort?.startsWith("-")?"desc":"asc";
-    const [data,total]=await Promise.all([this.db.incident.findMany({where,skip,take,orderBy:order,include:incInclude}),this.db.incident.count({where})]);
+    const [data,total]=await Promise.all([this.db.incident.findMany({where,skip,take,orderBy:order,include:incListInclude}),this.db.incident.count({where})]);
     return paged(data,total,page,limit);
   }
   @Post() @Permissions("incidents:create")
   async create(@Body() dto:any,@CurrentUser() u:JwtUser,@Req() req:any){
     const policy=await findPolicy(this.db,dto.priority||"MEDIUM",dto.categoryId);
-    const now=new Date(); const due=slaDeadlines(policy,now);
+    const now=new Date(); const due=slaDeadlines(policy,now,await upcomingHolidayKeys(this.db,now));
     const inc=await this.db.incident.create({data:{title:dto.title,description:dto.description,categoryId:dto.categoryId,priority:dto.priority||"MEDIUM",urgency:dto.urgency||dto.priority||"MEDIUM",impact:dto.impact||dto.priority||"MEDIUM",reporterId:u.sub,assigneeId:dto.assigneeId,teamId:dto.teamId,slaPolicyId:policy?.id,...due},include:incInclude});
     await history(this.db,inc.id,u.sub,"CREATED");
     if(dto.assigneeId){ await history(this.db,inc.id,u.sub,"ASSIGNED","assigneeId","",dto.assigneeId); await this.notify.create(dto.assigneeId,"INCIDENT_ASSIGNED",`Assigned: ${inc.title}`,"You were assigned an incident","/incidents/"+inc.id); }
@@ -125,6 +127,9 @@ async function findPolicy(db:PrismaService,priority:string,categoryId?:string){
     if(!file) throw new BadRequestException("file required");
     const allowed=["image/png","image/jpeg","image/gif","application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","text/csv","application/x-zip-compressed"];
     if(!allowed.includes(file.mimetype)) throw new BadRequestException("File type not allowed");
+    const ext=path.extname(file.originalname).toLowerCase();
+    const extOk:Record<string,string[]>={ "image/png":[".png"],"image/jpeg":[".jpg",".jpeg"],"image/gif":[".gif"],"application/pdf":[".pdf"],"text/plain":[".txt"],"text/csv":[".csv"],"application/msword":[".doc"],"application/vnd.openxmlformats-officedocument.wordprocessingml.document":[".docx"],"application/x-zip-compressed":[".zip"] };
+    if(extOk[file.mimetype] && !extOk[file.mimetype].includes(ext)) throw new BadRequestException("File extension does not match content type");
     const dir=path.resolve(process.env.UPLOAD_DIR||"storage/uploads", process.cwd().includes("apps")?"":"apps/api"); 
     const uploadRoot=path.resolve(__dirname,"../../../storage/uploads"); fs.mkdirSync(uploadRoot,{recursive:true});
     const stored=crypto.randomBytes(16).toString("hex")+"-"+file.originalname.replace(/[^\w.\-]/g,"_");

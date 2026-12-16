@@ -13,9 +13,20 @@ async function bootstrap(){
     try{ const txt=require("fs").readFileSync(p,"utf8"); for(const line of txt.split(/\r?\n/)){ const m=line.match(/^([^#=]+)=(.*)$/); if(m&&process.env[m[1].trim()]===undefined) process.env[m[1].trim()]=m[2].trim().replace(/^"|"$/g,""); } }catch{}
   }
   if(!process.env.JWT_SECRET) throw new Error("JWT_SECRET is required (set in .env)");
+  if(process.env.NODE_ENV==="production" && process.env.JWT_SECRET.length<32) throw new Error("JWT_SECRET must be >=32 chars in production");
   const app=await NestFactory.create(AppModule);
   app.use(helmet({contentSecurityPolicy:false}));
   app.use(cookieParser());
+  // CSRF defense-in-depth: cookie-authenticated mutating requests with a cross-origin Origin header are rejected.
+  // (SameSite=Lax cookies are the primary control; non-browser clients without Origin are unaffected.)
+  const webOrigin=process.env.WEB_ORIGIN||"http://localhost:3000";
+  app.use((req:any,res:any,next:any)=>{
+    if(!["GET","HEAD","OPTIONS"].includes(req.method) && req.cookies?.access_token){
+      const origin=req.headers.origin;
+      if(origin && origin!==webOrigin) return res.status(403).json({message:"Cross-origin request rejected"});
+    }
+    next();
+  });
   app.enableCors({origin:process.env.WEB_ORIGIN||"http://localhost:3000",credentials:true});
   // simple in-memory rate limiter
   const hits=new Map<string,{n:number,t:number}>();

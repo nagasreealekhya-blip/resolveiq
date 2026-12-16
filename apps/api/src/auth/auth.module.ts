@@ -6,6 +6,7 @@ import * as crypto from "crypto";
 import { PrismaService } from "../prisma.service";
 import { Public, CurrentUser, JwtUser, signAccess } from "../common/auth";
 import { AuditService } from "../common/helpers";
+import { EmailService, Templates, smtpConfigured } from "../common/email.service";
 
 class RegisterDto{ @IsString() firstName!:string; @IsString() lastName!:string; @IsEmail() email!:string; @IsString() @MinLength(8) password!:string; @IsOptional() phone?:string; }
 class LoginDto{ @IsEmail() email!:string; @IsString() password!:string; }
@@ -34,7 +35,7 @@ async function issue(db:PrismaService,user:any,res:any){
 }
 
 @ApiTags("auth") @Controller("auth") class AuthController {
-  constructor(private db:PrismaService, private audit:AuditService){}
+  constructor(private db:PrismaService, private audit:AuditService, private email:EmailService){}
   @Public() @Post("register") @ApiOperation({summary:"Register employee account"})
   async register(@Body() dto:RegisterDto,@Res({passthrough:true}) res:any,@Req() req:any){
     if(await this.db.user.findUnique({where:{email:dto.email}})) throw new BadRequestException("Email already registered");
@@ -78,7 +79,10 @@ async function issue(db:PrismaService,user:any,res:any){
     if(!user) return {success:true,message:"If the account exists, a reset link has been generated (dev mode returns token)."};
     const raw=crypto.randomBytes(32).toString("hex");
     await this.db.passwordResetToken.create({data:{userId:user.id,tokenHash:hash(raw),expiresAt:new Date(Date.now()+3600e3)}});
-    // Production: email this link via configured mail adapter. Dev returns token so local demo is usable.
+    const origin=process.env.WEB_ORIGIN||"http://localhost:3000";
+    const link=`${origin}/reset-password?token=${raw}`;
+    if(smtpConfigured()) await this.email.sendTemplate(user.email, Templates.passwordReset(user.firstName,link)).catch(()=>{});
+    // Production: email above is the delivery path. Dev (no SMTP) returns token so local demo is usable.
     return process.env.NODE_ENV==="production" ? {success:true} : {success:true,resetToken:raw,resetLink:`/reset-password?token=${raw}`};
   }
   @Public() @Post("reset-password")

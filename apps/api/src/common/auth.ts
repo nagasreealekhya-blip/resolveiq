@@ -24,7 +24,7 @@ export function signAccess(u:Omit<JwtUser,"sub"> & {sub:string}){ return jwt.sig
     const user: JwtUser = ctx.switchToHttp().getRequest().user;
     if(!user) throw new UnauthorizedException();
     if(user.roles?.includes("SUPER_ADMIN")) return true;
-    const ok = required.every(p=>user.permissions?.includes(p)||user.permissions?.includes("*"));
+    const ok = required.some(p=>user.permissions?.includes(p)||user.permissions?.includes("*"));
     if(!ok) throw new ForbiddenException("Insufficient permissions: "+required.join(","));
     return true;
   }

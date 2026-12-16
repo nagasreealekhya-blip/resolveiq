@@ -542,6 +542,15 @@ model LoginHistory {
  userAgent String?
  createdAt DateTime @default(now())
 }
+model Holiday {
+  id String @id @default(uuid())
+  date DateTime
+  name String
+  region String @default("IN")
+  createdAt DateTime @default(now())
+  @@unique([date, region])
+  @@index([date])
+}
 model PasswordResetToken {
   id String @id @default(uuid())
   userId String

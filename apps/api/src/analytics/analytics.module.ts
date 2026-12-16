@@ -8,9 +8,11 @@ const avg=(xs:number[])=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
 
 @ApiTags("analytics") @Controller() class AnalyticsController {
   constructor(private db:PrismaService){}
-  @Get("analytics/overview") @Permissions("analytics:read")
+  @Get("analytics/overview") @Permissions("analytics:read","incidents:read","incidents:create")
   async overview(@Query() q:any,@CurrentUser() u:JwtUser){
     const {from,to}=range(q); const base:any={deletedAt:null,createdAt:{gte:from,lte:to},...(q.teamId?{teamId:q.teamId}:{}),...(q.priority?{priority:q.priority}:{}),...(q.status?{status:q.status}:{})};
+    // Employees see only their own reported incidents on dashboard metrics
+    if(u?.roles?.includes("EMPLOYEE") && !u.roles.includes("AGENT") && !u.roles.includes("MANAGER") && !u.roles.includes("SUPER_ADMIN")) base.reporterId=u.sub;
     const [total,open,critical,resolved,closed,all]=await Promise.all([
       this.db.incident.count({where:base}),
       this.db.incident.count({where:{...base,status:{in:["OPEN","ASSIGNED","IN_PROGRESS","PENDING","REOPENED"]}}}),
@@ -34,7 +36,13 @@ const avg=(xs:number[])=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
     const trend:Record<string,number>={}; all.forEach(i=>{ const d=i.createdAt.toISOString().slice(0,10); trend[d]=(trend[d]||0)+1; });
     const trendArr=Object.entries(trend).sort().map(([date,count])=>({date,count}));
     const agentWork=await this.db.user.findMany({where:{userRoles:{some:{role:{name:"AGENT"}}}},select:{id:true,firstName:true,lastName:true}});
-    const workload=await Promise.all(agentWork.map(async a=>({agent:`${a.firstName} ${a.lastName}`,agentId:a.id,assigned:await this.db.incident.count({where:{assigneeId:a.id,deletedAt:null,status:{notIn:["RESOLVED","CLOSED"]}}}),resolved:await this.db.incident.count({where:{assigneeId:a.id,status:{in:["RESOLVED","CLOSED"]},createdAt:{gte:from,lte:to}}})})));
+    // Aggregated workload (2 groupBy queries instead of 2N counts)
+    const [openByAgent,resByAgent]=await Promise.all([
+      this.db.incident.groupBy({by:["assigneeId"],where:{deletedAt:null,status:{notIn:["RESOLVED","CLOSED"]},assigneeId:{not:null}},_count:true}),
+      this.db.incident.groupBy({by:["assigneeId"],where:{status:{in:["RESOLVED","CLOSED"]},createdAt:{gte:from,lte:to},assigneeId:{not:null}},_count:true}),
+    ]);
+    const openMap=new Map(openByAgent.map(r=>[r.assigneeId,r._count])); const resMap=new Map(resByAgent.map(r=>[r.assigneeId,r._count]));
+    const workload=agentWork.map(a=>({agent:`${a.firstName} ${a.lastName}`,agentId:a.id,assigned:openMap.get(a.id)||0,resolved:resMap.get(a.id)||0}));
     const teamWork=await this.db.team.findMany({select:{id:true,name:true,_count:{select:{incidents:true}}}});
     const recent=await this.db.incidentHistory.findMany({orderBy:{createdAt:"desc"},take:10,include:{actor:{select:{firstName:true,lastName:true}},incident:{select:{id:true,title:true}}}});
     return {
@@ -76,6 +84,6 @@ const avg=(xs:number[])=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
     for(const c of (s as any).cards) created.push(await this.db.serviceScorecard.create({data:{userId:c.userId,periodStart:new Date(Date.now()-30*864e5),periodEnd:new Date(),ticketsResolved:c.ticketsResolved,avgResponseMinutes:c.avgResponseMinutes,avgResolutionMinutes:c.avgResolutionMinutes,slaCompliance:c.slaCompliance,reopenedRate:c.reopenedRate,workload:c.workload,snapshot:c}}));
     return created;
   }
-  @Get("dashboard") @Permissions("analytics:read","incidents:read") async dashboard(@Query() q:any,@CurrentUser() u:JwtUser){ return this.overview(q,u); }
+  @Get("dashboard") @Permissions("analytics:read","incidents:read","incidents:create") async dashboard(@Query() q:any,@CurrentUser() u:JwtUser){ return this.overview(q,u); }
 }
 @Module({controllers:[AnalyticsController]}) export class AnalyticsModule {}

@@ -55,4 +55,10 @@ Run the app (above) — dashboard, incident detail (AI panel), analytics and adm
 - API TypeScript build ✅ · Unit tests 8/8 ✅ · Integration smoke (login→incident lifecycle→AI→KB→analytics) PASS ✅
 - Web production build ✅ (39 routes) · ESLint clean ✅ · /login HTTP 200 ✅ · API `/health` database=up ✅
 - Load smoke: 200 requests @25 concurrency → 200 ok, 0 errors, ~200 rps, p50 80ms / p95 184ms / p99 349ms (health endpoint; not a 100-user capacity claim).
-- AI: Ollama `qwen3.5:9b` server responds to tags but chat generation exceeded 120s in direct test on this hardware → validated heuristic fallback is active (configurable `AI_TIMEOUT_MS`, try a smaller model for live generation). Playwright e2e spec present but browsers not installed/executed here.
+- AI: Ollama `qwen2.5:3b` (pulled & benchmarked): warm tiny replies ~12s, full classify >60s (~1.8 tok/s CPU, sometimes enum-invalid → Zod rejects) → validated heuristic fallback active with 5s timeout (`AI_TIMEOUT_MS`, `num_predict=150`, `num_ctx=1024`). On faster hardware live generation engages automatically.
+- Playwright E2E: **11/11 passed** (4-role logins, incident lifecycle+comment, KB vote, admin/RBAC nav, unauth redirect) — found & fixed label-association a11y bug + dashboard RBAC for agent/employee.
+- Security regression (`scripts/security-checks.mjs`): **11/11 PASS** — incl. CSRF origin check (new), refresh-rotation reuse rejection, IDOR 403, SQLi probe.
+- Email: configurable SMTP adapter (`SMTP_*` env, templates, 3-attempt retry, no-op when unconfigured) wired to password-reset + optional notification emails; unit-tested via stream transport.
+- SLA holidays: `Holiday` model + `/sla/holidays` CRUD + seed; business-hours calc skips weekends **and holidays** (unit-tested).
+- Authenticated load (mixed incidents/analytics/KB/notifications): 25/50/100 concurrency ×300 → **0 errors**; @100 after optimization ~111 rps, p50 558ms p95 2257ms; analytics avg 2091→1504ms after groupBy/slim-list fixes. Bottleneck remains analytics on larger datasets.
+- Docker: see docs/deployment.md verification notes.

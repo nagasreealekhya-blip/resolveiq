@@ -64,6 +64,8 @@ async function main(){
     await db.changeRequest.create({data:{title:"Upgrade VPN gateway firmware",description:"Apply vendor firmware fixing MTU bug",justification:"Resolve recurring disconnects",implementationPlan:"Maintenance window 22:00-23:00",rollbackPlan:"Restore previous firmware image",risk:"MEDIUM",requesterId:manager.id,plannedStart:new Date(Date.now()+86400e3),plannedEnd:new Date(Date.now()+86400e3+3600e3)}});
   if(!(await db.serviceRequest.findFirst({where:{title:"New employee IT access - onboarding"}})))
     await db.serviceRequest.create({data:{title:"New employee IT access - onboarding",description:"Laptop, accounts, VPN for new hire",category:"New employee IT access",requesterId:emp.id,approverId:manager.id}});
+  const holidays:[string,string][]=[["2026-12-25","Christmas"],["2027-01-01","New Year's Day"],["2027-01-26","Republic Day (IN)"],["2027-08-15","Independence Day (IN)"],["2027-10-02","Gandhi Jayanti (IN)"]];
+  for(const [d,name] of holidays) await db.holiday.upsert({where:{date_region:{date:new Date(d),region:"IN"}},update:{},create:{date:new Date(d),name,region:"IN"}});
   console.log("Seed complete. Admin:", admin.email);
 }
 main().finally(()=>db.$disconnect());

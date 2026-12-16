@@ -25,8 +25,17 @@ Updated: Phase 20 verification pending execution results (see README Final Repor
 Load test (scripts/load-test.mjs, GET /health, this machine): 200 req @25 concurrency, 200 ok 0 errors, ~200 rps, p50 80ms p95 184ms p99 349ms. NOT a 100-concurrent-user claim — only this smoke measured.
 AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat generation timed out at 120s in direct test; API classify therefore uses validated heuristic fallback after AI_TIMEOUT_MS (set 15000). Smaller/faster model recommended for live generation.
 
+## Hardening round (2026-12-16, verified)
+- Playwright Chromium installed; E2E **11/11 pass** (4 roles, lifecycle, KB, admin, RBAC). Found+fixed label a11y bug and agent/employee dashboard RBAC (guard OR-semantics + employee scoping).
+- AI benchmarked: qwen2.5:3b pulled; warm tiny ~12s, classify >60s @~1.8tok/s CPU and sometimes enum-invalid (Zod rejects → fallback). Code tuned (num_predict=150, num_ctx=1024, timeout 5s env). Live generation works on faster hardware; honest local status = fallback primary.
+- Email: SMTP adapter (nodemailer, templates: password-reset/incident/generic, 3-attempt retry, optional/no-op unconfigured), wired to forgot-password + notification preference emails. Unit-tested (stream transport). No real SMTP server tested (none available).
+- SLA holidays: Holiday model + CRUD `/sla/holidays` + seed (IN holidays 2026-27); business-hours calc skips holidays; unit tests added (13/13 total).
+- Security regression script 11/11 PASS (CSRF origin 403 new, refresh reuse 401, IDOR 403, RBAC 403, SQLi probe, transitions). Fixes: parameterized full-text query, upload ext↔mime check, prod JWT_SECRET ≥32.
+- Authenticated load @25/50/100×300: 0 errors all levels; analytics optimized (avg @100: 2091→1504ms).
+- Docker: attempted — **blocked, WSL2 not installed on this host** (`wsl --status` confirms); Docker Desktop backend starts but engine/CLI hang. Exact remedy + re-verification steps in docs/deployment.md. Not claimed as verified.
+
 ## Known limitations
-- Playwright browsers not downloaded (₹0/time); e2e spec present but not executed here.
-- Email delivery is an adapter stub (preference stored; reset token returned in dev only).
-- Business-hours SLA uses server local timezone (set TZ=Asia/Kolkata); holidays calendar not included.
-- Docker daemon was off during build; compose files provided, local PG used instead.
+- Email: no live SMTP server available in this env to verify real delivery; adapter unit-tested via stream transport, unconfigured = safe no-op.
+- Business-hours SLA uses server local timezone (set TZ env); Holiday table covers configured region only.
+- Docker Desktop from user-local install; daemon startup may be slow/fail on this Windows host (recorded in deployment.md).
+- AI live generation not viable at interactive latency on this CPU (measured); fallback path is the verified local behavior.

@@ -25,6 +25,6 @@ export function ToastProvider({children}:any){
   const push=useCallback((text:string)=>{ const id=Date.now()+Math.random(); setMsgs(m=>[...m,{id,text}]); setTimeout(()=>setMsgs(m=>m.filter(x=>x.id!==id)),4000); },[]);
   return <ToastCtx.Provider value={push}>{children}<div className="fixed bottom-4 right-4 z-[60] space-y-2">{msgs.map(m=><div key={m.id} className="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm shadow-lg">{m.text}</div>)}</div></ToastCtx.Provider>;
 }
-export function Field({label,children}:any){ return <div><label>{label}</label>{children}</div>; }
+export function Field({label,children}:any){ return <div><label>{label}{children}</label></div>; }
 export function fmtDate(d:any){ return d?new Date(d).toLocaleString():"—"; }
 export function userName(u:any){ return u?`${u.firstName||""} ${u.lastName||""}`.trim()||u.email:"—"; }
