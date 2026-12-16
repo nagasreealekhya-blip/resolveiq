@@ -35,7 +35,8 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Docker: attempted — **blocked, WSL2 not installed on this host** (`wsl --status` confirms); Docker Desktop backend starts but engine/CLI hang. Exact remedy + re-verification steps in docs/deployment.md. Not claimed as verified.
 
 ## Known limitations
-- Email: no live SMTP server available in this env to verify real delivery; adapter unit-tested via stream transport, unconfigured = safe no-op.
+- Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
+- Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
 - Business-hours SLA uses server local timezone (set TZ env); Holiday table covers configured region only.
 - Docker Desktop from user-local install; daemon startup may be slow/fail on this Windows host (recorded in deployment.md).
 - AI live generation not viable at interactive latency on this CPU (measured); fallback path is the verified local behavior.

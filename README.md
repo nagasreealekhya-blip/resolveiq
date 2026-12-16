@@ -48,7 +48,24 @@ Playwright spec in tests/e2e (requires browser download; not executed in the ₹
 Swagger: http://localhost:4000/api/docs · Security checklist: `docs/security.md` · Deployment: `docs/deployment.md`
 
 ## Screenshots
-Run the app (above) — dashboard, incident detail (AI panel), analytics and admin pages are live routes. (No screenshot files committed.)
+Captured from the running app with Playwright (`node scripts/screenshots.mjs`):
+
+| Login | Dashboard |
+|---|---|
+| ![Login](docs/screenshots/login.png) | ![Dashboard](docs/screenshots/dashboard.png) |
+
+| Incidents | Analytics |
+|---|---|
+| ![Incidents](docs/screenshots/incidents.png) | ![Analytics](docs/screenshots/analytics.png) |
+
+| Admin users | Knowledge base |
+|---|---|
+| ![Admin users](docs/screenshots/admin-users.png) | ![Knowledge base](docs/screenshots/knowledge-base.png) |
+
+## ⚠️ Pre-publishing / production warnings
+- Demo seed passwords below are **development-only** — change them and generate a strong `JWT_SECRET` (≥32 chars, enforced in production) before any shared deployment.
+- `.env` is gitignored — never commit real secrets, SMTP credentials, or database dumps. Verified: no tracked file contains the local DB password or dev JWT secret.
+- Load-test honesty: authenticated mixed-API test at 100 concurrency passed with **0 errors but p95 ≈ 2.26s** (analytics-heavy); see verification results below.
 
 ## Final verification results (executed 2026-12-16, this machine)
 - Prisma schema valid; pushed to fresh DB `resolveiq_fresh` (pre-existing `resolveiq` DB data preserved untouched); seed OK.
