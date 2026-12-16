@@ -1,0 +1,2 @@
+# Deployment
+Local: see installation.md. Containers: `docker build -f apps/api/Dockerfile -t resolveiq-api .` and web Dockerfile; `docker compose up -d db` for local PG. Production: set NODE_ENV=production, strong JWT_SECRET, secure cookies require HTTPS. Free tiers: deploy web (Vercel/Netlify free) + api container (Render/Railway free trial) + managed Postgres (Neon/Supabase free). Keep Ollama local only — never expose publicly; use optional cloud AI adapter env instead. Run migrations then seed on deploy.

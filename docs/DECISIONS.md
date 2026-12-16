@@ -1,0 +1,11 @@
+# Decisions
+- pnpm 9.0.0 via `corepack pnpm` (global shim enable needs admin on this machine).
+- Prisma 5.22 + Next 14.2 + Nest 10 pinned stable versions compatible with Node 24 (verified by install/build).
+- API uses httpOnly cookie JWT (15m) + rotating refresh token stored hashed (SHA-256) in DB.
+- SUPER_ADMIN bypass in PermissionsGuard; all other roles permission-checked server-side.
+- AI: Ollama (`OLLAMA_URL`, model qwen3.5:9b) with 30s timeout, Zod-validated JSON; deterministic heuristic fallback so app works offline. Predictions stored, accept/reject workflow; no privileged automation.
+- Attachments stored under `apps/api/storage/uploads` (outside Next public/), random filenames, mime allow-list, 10MB, authorized download.
+- KB full-text: PostgreSQL `to_tsvector` raw query endpoint with contains-search fallback (works without extra migration).
+- SLA business hours: Mon–Fri 09:00–18:00 server TZ (set TZ env); holidays not modeled — documented limitation.
+- Scorecards show raw metrics + workload to avoid unfair normalization claims.
+- PostgreSQL local instance (service postgresql-x64-16) used; Docker compose provided for reproducibility.

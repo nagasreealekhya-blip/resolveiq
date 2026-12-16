@@ -1,0 +1,25 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: resolveiq }
+        ports: ["5432:5432"]
+        options: --health-cmd="pg_isready" --health-interval=5s --health-timeout=3s --health-retries=10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/resolveiq?schema=public
+      JWT_SECRET: ci-test-secret-at-least-32-characters-long
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm --filter @apps/api db:generate && pnpm --filter @apps/api db:push && pnpm --filter @apps/api db:seed
+      - run: pnpm --filter @apps/api test
+      - run: pnpm --filter @apps/api build
+      - run: pnpm --filter @apps/web build

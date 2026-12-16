@@ -1,0 +1,13 @@
+FROM node:22-alpine
+WORKDIR /repo
+RUN corepack enable
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* ./
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+COPY packages/shared/package.json packages/shared/
+COPY packages/config/package.json packages/config/
+RUN pnpm install --no-frozen-lockfile
+COPY apps/web apps/web
+RUN pnpm --filter @apps/web build
+EXPOSE 3000
+CMD ["pnpm","--filter","@apps/web","start"]

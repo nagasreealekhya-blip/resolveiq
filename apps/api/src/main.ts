@@ -1,0 +1,34 @@
+import "reflect-metadata";
+import { NestFactory } from "@nestjs/core";
+import { ValidationPipe, Logger } from "@nestjs/common";
+import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
+import cookieParser from "cookie-parser";
+import helmet from "helmet";
+import { AppModule } from "./app.module";
+
+async function bootstrap(){
+  // Load root .env + apps/api/.env (dotenv-free: rely on shell env / prisma). Simple loader:
+  require("fs"); 
+  for(const p of [require("path").resolve(__dirname,"../../.env"), require("path").resolve(__dirname,"../../../.env"), require("path").resolve(process.cwd(),".env"), require("path").resolve(process.cwd(),"../../.env")]){
+    try{ const txt=require("fs").readFileSync(p,"utf8"); for(const line of txt.split(/\r?\n/)){ const m=line.match(/^([^#=]+)=(.*)$/); if(m&&process.env[m[1].trim()]===undefined) process.env[m[1].trim()]=m[2].trim().replace(/^"|"$/g,""); } }catch{}
+  }
+  if(!process.env.JWT_SECRET) throw new Error("JWT_SECRET is required (set in .env)");
+  const app=await NestFactory.create(AppModule);
+  app.use(helmet({contentSecurityPolicy:false}));
+  app.use(cookieParser());
+  app.enableCors({origin:process.env.WEB_ORIGIN||"http://localhost:3000",credentials:true});
+  // simple in-memory rate limiter
+  const hits=new Map<string,{n:number,t:number}>();
+  app.use((req:any,res:any,next:any)=>{
+    if(req.path.startsWith("/api/v1/auth/")){ const k=req.ip; const now=Date.now(); const e=hits.get(k)||{n:0,t:now}; if(now-e.t>60000){e.n=0;e.t=now;} e.n++; hits.set(k,e); if(e.n>300) return res.status(429).json({message:"Too many requests"}); }
+    next();
+  });
+  app.setGlobalPrefix("api/v1");
+  app.useGlobalPipes(new ValidationPipe({whitelist:true,transform:true,forbidNonWhitelisted:false}));
+  const doc=SwaggerModule.createDocument(app,new DocumentBuilder().setTitle("ResolveIQ API").setDescription("AI-powered ITSM platform API").setVersion("1.0").addCookieAuth("access_token").build());
+  SwaggerModule.setup("api/docs",app,doc);
+  const port=parseInt(process.env.PORT||"4000");
+  await app.listen(port);
+  new Logger("ResolveIQ").log(`API http://localhost:${port}/api/v1  Docs http://localhost:${port}/api/docs`);
+}
+bootstrap().catch(e=>{ console.error(e); process.exit(1); });

@@ -1,0 +1,553 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum IncidentStatus {
+OPEN
+ASSIGNED
+IN_PROGRESS
+PENDING
+RESOLVED
+CLOSED
+REOPENED
+}
+enum Priority {
+CRITICAL
+HIGH
+MEDIUM
+LOW
+}
+enum ServiceRequestStatus {
+OPEN
+PENDING_APPROVAL
+APPROVED
+REJECTED
+IN_PROGRESS
+FULFILLED
+CLOSED
+CANCELLED
+}
+enum ArticleStatus {
+DRAFT
+PUBLISHED
+ARCHIVED
+}
+enum ProblemStatus {
+OPEN
+IN_PROGRESS
+RESOLVED
+CLOSED
+}
+enum ChangeStatus {
+DRAFT
+PENDING_APPROVAL
+APPROVED
+REJECTED
+SCHEDULED
+IN_PROGRESS
+COMPLETED
+FAILED
+CANCELLED
+}
+enum ChangeRisk {
+LOW
+MEDIUM
+HIGH
+CRITICAL
+}
+enum ApprovalStatus {
+PENDING
+APPROVED
+REJECTED
+}
+enum AIPredictionStatus {
+PENDING
+ACCEPTED
+REJECTED
+}
+enum SLAEventType {
+RESPONSE_DUE
+RESOLUTION_DUE
+RESPONSE_BREACH
+RESOLUTION_BREACH
+WARNING
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  phone        String?
+  avatarUrl    String?
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  userRoles    UserRole[]
+  teamMembers  TeamMember[]
+  managedTeams Team[]     @relation("TeamManager")
+  reportedIncidents Incident[] @relation("Reporter")
+  assignedIncidents Incident[] @relation("Assignee")
+  incidentComments IncidentComment[]
+  attachments  IncidentAttachment[]
+  history      IncidentHistory[]
+  serviceRequests ServiceRequest[] @relation("Requester")
+  approvals    ServiceRequestApproval[]
+  assignedRequests ServiceRequest[] @relation("SRAssignee")
+  approvedRequests ServiceRequest[] @relation("SRApprover")
+  articles     KnowledgeArticle[]
+  kbFeedback   KnowledgeFeedback[]
+  aiPredictions AIPrediction[]
+  aiConversations AIConversation[]
+  notifications Notification[]
+  notificationPref NotificationPreference?
+  problems     Problem[]
+  changeRequests ChangeRequest[]
+  changeApprovals ChangeApproval[]
+  scorecards   ServiceScorecard[]
+  auditLogs    AuditLog[] @relation("AuditActor")
+  refreshTokens RefreshToken[]
+  loginHistory LoginHistory[]
+  passwordResets PasswordResetToken[]
+  @@index([email])
+}
+model Role {
+  id String @id @default(uuid())
+  name String @unique
+  description String?
+  createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+  userRoles UserRole[]
+ permissions RolePermission[]
+}
+model Permission {
+  id String @id @default(uuid())
+  code String @unique
+  description String?
+  resource String?
+  createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+  roles RolePermission[]
+}
+model UserRole {
+  id String @id @default(uuid())
+  userId String
+ roleId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  role Role @relation(fields:[roleId],references:[id],onDelete:Cascade)
+  @@unique([userId,roleId])
+}
+model RolePermission {
+  id String @id @default(uuid())
+  roleId String
+ permissionId String
+  role Role @relation(fields:[roleId],references:[id],onDelete:Cascade)
+  permission Permission @relation(fields:[permissionId],references:[id],onDelete:Cascade)
+  @@unique([roleId,permissionId])
+}
+model Team {
+  id String @id @default(uuid())
+  name String @unique
+ description String?
+  managerId String?
+  manager User? @relation("TeamManager",fields:[managerId],references:[id],onDelete:SetNull)
+  members TeamMember[]
+ incidents Incident[]
+ serviceRequests ServiceRequest[]
+ scorecards ServiceScorecard[]
+  createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+}
+model TeamMember {
+  id String @id @default(uuid())
+  teamId String
+ userId String
+ roleInTeam String @default("AGENT")
+  team Team @relation(fields:[teamId],references:[id],onDelete:Cascade)
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  createdAt DateTime @default(now())
+  @@unique([teamId,userId])
+}
+model IncidentCategory {
+  id String @id @default(uuid())
+ name String @unique
+ description String?
+ color String?
+  incidents Incident[]
+ slaPolicies SLAPolicy[]
+  createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+}
+model IncidentPriority {
+  id String @id @default(uuid())
+ name String @unique
+ level Int @unique
+  responseMinutes Int?
+ resolutionMinutes Int?
+  createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+}
+model Incident {
+  id String @id @default(uuid())
+  title String
+ description String
+  categoryId String?
+  category IncidentCategory? @relation(fields:[categoryId],references:[id],onDelete:SetNull)
+  priority Priority @default(MEDIUM)
+  status IncidentStatus @default(OPEN)
+  urgency Priority @default(MEDIUM)
+ impact Priority @default(MEDIUM)
+  reporterId String
+ reporter User @relation("Reporter",fields:[reporterId],references:[id])
+  assigneeId String?
+ assignee User? @relation("Assignee",fields:[assigneeId],references:[id],onDelete:SetNull)
+  teamId String?
+ team Team? @relation(fields:[teamId],references:[id],onDelete:SetNull)
+  problemId String?
+ problem Problem? @relation(fields:[problemId],references:[id],onDelete:SetNull)
+  slaPolicyId String?
+ slaPolicy SLAPolicy? @relation(fields:[slaPolicyId],references:[id],onDelete:SetNull)
+  responseDueAt DateTime?
+ resolutionDueAt DateTime?
+  respondedAt DateTime?
+ resolvedAt DateTime?
+ closedAt DateTime?
+  reopenedCount Int @default(0)
+ source String @default("MANUAL")
+  deletedAt DateTime?
+  comments IncidentComment[]
+ attachments IncidentAttachment[]
+ history IncidentHistory[]
+  aiPredictions AIPrediction[]
+ aiRecommendations AIRecommendation[]
+ aiConversations AIConversation[]
+  slaEvents SLAEvent[]
+  createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+  @@index([status])
+ @@index([priority])
+ @@index([assigneeId])
+ @@index([reporterId])
+ @@index([createdAt])
+ @@index([resolutionDueAt])
+}
+model IncidentComment {
+  id String @id @default(uuid())
+  incidentId String
+ incident Incident @relation(fields:[incidentId],references:[id],onDelete:Cascade)
+  authorId String
+ author User @relation(fields:[authorId],references:[id])
+  body String
+ isInternal Boolean @default(false)
+  createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+  @@index([incidentId])
+}
+model IncidentAttachment {
+  id String @id @default(uuid())
+  incidentId String
+ incident Incident @relation(fields:[incidentId],references:[id],onDelete:Cascade)
+  uploadedById String
+ uploadedBy User @relation(fields:[uploadedById],references:[id])
+  fileName String
+ storedName String
+ mimeType String
+ sizeBytes Int
+  createdAt DateTime @default(now())
+}
+model IncidentHistory {
+  id String @id @default(uuid())
+  incidentId String
+ incident Incident @relation(fields:[incidentId],references:[id],onDelete:Cascade)
+  actorId String?
+ actor User? @relation(fields:[actorId],references:[id],onDelete:SetNull)
+  action String
+ field String?
+ oldValue String?
+ newValue String?
+ metadata Json?
+  createdAt DateTime @default(now())
+  @@index([incidentId])
+}
+model ServiceRequest {
+  id String @id @default(uuid())
+  title String
+ description String
+ category String
+  status ServiceRequestStatus @default(OPEN)
+ priority Priority @default(MEDIUM)
+  requesterId String
+ requester User @relation("Requester",fields:[requesterId],references:[id])
+  approverId String?
+ approver User? @relation("SRApprover",fields:[approverId],references:[id],onDelete:SetNull)
+  assigneeId String?
+ assignee User? @relation("SRAssignee",fields:[assigneeId],references:[id],onDelete:SetNull)
+  teamId String?
+ team Team? @relation(fields:[teamId],references:[id],onDelete:SetNull)
+  fulfillmentNotes String?
+ fulfilledAt DateTime?
+ dueAt DateTime?
+  approvals ServiceRequestApproval[]
+  createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+  @@index([status])
+ @@index([requesterId])
+}
+model ServiceRequestApproval {
+  id String @id @default(uuid())
+  serviceRequestId String
+ serviceRequest ServiceRequest @relation(fields:[serviceRequestId],references:[id],onDelete:Cascade)
+  approverId String
+ approver User @relation(fields:[approverId],references:[id])
+  status ApprovalStatus @default(PENDING)
+ comment String?
+ sequence Int @default(1)
+  decidedAt DateTime?
+ createdAt DateTime @default(now())
+}
+model SLAPolicy {
+  id String @id @default(uuid())
+  name String @unique
+ description String?
+  priority Priority?
+ categoryId String?
+ category IncidentCategory? @relation(fields:[categoryId],references:[id],onDelete:SetNull)
+  responseMinutes Int
+ resolutionMinutes Int
+  businessHoursOnly Boolean @default(false)
+ timezone String @default("Asia/Kolkata")
+ isActive Boolean @default(true)
+  incidents Incident[]
+ events SLAEvent[]
+  createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+}
+model SLAEvent {
+  id String @id @default(uuid())
+  incidentId String
+ incident Incident @relation(fields:[incidentId],references:[id],onDelete:Cascade)
+  policyId String?
+ policy SLAPolicy? @relation(fields:[policyId],references:[id],onDelete:SetNull)
+  type SLAEventType
+ dueAt DateTime?
+ breachedAt DateTime?
+ createdAt DateTime @default(now())
+  @@index([incidentId])
+}
+model KnowledgeCategory {
+  id String @id @default(uuid())
+ name String @unique
+ description String?
+  articles KnowledgeArticle[]
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+}
+model KnowledgeArticle {
+  id String @id @default(uuid())
+  title String
+ body String
+ summary String?
+  categoryId String?
+ category KnowledgeCategory? @relation(fields:[categoryId],references:[id],onDelete:SetNull)
+  authorId String
+ author User @relation(fields:[authorId],references:[id])
+  status ArticleStatus @default(DRAFT)
+ tags String[] @default([])
+  views Int @default(0)
+ helpfulCount Int @default(0)
+ unhelpfulCount Int @default(0)
+  feedback KnowledgeFeedback[]
+ recommendations AIRecommendation[]
+  publishedAt DateTime?
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+  @@index([status])
+ @@index([categoryId])
+}
+model KnowledgeFeedback {
+  id String @id @default(uuid())
+  articleId String
+ article KnowledgeArticle @relation(fields:[articleId],references:[id],onDelete:Cascade)
+  userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  helpful Boolean
+ createdAt DateTime @default(now())
+  @@unique([articleId,userId])
+}
+model AIPrediction {
+  id String @id @default(uuid())
+  incidentId String?
+ incident Incident? @relation(fields:[incidentId],references:[id],onDelete:Cascade)
+  userId String?
+ user User? @relation(fields:[userId],references:[id],onDelete:SetNull)
+  type String
+ inputText String?
+ output Json
+ confidence Float?
+  explanation String?
+ model String?
+ provider String @default("ollama")
+  status AIPredictionStatus @default(PENDING)
+  createdAt DateTime @default(now())
+ @@index([incidentId])
+}
+model AIRecommendation {
+  id String @id @default(uuid())
+  incidentId String?
+ incident Incident? @relation(fields:[incidentId],references:[id],onDelete:Cascade)
+  articleId String?
+ article KnowledgeArticle? @relation(fields:[articleId],references:[id],onDelete:SetNull)
+  type String
+ title String
+ body String
+ rank Int @default(1)
+ score Float?
+  createdAt DateTime @default(now())
+}
+model AIConversation {
+  id String @id @default(uuid())
+  userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  incidentId String?
+ incident Incident? @relation(fields:[incidentId],references:[id],onDelete:Cascade)
+  role String
+ content String
+ createdAt DateTime @default(now())
+}
+model Notification {
+  id String @id @default(uuid())
+  userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  type String
+ title String
+ body String?
+ link String?
+ data Json?
+  readAt DateTime?
+ isRead Boolean @default(false)
+  createdAt DateTime @default(now())
+ @@index([userId,isRead])
+}
+model NotificationPreference {
+  id String @id @default(uuid())
+  userId String @unique
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  inApp Boolean @default(true)
+ email Boolean @default(false)
+ preferences Json?
+  updatedAt DateTime @updatedAt
+}
+model Problem {
+  id String @id @default(uuid())
+  title String
+ description String
+ rootCause String?
+ workaround String?
+ permanentSolution String?
+  status ProblemStatus @default(OPEN)
+ isKnownError Boolean @default(false)
+  ownerId String?
+ owner User? @relation(fields:[ownerId],references:[id],onDelete:SetNull)
+  incidents Incident[]
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+}
+model ChangeRequest {
+  id String @id @default(uuid())
+  title String
+ description String
+ category String @default("STANDARD")
+  risk ChangeRisk @default(LOW)
+ status ChangeStatus @default(DRAFT)
+  justification String?
+ implementationPlan String?
+ rollbackPlan String?
+  plannedStart DateTime?
+ plannedEnd DateTime?
+  requesterId String
+ requester User @relation(fields:[requesterId],references:[id])
+  approvals ChangeApproval[]
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+}
+model ChangeApproval {
+  id String @id @default(uuid())
+  changeId String
+ change ChangeRequest @relation(fields:[changeId],references:[id],onDelete:Cascade)
+  approverId String
+ approver User @relation(fields:[approverId],references:[id])
+  status ApprovalStatus @default(PENDING)
+ comment String?
+ decidedAt DateTime?
+  createdAt DateTime @default(now())
+}
+model ServiceScorecard {
+  id String @id @default(uuid())
+  userId String?
+ user User? @relation(fields:[userId],references:[id],onDelete:Cascade)
+  teamId String?
+ team Team? @relation(fields:[teamId],references:[id],onDelete:SetNull)
+  periodStart DateTime
+ periodEnd DateTime
+  ticketsResolved Int @default(0)
+ avgResponseMinutes Float?
+ avgResolutionMinutes Float?
+  slaCompliance Float?
+ reopenedRate Float?
+ workload Int @default(0)
+ snapshot Json?
+  createdAt DateTime @default(now())
+ @@index([userId])
+ @@index([periodStart])
+}
+model AuditLog {
+  id String @id @default(uuid())
+  actorId String?
+ actor User? @relation("AuditActor",fields:[actorId],references:[id],onDelete:SetNull)
+  action String
+ resource String
+ resourceId String?
+ metadata Json?
+  ipAddress String?
+ userAgent String?
+ createdAt DateTime @default(now())
+  @@index([action])
+ @@index([createdAt])
+}
+model RefreshToken {
+  id String @id @default(uuid())
+  userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  tokenHash String @unique
+ expiresAt DateTime
+ revokedAt DateTime?
+ replacedById String?
+  device String?
+ createdAt DateTime @default(now())
+}
+model LoginHistory {
+  id String @id @default(uuid())
+  userId String?
+ user User? @relation(fields:[userId],references:[id],onDelete:Cascade)
+  email String
+ success Boolean
+ ipAddress String?
+ userAgent String?
+ createdAt DateTime @default(now())
+}
+model PasswordResetToken {
+  id String @id @default(uuid())
+  userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  tokenHash String @unique
+ expiresAt DateTime
+ usedAt DateTime?
+ createdAt DateTime @default(now())
+}
