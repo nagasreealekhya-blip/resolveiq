@@ -62,7 +62,7 @@ Captured from the running app with Playwright (`node scripts/screenshots.mjs`):
 |---|---|
 | ![Admin users](docs/screenshots/admin-users.png) | ![Knowledge base](docs/screenshots/knowledge-base.png) |
 
-## ⚠️ Pre-publishing / production warnings
+## Pre-publishing / production warnings
 - Demo seed passwords below are **development-only** — change them and generate a strong `JWT_SECRET` (≥32 chars, enforced in production) before any shared deployment.
 - `.env` is gitignored — never commit real secrets, SMTP credentials, or database dumps. Verified: no tracked file contains the local DB password or dev JWT secret.
 - Load-test honesty: authenticated mixed-API test at 100 concurrency passed with **0 errors but p95 ≈ 2.26s** (analytics-heavy); see verification results below.
