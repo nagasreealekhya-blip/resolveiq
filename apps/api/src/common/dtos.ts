@@ -1,9 +1,9 @@
 import { Allow, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, MinLength } from "class-validator";
 import { Transform, Type } from "class-transformer";
 
+import { INCIDENT_STATUSES, PRIORITIES } from "./constants";
+
 const emptyToUndef = ({ value }: any) => (value === "" ? undefined : value);
-const PRIORITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
-const INCIDENT_STATUSES = ["OPEN", "ASSIGNED", "IN_PROGRESS", "PENDING", "RESOLVED", "CLOSED", "REOPENED"];
 
 // generic optional strings/ids
 export class OptIdDto { @IsOptional() @Transform(emptyToUndef) @IsString() id?: string; }

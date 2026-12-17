@@ -16,11 +16,8 @@ export function unknownCodes(requested:string[],known:string[]):string[]{
 }
 export function pagination(q:any){ const page=Math.max(1,parseInt(q.page||"1")); const limit=Math.min(100,Math.max(1,parseInt(q.limit||"20"))); return {skip:(page-1)*limit,take:limit,page,limit}; }
 export function paged(data:any[],total:number,page:number,limit:number){ return {data,meta:{total,page,limit,totalPages:Math.ceil(total/limit)}}; }
-export const TRANSITIONS: Record<string,string[]> = {
-  OPEN:["ASSIGNED","CLOSED"], ASSIGNED:["IN_PROGRESS","PENDING","CLOSED"],
-  IN_PROGRESS:["PENDING","RESOLVED","ASSIGNED"], PENDING:["IN_PROGRESS","RESOLVED"],
-  RESOLVED:["CLOSED","REOPENED"], REOPENED:["ASSIGNED","IN_PROGRESS"], CLOSED:["REOPENED"],
-};
+// Re-exported for existing imports; the definition lives in ./constants.
+export { TRANSITIONS } from "./constants";
 @Injectable() export class AuditService {
   constructor(private db:PrismaService){}
   async log(actorId:string|null,action:string,resource:string,resourceId?:string,metadata?:any,req?:any){

@@ -5,6 +5,7 @@ import * as fs from "fs"; import * as path from "path"; import * as crypto from 
 import { PrismaService } from "../prisma.service";
 import { Permissions, CurrentUser, JwtUser, isManager, isAgent } from "../common/auth";
 import { pagination, paged, TRANSITIONS, slaDeadlines, AuditService, NotificationService, upcomingHolidayKeys } from "../common/helpers";
+import { INCIDENT_STATUSES, PRIORITIES } from "../common/constants";
 import { AssignIncidentDto, CommentDto, CreateIncidentDto, StatusIncidentDto, UpdateIncidentDto } from "../common/dtos";
 import { assertAccess, history, myTeamIds, scrubInternalComments } from "./incident-access";
 import { uploadRootDir } from "./incident-upload";
@@ -13,9 +14,9 @@ import { findPolicy } from "./sla-policy";
 const incInclude={category:true,reporter:{select:{id:true,firstName:true,lastName:true,email:true}},assignee:{select:{id:true,firstName:true,lastName:true,email:true}},team:true,problem:true,slaPolicy:true,comments:{include:{author:{select:{id:true,firstName:true,lastName:true}}}} ,attachments:true,_count:{select:{comments:true,attachments:true}}};
 // Slimmer include for list endpoints (detail uses incInclude): avoids loading every comment/attachment per row.
 const incListInclude={category:true,reporter:{select:{id:true,firstName:true,lastName:true,email:true}},assignee:{select:{id:true,firstName:true,lastName:true,email:true}},team:true,problem:true,slaPolicy:true,_count:{select:{comments:true,attachments:true}}};
-const PRIORITIES=["CRITICAL","HIGH","MEDIUM","LOW"]; const STATUSES=["OPEN","ASSIGNED","IN_PROGRESS","PENDING","RESOLVED","CLOSED","REOPENED"];
+
 const SORT_FIELDS=["createdAt","updatedAt","title","priority","status","resolutionDueAt","responseDueAt"];
-function enumOr400(field:string,value:any,allowed:string[]){ if(value!==undefined&&value!==null&&value!==""&&!allowed.includes(value)) throw new BadRequestException(`Invalid ${field}: ${value}. Allowed: ${allowed.join(", ")}`); }
+function enumOr400(field:string,value:any,allowed:readonly string[]){ if(value!==undefined&&value!==null&&value!==""&&!allowed.includes(value)) throw new BadRequestException(`Invalid ${field}: ${value}. Allowed: ${allowed.join(", ")}`); }
 
 @ApiTags("incidents") @Controller("incidents") export class IncidentsController {
   constructor(private db:PrismaService, private audit:AuditService, private notify:NotificationService){}
@@ -28,7 +29,7 @@ function enumOr400(field:string,value:any,allowed:string[]){ if(value!==undefine
       else { const teams=await myTeamIds(this.db,u);
         where.AND=[{OR:[{assigneeId:u.sub},{reporterId:u.sub},{teamId:{in:teams}},{assigneeId:null,teamId:null}]}]; }
     }
-    enumOr400("status",q.status,STATUSES); enumOr400("priority",q.priority,PRIORITIES);
+    enumOr400("status",q.status,INCIDENT_STATUSES); enumOr400("priority",q.priority,PRIORITIES);
     if(q.status) where.status=q.status; if(q.priority) where.priority=q.priority;
     if(q.categoryId) where.categoryId=q.categoryId; if(q.assigneeId) where.assigneeId=q.assigneeId; if(q.teamId) where.teamId=q.teamId;
     if(q.search) where.OR=[{title:{contains:q.search,mode:"insensitive"}},{description:{contains:q.search,mode:"insensitive"}}];
