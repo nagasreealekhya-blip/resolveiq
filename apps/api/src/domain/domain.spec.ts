@@ -1,4 +1,4 @@
-import { scoreRisk } from "./domain.module";
+import { scoreRisk } from "./risk-scoring";
 describe("risk scoring (inherentScore/riskLevel)", () => {
   it("5x5 -> 25 CRITICAL", () => { const s = scoreRisk(5, 5); expect(s).toEqual({ likelihood: 5, impactScore: 5, score: 25, riskLevel: "CRITICAL" }); });
   it("3x4 -> 12 HIGH", () => { expect(scoreRisk(3, 4).riskLevel).toBe("HIGH"); expect(scoreRisk(3, 4).score).toBe(12); });

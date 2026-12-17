@@ -118,7 +118,36 @@ model User {
   passwordResets PasswordResetToken[]
   assignedAssets Asset[] @relation("AssetAssignee")
   ownedRisks Risk[] @relation("RiskOwner")
+  mfa          UserMfa?
   @@index([email])
+}
+/// TOTP second factor. The secret is AES-256-GCM encrypted; lastUsedCounter prevents code replay.
+model UserMfa {
+  id              String    @id @default(uuid())
+  userId          String    @unique
+  secretCipher    String
+  secretIv        String
+  secretTag       String
+  keyVersion      Int       @default(1)
+  enabledAt       DateTime?
+  lastUsedCounter BigInt?
+  failedAttempts  Int       @default(0)
+  lockedUntil     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recoveryCodes   RecoveryCode[]
+  @@index([userId])
+}
+/// One-time recovery codes: only SHA-256 hashes are stored, and each row can be consumed once.
+model RecoveryCode {
+  id        String    @id @default(uuid())
+  userMfaId String
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  userMfa   UserMfa   @relation(fields: [userMfaId], references: [id], onDelete: Cascade)
+  @@index([userMfaId, codeHash])
 }
 model Role {
   id String @id @default(uuid())

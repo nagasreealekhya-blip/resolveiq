@@ -59,6 +59,24 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Quality: prisma validate OK, unit 19/19, API+web builds OK, security-checks 11/11, smoke PASS, permission-matrix probe 33/33 (new modules × 4 roles), Playwright 11/11 + new pages 200, Docker rebuilt/current-code fresh stack verified (prod seed guard, dup-serial 400) then torn down.
 - README updated for release accuracy. **NOT committed** — awaiting approval for commit `feat: complete ResolveIQ enterprise ITSM platform` + tag `v1.0.0` (see RELEASE_READINESS §7).
 
+## External-review fixes (2026-12-17, verified — based on public-repo source review)
+- Seed guard: production now requires **all four** SEED_*_PASSWORD vars (≥12 chars, distinct, non-demo) — proven fail/pass runs.
+- Approval integrity: requesters cannot designate themselves approver (SR + Change, create and PATCH); approvers must be MANAGER/SUPER_ADMIN; generic PATCH can no longer set APPROVED/REJECTED/PENDING_APPROVAL on SRs or Changes (approve endpoints only, now transactional); SR approve narrowed to `requests:approve`.
+- SLA findPolicy: sequential-await fallback chain (Promise-truthiness bug) + 5 unit tests; live probe confirms deadlines on fallback.
+- Incident creation: employees' assigneeId/teamId stripped (staff-only assignment; staff team-assignment validated against TeamMember).
+- Team isolation: agents see own / own-team / untriaged incidents only (detail + list + AI helper); `GET /ai/trends` now requires `analytics:read`.
+- Docker: no default JWT_SECRET/POSTGRES_PASSWORD (compose fails fast, verified), DATABASE_URL built from parts, all ports loopback-bound. CI now runs `migrate deploy` instead of db push.
+- Regression: unit 24/24 · probe4 (18 checks, findings) PASS · probe2 workflow 28/28 PASS · security-checks 11/11 · smoke PASS (script limit fix) · Playwright 11/11. **Not committed yet** — awaiting approval (separate from v1.0.0 tag, which is untouched).
+
+## MFA completion + dev/CI hardening (2026-12-17, verified)
+- MFA end-to-end is complete: backend (TOTP, encrypted secret, recovery codes, challenge login, step-up), frontend (settings enrollment, login challenge, admin reset prompt), and regressions.
+- Config: `MFA_ENCRYPTION_KEY` added to `.env.example` and the local env files (enrollment fails without it); `MFA_CHALLENGE_TTL`/`STEP_UP_TTL` documented.
+- **Bug fixed:** `dev:server` used `tsx watch`, and tsx/esbuild does not emit TypeScript decorator metadata, so NestJS injected **no constructor dependencies** (controllers ran with `this.db` undefined → 500s). The script now compiles with tsc and runs `node --watch dist/main.js`; `dev:watch` runs `tsc -w` for live-reload workflows.
+- CI: new `e2e` job wires `migrate deploy` + seed + API-from-dist + web build + `security-checks.mjs` + Playwright (previously the documented gap).
+- `next.config.js`: `distDir` overridable via `NEXT_DIST_DIR`, so verification builds never clobber the `.next` a running `next start` serves.
+- Step-up UI: `components/StepUp.tsx` re-auth modal, `CrudPage` row actions, admin user "Reset MFA" action (`x-step-up-token`).
+- Verified on an isolated stack (`resolveiq_verify` DB, API :4002, web :3101): unit **149/149**; security-checks **22/22** (11 new MFA bypass checks); Playwright **15/15** (new `mfa.spec.ts`: enroll → activate → challenge → TOTP login → recovery login → step-up admin reset → cleanup); API and web builds OK. Scratch services stopped and DB dropped; ports 3000/4000 untouched. Not committed.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

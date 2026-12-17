@@ -6,7 +6,7 @@ import { Button, Card, Modal, Spinner, Empty, ErrorBox, Badge, useToast, Field }
 
 /** Config-driven CRUD page: list table + search + create/edit dialog + delete.
  undefined endpoint fields auto-render as inputs; type:select uses options. */
-export function CrudPage({title,endpoint,fields,columns,transform,onCreateExtra}:any){
+export function CrudPage({title,endpoint,fields,columns,transform,onCreateExtra,rowActions}:any){
   const qc=useQueryClient(); const toast=useToast();
   const [search,setSearch]=useState(""); const [open,setOpen]=useState(false);
   const [editing,setEditing]=useState<any>(null); const [form,setForm]=useState<any>({});
@@ -33,7 +33,7 @@ export function CrudPage({title,endpoint,fields,columns,transform,onCreateExtra}
       <table className="w-full text-sm"><thead><tr className="border-b dark:border-slate-800 text-left text-slate-500">{columns.map((c:any)=><th key={c.key||c.label} className="px-4 py-3">{c.label}</th>)}<th className="px-4 py-3">Actions</th></tr></thead>
       <tbody>{rows.map((r:any,i:number)=><tr key={r.id||i} className="border-b dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
         {columns.map((c:any)=><td key={c.key||c.label} className="px-4 py-3">{c.render?c.render(r):(typeof r[c.key]==="boolean"?String(r[c.key]):String(r[c.key]??"—"))}</td>)}
-        <td className="px-4 py-3 whitespace-nowrap"><Button variant="ghost" onClick={()=>openEdit(r)}>Edit</Button> <Button variant="ghost" onClick={()=>remove(r)}>Delete</Button></td>
+        <td className="px-4 py-3 whitespace-nowrap"><Button variant="ghost" onClick={()=>openEdit(r)}>Edit</Button> <Button variant="ghost" onClick={()=>remove(r)}>Delete</Button>{rowActions?.(r)}</td>
       </tr>)}</tbody></table>}
     </Card>
     <div className="mt-3 flex items-center gap-3 text-sm"><Button variant="secondary" disabled={page<=1} onClick={()=>setPage(page-1)}>Prev</Button><span>Page {page} / {totalPages} ({total} records)</span><Button variant="secondary" disabled={page>=totalPages} onClick={()=>setPage(page+1)}>Next</Button></div>

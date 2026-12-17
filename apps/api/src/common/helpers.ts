@@ -2,6 +2,18 @@ import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma.service";
 import { EmailService, Templates } from "./email.service";
 export function dateKey(d:Date){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+/** Parse a JWT-style duration ("900", "15m", "1h", "7d") into milliseconds. Invalid input falls back. */
+export function durationMs(value:string|undefined,fallbackMs:number):number{
+  const m=(value||"").trim().match(/^(\d+)(ms|s|m|h|d)?$/);
+  if(!m) return fallbackMs;
+  const n=parseInt(m[1],10); const unit=m[2]||"s";
+  const mult:Record<string,number>={ms:1,s:1000,m:60000,h:3600000,d:86400000};
+  return n*mult[unit];
+}
+/** Codes requested but not present in the known set (deduplicated, order preserved). */
+export function unknownCodes(requested:string[],known:string[]):string[]{
+  const k=new Set(known); return [...new Set(requested)].filter(c=>!k.has(c));
+}
 export function pagination(q:any){ const page=Math.max(1,parseInt(q.page||"1")); const limit=Math.min(100,Math.max(1,parseInt(q.limit||"20"))); return {skip:(page-1)*limit,take:limit,page,limit}; }
 export function paged(data:any[],total:number,page:number,limit:number){ return {data,meta:{total,page,limit,totalPages:Math.ceil(total/limit)}}; }
 export const TRANSITIONS: Record<string,string[]> = {

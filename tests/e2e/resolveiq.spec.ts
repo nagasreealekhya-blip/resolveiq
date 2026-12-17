@@ -68,6 +68,18 @@ test("search knowledge base and vote helpful", async ({ page }) => {
   await page.getByRole("button", { name: /helpful/i }).first().click();
 });
 
+test("mobile navigation drawer opens, navigates and closes", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "agent");
+  const drawer = page.getByRole("dialog", { name: /navigation/i });
+  await expect(drawer).toHaveCount(0);
+  await page.getByRole("button", { name: /open menu/i }).click();
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole("link", { name: /knowledge base/i }).click();
+  await page.waitForURL("**/knowledge-base");
+  await expect(drawer).toHaveCount(0);
+});
+
 test("unauthenticated user redirected to login", async ({ page }) => {
   await page.goto("/dashboard");
   await page.waitForURL("**/login**");

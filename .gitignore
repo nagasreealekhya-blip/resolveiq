@@ -5,6 +5,7 @@ node_modules/
 # Build outputs
 dist/
 .next/
+.next-*/
 out/
 
 # IDE
@@ -50,5 +51,6 @@ apps/api/storage/
 storage/
 test-results/
 playwright-report/
+coverage/
 
 backups/

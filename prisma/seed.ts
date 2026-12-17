@@ -19,10 +19,15 @@ async function ensureUser(email:string, pw:string, first:string, last:string, ro
 // or seed in development only. Demo defaults below are development-only by design.
 const DEMO_PASSWORDS = ["Admin@12345","Manager@123","Agent@12345","Employee@123"];
 function assertSafeSeedEnv(){
-  const configured = [process.env.SEED_ADMIN_PASSWORD, process.env.SEED_MANAGER_PASSWORD, process.env.SEED_AGENT_PASSWORD, process.env.SEED_EMPLOYEE_PASSWORD].filter(Boolean) as string[];
+  const REQUIRED = ["SEED_ADMIN_PASSWORD","SEED_MANAGER_PASSWORD","SEED_AGENT_PASSWORD","SEED_EMPLOYEE_PASSWORD"] as const;
+  const configured = REQUIRED.map(k=>process.env[k]).filter(Boolean) as string[];
   if(process.env.NODE_ENV==="production"){
-    if(!process.env.SEED_ADMIN_PASSWORD) throw new Error("SEED_ADMIN_PASSWORD is required in production (refusing demo default)");
+    // ALL seeded accounts must get explicit production passwords — never fall back to published demo defaults for any account.
+    const missing = REQUIRED.filter(k=>!process.env[k]);
+    if(missing.length) throw new Error(`${missing.join(", ")} required in production (refusing demo defaults for any seeded account)`);
     if(configured.some(p=>DEMO_PASSWORDS.includes(p))) throw new Error("Demo seed password detected in production env — set strong unique passwords");
+    if(configured.some(p=>p.length<12)) throw new Error("Production seed passwords must be at least 12 characters");
+    if(new Set(configured).size!==configured.length) throw new Error("Production seed passwords must be distinct per account");
     console.warn("Production seed: rotate ALL seeded demo-account passwords immediately after first login.");
   }
 }

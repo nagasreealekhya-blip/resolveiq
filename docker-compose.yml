@@ -3,9 +3,11 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      # No default: compose fails fast when POSTGRES_PASSWORD is absent (set it in .env / deployment env).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - refusing a default database password}
       POSTGRES_DB: ${POSTGRES_DB:-resolveiq}
-    ports: ["${DB_PORT:-5432}:5432"]
+    # Loopback-only host binding by default (use a TLS reverse proxy for public deployments).
+    ports: ["127.0.0.1:${DB_PORT:-5432}:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-resolveiq}"]
@@ -16,19 +18,21 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@db:5432/resolveiq?schema=public}
-      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-secret-32ch}
+      # Built from parts so no ambient DATABASE_URL from a dev .env can leak in; password comes only from POSTGRES_PASSWORD.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/${POSTGRES_DB:-resolveiq}?schema=public
+      # No default: compose fails fast when JWT_SECRET is absent.
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - refusing a default signing secret}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
       PORT: "4000"
       NODE_ENV: ${NODE_ENV:-production}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
       AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-5000}
-    ports: ["${API_PORT:-4000}:4000"]
+    ports: ["127.0.0.1:${API_PORT:-4000}:4000"]
     depends_on:
       db:
         condition: service_healthy
-    # NOTE: schema setup is a separate controlled step (prisma db push / migrate deploy
+    # NOTE: schema setup is a separate controlled step (prisma migrate deploy
     # against a verified DATABASE_URL) — the app container never runs it at startup.
   web:
     build:
@@ -37,10 +41,10 @@ services:
       args:
         # Baked into the browser bundle at build time — must be browser-reachable
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
-    ports: ["${WEB_PORT:-3000}:3000"]
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
     depends_on: [api]
   redis:
     image: redis:7-alpine
     profiles: ["optional"]
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
 volumes: { pgdata: {} }

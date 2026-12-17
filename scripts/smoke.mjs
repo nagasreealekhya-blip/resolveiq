@@ -15,7 +15,7 @@ console.log("login ok:",login.user.email,login.user.roles);
 const me=await call("GET","/auth/me"); console.log("me ok:",me.email);
 const inc=await call("POST","/incidents",{title:"Smoke VPN failure",description:"VPN network disconnects",priority:"HIGH"});
 console.log("incident:",inc.id,inc.status);
-const agents=await call("GET","/users?limit=5");
+const agents=await call("GET","/users?limit=100");
 const agent=(agents.data||agents).find(u=>u.userRoles?.some(r=>r.role.name==="AGENT"));
 if(agent) console.log("assign:",(await call("PATCH",`/incidents/${inc.id}/assign`,{assigneeId:agent.id})).status);
 await call("PATCH",`/incidents/${inc.id}/status`,{status:"IN_PROGRESS"});

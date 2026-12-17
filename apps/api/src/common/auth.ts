@@ -29,6 +29,8 @@ export function invalidateClaimsCache(userId?:string){ if(userId) claimsCache.de
     if(!token) throw new UnauthorizedException("Authentication required");
     let payload: any;
     try{ payload = jwt.verify(token, secret()); }catch{ throw new UnauthorizedException("Invalid or expired token"); }
+    // Purpose-scoped tokens (e.g. the short-lived MFA challenge) are never accepted as access tokens.
+    if(payload.purpose && payload.purpose!=="access") throw new UnauthorizedException("Invalid token type");
     const sub = String(payload.sub);
     const hit = claimsCache.get(sub);
     if(hit && Date.now()-hit.at < CLAIMS_TTL_MS){ req.user = hit.user; return true; }

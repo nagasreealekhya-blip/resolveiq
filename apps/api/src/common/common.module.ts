@@ -2,7 +2,6 @@ import { Global, Module, Injectable, Logger } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
 import { PrismaService } from "../prisma.service";
 import { AuditService, NotificationService } from "./helpers";
-import { AiService } from "./ai.service";
 import { EmailService } from "./email.service";
 
 @Injectable() export class SlaScheduler {
@@ -24,5 +23,5 @@ import { EmailService } from "./email.service";
     }
   }
 }
-@Global() @Module({ providers:[PrismaService,AuditService,NotificationService,AiService,EmailService,SlaScheduler], exports:[PrismaService,AuditService,NotificationService,AiService,EmailService] })
+@Global() @Module({ providers:[PrismaService,AuditService,NotificationService,EmailService,SlaScheduler], exports:[PrismaService,AuditService,NotificationService,EmailService] })
 export class CommonModule {}

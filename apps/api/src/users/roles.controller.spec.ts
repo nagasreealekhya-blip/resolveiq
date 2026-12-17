@@ -1,0 +1,12 @@
+import { RolesController } from "./roles.controller";
+
+// Authorization regression: sensitive role administration must stay behind roles:manage.
+const perms = (method: keyof RolesController) => Reflect.getMetadata("permissions", (RolesController.prototype as any)[method]);
+
+describe("RolesController authorization metadata", () => {
+  it("guards permission mutation and role deletion with roles:manage", () => {
+    expect(perms("setPerms")).toEqual(["roles:manage"]);
+    expect(perms("remove")).toEqual(["roles:manage"]);
+    expect(perms("create")).toEqual(["roles:manage"]);
+  });
+});

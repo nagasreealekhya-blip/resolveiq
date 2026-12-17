@@ -1,9 +1,10 @@
-"use client";
 import "./globals.css";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
-import { ToastProvider } from "../components/ui";
-export default function RootLayout({children}:any){
-  const [qc]=useState(()=>new QueryClient({defaultOptions:{queries:{retry:1}}}));
-  return <html lang="en"><body><QueryClientProvider client={qc}><ToastProvider>{children}</ToastProvider></QueryClientProvider></body></html>;
+import { Providers } from "./providers";
+
+// Nonce-based CSP requires dynamic rendering: Next.js only applies the per-request nonce
+// to scripts it renders per request, not to statically prerendered HTML.
+export const dynamic = "force-dynamic";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return <html lang="en"><body><Providers>{children}</Providers></body></html>;
 }

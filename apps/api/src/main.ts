@@ -7,6 +7,7 @@ import helmet from "helmet";
 import * as crypto from "crypto";
 import { AppModule } from "./app.module";
 import { AllExceptionsFilter } from "./common/http";
+import { FixedWindowRateLimiter } from "./common/rate-limit";
 
 async function bootstrap(){
   // Load root .env + apps/api/.env (dotenv-free: rely on shell env / prisma). Simple loader:
@@ -16,6 +17,11 @@ async function bootstrap(){
   }
   if(!process.env.JWT_SECRET) throw new Error("JWT_SECRET is required (set in .env)");
   if(process.env.NODE_ENV==="production" && process.env.JWT_SECRET.length<32) throw new Error("JWT_SECRET must be >=32 chars in production");
+  // MFA is optional; without a valid key enrollment fails closed at request time. Warn early instead of at first use.
+  const mfaKey=process.env.MFA_ENCRYPTION_KEY;
+  if(!mfaKey) new Logger("MFA").warn("MFA_ENCRYPTION_KEY not set — TOTP enrollment/verification will be unavailable");
+  else { const bytes=/^[0-9a-f]{64}$/i.test(mfaKey)?mfaKey.length/2:Buffer.from(mfaKey,"base64").length;
+    if(bytes!==32) new Logger("MFA").warn("MFA_ENCRYPTION_KEY must decode to 32 bytes — MFA will be unavailable"); }
   const app=await NestFactory.create(AppModule);
   app.useGlobalFilters(new AllExceptionsFilter());
   app.use(helmet({contentSecurityPolicy:false}));
@@ -40,10 +46,13 @@ async function bootstrap(){
     next();
   });
   app.enableCors({origin:process.env.WEB_ORIGIN||"http://localhost:3000",credentials:true});
-  // simple in-memory rate limiter
-  const hits=new Map<string,{n:number,t:number}>();
+  // Only trust X-Forwarded-For when explicitly behind a trusted proxy, otherwise req.ip (rate-limit key) is spoofable.
+  if(process.env.TRUST_PROXY){ const v=process.env.TRUST_PROXY; app.getHttpAdapter().getInstance().set("trust proxy", v==="true"?1:(/^\d+$/.test(v)?parseInt(v):v)); }
+  // Auth rate limiter: bounded fixed window, configurable via RATE_LIMIT_TTL_MS / RATE_LIMIT_MAX.
+  // In-memory by design for the single-instance deployment; multi-instance needs a shared store.
+  const limiter=new FixedWindowRateLimiter({windowMs:parseInt(process.env.RATE_LIMIT_TTL_MS||"60000"),max:parseInt(process.env.RATE_LIMIT_MAX||"300")});
   app.use((req:any,res:any,next:any)=>{
-    if(req.path.startsWith("/api/v1/auth/")){ const k=req.ip; const now=Date.now(); const e=hits.get(k)||{n:0,t:now}; if(now-e.t>60000){e.n=0;e.t=now;} e.n++; hits.set(k,e); if(e.n>300) return res.status(429).json({message:"Too many requests"}); }
+    if(req.path.startsWith("/api/v1/auth/") && !limiter.check(req.ip||"unknown")) return res.status(429).json({message:"Too many requests"});
     next();
   });
   app.setGlobalPrefix("api/v1");

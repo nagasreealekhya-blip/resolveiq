@@ -2,6 +2,7 @@ import { Module, Controller, Get } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { CommonModule } from "./common/common.module";
 import { JwtAuthGuard, PermissionsGuard, Public } from "./common/auth";
+import { StepUpGuard } from "./common/step-up";
 import { AuthModule } from "./auth/auth.module";
 import { UsersModule } from "./users/users.module";
 import { IncidentsModule } from "./incidents/incidents.module";
@@ -22,6 +23,6 @@ import { PrismaService } from "./prisma.service";
 @Module({
   imports:[CommonModule,AuthModule,UsersModule,IncidentsModule,OpsModule,AiModule,MiscModule,AnalyticsModule,DomainModule],
   controllers:[HealthController],
-  providers:[{provide:APP_GUARD,useClass:JwtAuthGuard},{provide:APP_GUARD,useClass:PermissionsGuard}],
+  providers:[{provide:APP_GUARD,useClass:JwtAuthGuard},{provide:APP_GUARD,useClass:PermissionsGuard},{provide:APP_GUARD,useClass:StepUpGuard}],
 })
 export class AppModule {}
