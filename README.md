@@ -38,7 +38,7 @@ Docker alternative: `docker compose up -d db` then same commands. Full stack (db
 
 ## Testing
 ```powershell
-corepack pnpm --filter @apps/api test     # unit: SLA, AI schema/fallback, email, risk scoring, MFA/TOTP/step-up (149/149, 22 suites)
+corepack pnpm --filter @apps/api test     # unit: SLA, AI schema/fallback, email, risk scoring, MFA/TOTP/step-up (154/154, 22 suites)
 corepack pnpm --filter @apps/api build    # tsc
 corepack pnpm --filter @apps/web build    # next build
 node scripts/security-checks.mjs          # security regression vs running API (22/22, includes MFA bypasses)

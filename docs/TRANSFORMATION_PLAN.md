@@ -127,6 +127,13 @@ Nothing is committed until the owner approves the diff. `HEAD` and `v1.0.0` must
 - **Dev database convergence:** `resolveiq_fresh` had no `_prisma_migrations` history and was missing the MFA tables. Marked the two already-pushed migrations as applied (`migrate resolve`) and deployed only the additive MFA migration; `migrate status` now reports "Database schema is up to date". Existing data untouched.
 - **Verified:** unit 149/149, API build, web build; Playwright **16/16 with CSP enforcing** on the isolated stack (`resolveiq_verify` DB, API :4002, web :3101). Scratch services stopped and the DB dropped; ports 3000/4000 untouched. Nothing committed.
 
+### Stage 12 (2026-12-17) — CI failure fix, coverage margin, dependency upgrade
+- **CI failure reproduced from the public Actions API** (only `test:coverage` failed; build/web/e2e were skipped). Root cause per external review and code inspection: `auth.service.spec.ts` restored an unset `JWT_EXPIRES_IN` by assignment, which Node stores as the string `"undefined"`; a later `signAccess` then handed `"undefined"` to jsonwebtoken and threw. It passes on some machines only because of environment/test-order luck.
+- **Fixed:** restore with `delete` when the previous value was undefined; `accessTtl()` now accepts only a well-formed duration and falls back to `15m`; added a regression test for the malformed value plus `riskData` tests. **154/154 tests, coverage lines 85.03% → 86.1%** (threshold unchanged at 85).
+- **CI:** `build` job is green again. The `e2e` job reached the Playwright step and failed because `npx playwright` resolved outside the workspace; it now uses `pnpm --filter @apps/web exec playwright …` with the root config, and the servers are launched detached with logs. Re-run pending.
+- **Dependencies:** `pnpm audit --prod` shows 87 advisories (4 critical / 31 high, mostly transitive). Next.js upgraded **14.2.20 → 14.2.35**; full E2E **16/16 re-verified locally (CSP enforcing)** on the upgraded build. Remaining upgrades documented in `docs/security.md` as a deployment blocker.
+- Nothing committed by the reviewer; these fixes were applied and pushed from the local repo.
+
 ## Exact next task
 
 Gate B quality: reduce `any` usage and add shared contracts in `packages/shared`; Gate E functional workflows. External blockers remain: independent pen test, managed KMS/Redis/object storage, and multi-tenancy (design only in `docs/SAAS_ASSESSMENT.md`). CSP enforcement is now just the owner's `CSP_ENFORCE=true` decision.

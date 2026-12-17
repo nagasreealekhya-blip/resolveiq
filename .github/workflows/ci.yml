@@ -49,11 +49,17 @@ jobs:
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm --filter @apps/api db:generate && pnpm --filter @apps/api exec prisma migrate deploy --schema ../../prisma/schema.prisma && pnpm --filter @apps/api db:seed
       # Run the API from the compiled output (nest DI needs emitDecoratorMetadata, which tsx/esbuild does not emit).
-      - run: pnpm --filter @apps/api build && (cd apps/api && node dist/main.js &) && pnpm --filter @apps/web build && (cd apps/web && npx next start -p 3000 &)
-      - run: npx wait-on http://localhost:4000/api/v1/health http://localhost:3000/login --timeout 120000
+      - name: Build and start API + web
+        run: |
+          pnpm --filter @apps/api build
+          (cd apps/api && nohup node dist/main.js > "$RUNNER_TEMP/api.log" 2>&1 &)
+          pnpm --filter @apps/web build
+          (cd apps/web && nohup npx next start -p 3000 > "$RUNNER_TEMP/web.log" 2>&1 &)
+      - name: Wait for API + web
+        run: npx wait-on http://localhost:4000/api/v1/health http://localhost:3000/login --timeout 120000 || { cat "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/web.log"; exit 1; }
       - run: node scripts/security-checks.mjs
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
+      - run: pnpm --filter @apps/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @apps/web exec playwright test --config ../../playwright.config.ts
         env: { WEB: "http://localhost:3000" }
       - uses: actions/upload-artifact@v4
         if: failure()
