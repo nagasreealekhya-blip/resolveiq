@@ -12,6 +12,8 @@ export default function IncidentDetail({id}:any){
   const [ai,setAi]=useState<any>(null); const [chatMsg,setChatMsg]=useState(""); const [chat,setChat]=useState<any>(null);
   const [error,setError]=useState("");
   const q=useQuery({queryKey:["incident",id],queryFn:()=>api(`/incidents/${id}`)});
+  const me=useQuery({queryKey:["me"],queryFn:()=>api("/auth/me")});
+  const isStaff=["AGENT","MANAGER","SUPER_ADMIN"].some(r=>me.data?.roles?.includes(r));
   const agents=useQuery({queryKey:["agents"],queryFn:()=>api("/users?limit=100")});
   const cats=useQuery({queryKey:["cats"],queryFn:()=>api("/categories")});
   const related=useQuery({queryKey:["related",id],queryFn:()=>api(`/incidents/related/${id}`)});
@@ -19,7 +21,8 @@ export default function IncidentDetail({id}:any){
   const run=async(fn:any,success="Done")=>{ setError(""); try{ const r=await fn(); toast(success); refresh(); return r; }catch(e:any){ setError(e.message); } };
   if(q.isLoading) return <Spinner/>; if(q.error) return <ErrorBox msg={(q.error as any).message}/>;
   const inc=q.data;
-  const visibleComments=(inc.comments||[]).filter((c:any)=>!c.isInternal||inc.assigneeId||true);
+  // Internal notes are staff-only (backend also strips them for non-staff callers).
+  const visibleComments=(inc.comments||[]).filter((c:any)=>!c.isInternal||isStaff);
   const upload=async(e:any)=>{ const f=e.target.files?.[0]; if(!f)return; const fd=new FormData(); fd.append("file",f);
     const res=await fetch(`${API}/incidents/${id}/attachments`,{method:"POST",credentials:"include",body:fd});
     if(!res.ok){ const d=await res.json().catch(()=>({})); setError(d.message||"Upload failed"); return; } toast("Uploaded"); refresh(); };

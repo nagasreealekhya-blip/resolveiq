@@ -1,5 +1,5 @@
 # Implementation Status
-Updated: 2026-12-16 — all 20 phases complete; Phase 20 verification, hardening round and Docker compose stack verification recorded below and in README.
+Updated: 2026-12-17 — audit+development pass (docs/FINAL_PROJECT_REPORT.md) followed by production-readiness pass (docs/PRODUCTION_READINESS_REPORT.md): DTO conversion, DB-reloaded permission claims, correlation IDs/structured logs/error filter, baseline migration, Docker fresh-stack + Ollama live + load@100 + backup/restore verification. Prior 2026-12-16 status: all 20 phases complete; Phase 20 verification, hardening round and Docker compose stack verification recorded below and in README.
 
 | Phase | Area | Status |
 1 Environment inspection | Done — Node 24.18, npm 11.16, PG16 running, Ollama qwen3.5:9b present, Docker daemon off, pnpm via corepack (9.0.0 pinned)
@@ -38,6 +38,26 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Docker engine became available on this host (Docker Server 29.10.1; earlier block was missing WSL2).
 - Compose stack updated: `db` (healthcheck + env parameterised), `api`, `web` services; `api` image installs `openssl` (Prisma engines on Alpine) and never auto-runs `db:push` at startup; `web` bakes `NEXT_PUBLIC_API_URL` at build time via build-arg; `.dockerignore` added at root, `apps/api`, `apps/web`.
 - Verified on alternate host ports (DB 55433, API 4400, WEB 3300; native services untouched): `docker compose config` OK; `docker compose build api web` OK; `docker compose up -d db` healthy; one-off api container `db:push` + seed with `SEED_ADMIN_PASSWORD` (prod guard) OK; `docker compose up -d api web` → `/api/v1/health` 200 `database:up`; `POST /api/v1/auth/login` 201; web `/login` 200; `docker compose down -v` cleanup.
+
+## Audit + development pass (2026-12-17, verified)
+- Full audit: docs/audit/PROJECT_AUDIT.md (findings F1–F20), ARCHITECTURE_REVIEW.md, SECURITY_AUDIT.md, TECHNICAL_DEBT.md. Checkpoint branch `backup/pre-audit-2026-12-17` created before edits; tree was clean @3888742 (no uncommitted work to preserve).
+- Fixed: KB draft leak, internal-note leak (API+frontend), SR designated-approver bypass + requester PATCH escalation, Change unanimous-approver rule, AI-endpoint IDOR, admin-create default password removed, mass-assignment allowlists, incident 400-validation + sort allowlist, categories/priorities permissions, forgot-password DTO, refresh-reuse family revoke.
+- Added: Asset + Risk models (server-computed inherentScore/riskLevel/residual), /assets /risks /infrastructure /ai-risk (API+UI), permissions assets:*/risks:*/infrastructure:read (seeded), Incident indexes, first Prisma migration `20261217000000_add_assets_risks_indexes` (additive-only diff verified; applied to dev `resolveiq_fresh` via db push; preserved `resolveiq` DB untouched).
+- Verified 2026-12-17: prisma validate OK; API tests 19/19 (6 new risk-scoring tests); API+web builds OK; security-checks 11/11; smoke PASS; new-fix probe 21/21; Playwright E2E 11/11; `docker compose config` valid (full compose stack not re-run this pass). Ollama was down during probes — heuristic fallback verified live. Details: docs/FINAL_PROJECT_REPORT.md.
+
+## Production-readiness pass (2026-12-17, verified — see docs/PRODUCTION_READINESS_REPORT.md)
+- DTOs: class-validator DTOs for all write endpoints (common/dtos.ts); dto:any handler params eliminated. Guard: JwtAuthGuard reloads fresh claims from DB (15s cache), rejects inactive/deleted — demotion→403 / deactivation→401 probe-verified. Observability: x-request-id correlation (echoed), structured JSON request logs, AllExceptionsFilter consistent error shape.
+- Baseline migration `20261216000000_init` added (fresh `migrate deploy` verified). Docker fresh stack (project riqverify, ports 55433/4400/3300): build OK, db healthy, migrate+seed OK, health/login/infra/dashboard OK, API restart persistence OK, logs structured; cleaned up (down -v). Gotcha: root .env leaks into compose interpolation — override DATABASE_URL/JWT_SECRET/NODE_ENV explicitly in prod.
+- Ollama live: qwen2.5:3b classify via API 201 in 19.1s (after enum-case normalization fix; direct 25.2s). Shipped 5s timeout → heuristic fallback remains correct interactive mode on this CPU. Ollama unreachable from Docker container (loopback bind) → fallback; fix = OLLAMA_HOST=0.0.0.0 or compose service.
+- Load @100 concurrency ×300 (scripts/load-test-auth.mjs): 300/300 ok, 0 errors, 188.8 rps, p50 381ms p95 1352ms p99 1444ms; analytics/overview slowest (~906ms avg, known aggregation).
+- Backup/restore: pg_dump 120,824 bytes → pg_restore into scratch DB (22 incidents restored) → scratch dropped. PASS.
+- Regression: unit 19/19, security-checks 11/11, smoke PASS, Playwright E2E 11/11, API build OK (web unchanged this pass; last web build green). SaaS: single-org VERIFIED suitable; multi-org NOT suitable — see docs/SAAS_ASSESSMENT.md (design only, no tenant schema changes made). Changes NOT committed.
+
+## Final release review (2026-12-17, verified — see docs/RELEASE_READINESS.md)
+- Diff/secrets review clean (scans + .gitignore verified); one bug found & fixed: duplicate asset serialNumber 500 → 400.
+- DB convergence proven: fresh DB (migrate deploy) and copy of push-created existing DB (restore → migrate resolve ×2 → deploy no-pending) both diff-empty vs final schema; seed idempotent ×2; FK orphans 0.
+- Quality: prisma validate OK, unit 19/19, API+web builds OK, security-checks 11/11, smoke PASS, permission-matrix probe 33/33 (new modules × 4 roles), Playwright 11/11 + new pages 200, Docker rebuilt/current-code fresh stack verified (prod seed guard, dup-serial 400) then torn down.
+- README updated for release accuracy. **NOT committed** — awaiting approval for commit `feat: complete ResolveIQ enterprise ITSM platform` + tag `v1.0.0` (see RELEASE_READINESS §7).
 
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.

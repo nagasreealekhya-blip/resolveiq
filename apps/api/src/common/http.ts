@@ -1,0 +1,30 @@
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from "@nestjs/common";
+
+/** Consistent error shape + server-side logging for 5xx. Response: {statusCode,message,timestamp,requestId,path}. */
+@Catch()
+export class AllExceptionsFilter implements ExceptionFilter {
+  private readonly logger = new Logger("HTTP");
+  catch(exception: unknown, host: ArgumentsHost) {
+    const ctx = host.switchToHttp();
+    const res = ctx.getResponse();
+    const req = ctx.getRequest();
+    let status = HttpStatus.INTERNAL_SERVER_ERROR;
+    let message: string | string[] = "Internal server error";
+    if (exception instanceof HttpException) {
+      status = exception.getStatus();
+      const r: any = exception.getResponse();
+      message = typeof r === "string" ? r : (r?.message ?? exception.message);
+    } else if (exception instanceof Error) {
+      message = process.env.NODE_ENV === "production" ? "Internal server error" : exception.message;
+    }
+    const requestId = req?.requestId || req?.headers?.["x-request-id"] || null;
+    if (status >= 500) this.logger.error(`requestId=${requestId} ${req?.method} ${req?.originalUrl || req?.url} ${status}`, (exception as Error)?.stack);
+    res.status(status).json({
+      statusCode: status,
+      message: Array.isArray(message) ? message.join(", ") : message,
+      timestamp: new Date().toISOString(),
+      requestId,
+      path: req?.originalUrl || req?.url,
+    });
+  }
+}

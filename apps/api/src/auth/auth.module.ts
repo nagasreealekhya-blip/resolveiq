@@ -11,6 +11,8 @@ import { EmailService, Templates, smtpConfigured } from "../common/email.service
 class RegisterDto{ @IsString() firstName!:string; @IsString() lastName!:string; @IsEmail() email!:string; @IsString() @MinLength(8) password!:string; @IsOptional() phone?:string; }
 class LoginDto{ @IsEmail() email!:string; @IsString() password!:string; }
 class ChangePwDto{ @IsString() currentPassword!:string; @IsString() @MinLength(8) newPassword!:string; }
+class ForgotDto{ @IsEmail() email!:string; }
+class ResetDto{ @IsString() token!:string; @IsString() @MinLength(8) password!:string; }
 class ProfileDto{ @IsOptional() @IsString() firstName?:string; @IsOptional() @IsString() lastName?:string; @IsOptional() @IsString() phone?:string; @IsOptional() @IsString() avatarUrl?:string; }
 const hash=(s:string)=>crypto.createHash("sha256").update(s).digest("hex");
 
@@ -30,8 +32,9 @@ async function issue(db:PrismaService,user:any,res:any){
   const payload={sub:user.id,email:user.email,roles:user.roles,permissions:user.roles.includes("SUPER_ADMIN")?["*"]:user.permissions};
   const access=signAccess(payload);
   const raw=crypto.randomBytes(48).toString("hex");
-  await db.refreshToken.create({data:{userId:user.id,tokenHash:hash(raw),expiresAt:new Date(Date.now()+7*86400*1000)}});
+  const rec=await db.refreshToken.create({data:{userId:user.id,tokenHash:hash(raw),expiresAt:new Date(Date.now()+7*86400*1000)}});
   cookies(res,access,raw);
+  return rec;
 }
 
 @ApiTags("auth") @Controller("auth") class AuthController {
@@ -60,9 +63,16 @@ async function issue(db:PrismaService,user:any,res:any){
   async refresh(@Req() req:any,@Res({passthrough:true}) res:any){
     const raw=req.cookies?.refresh_token; if(!raw) throw new UnauthorizedException("No refresh token");
     const stored=await this.db.refreshToken.findUnique({where:{tokenHash:hash(raw)},include:{user:true}});
-    if(!stored||stored.revokedAt||stored.expiresAt<new Date()||!stored.user.isActive) throw new UnauthorizedException("Refresh token invalid/expired");
-    await this.db.refreshToken.update({where:{id:stored.id},data:{revokedAt:new Date()}});
-    const full=await loadUser(this.db,stored.userId); await issue(this.db,full,res);
+    if(!stored) throw new UnauthorizedException("Refresh token invalid/expired");
+    if(stored.revokedAt){
+      // Reuse of an already-rotated token = possible theft: revoke the user's whole token family.
+      await this.db.refreshToken.updateMany({where:{userId:stored.userId,revokedAt:null},data:{revokedAt:new Date()}});
+      await this.audit.log(stored.userId,"REFRESH_TOKEN_REUSE_DETECTED","User",stored.userId,null,req);
+      throw new UnauthorizedException("Refresh token reuse detected; all sessions revoked");
+    }
+    if(stored.expiresAt<new Date()||!stored.user.isActive||stored.user.deletedAt) throw new UnauthorizedException("Refresh token invalid/expired");
+    const full=await loadUser(this.db,stored.userId); const rec=await issue(this.db,full,res);
+    await this.db.refreshToken.update({where:{id:stored.id},data:{revokedAt:new Date(),replacedById:rec.id}});
     return {user:full};
   }
   @Post("logout")
@@ -74,7 +84,7 @@ async function issue(db:PrismaService,user:any,res:any){
     return {success:true};
   }
   @Public() @Post("forgot-password")
-  async forgot(@Body() dto:LoginDto){
+  async forgot(@Body() dto:ForgotDto){
     const user=await this.db.user.findUnique({where:{email:dto.email}});
     if(!user) return {success:true,message:"If the account exists, a reset link has been generated (dev mode returns token)."};
     const raw=crypto.randomBytes(32).toString("hex");
@@ -86,7 +96,7 @@ async function issue(db:PrismaService,user:any,res:any){
     return process.env.NODE_ENV==="production" ? {success:true} : {success:true,resetToken:raw,resetLink:`/reset-password?token=${raw}`};
   }
   @Public() @Post("reset-password")
-  async reset(@Body() dto:any){
+  async reset(@Body() dto:ResetDto){
     if(!dto.token||!dto.password||dto.password.length<8) throw new BadRequestException("token and password (min 8) required");
     const rec=await this.db.passwordResetToken.findUnique({where:{tokenHash:hash(dto.token)}});
     if(!rec||rec.usedAt||rec.expiresAt<new Date()) throw new BadRequestException("Token invalid or expired");

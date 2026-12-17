@@ -2,6 +2,7 @@ import { Module, Controller, Get, Post, Body, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "../prisma.service";
 import { Permissions, CurrentUser, JwtUser } from "../common/auth";
+import { SnapshotDto } from "../common/dtos";
 
 function range(q:any){ const days=parseInt(q.days||"30"); const from=q.from?new Date(q.from):new Date(Date.now()-days*864e5); const to=q.to?new Date(q.to):new Date(); return {from,to}; }
 const avg=(xs:number[])=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
@@ -78,7 +79,7 @@ const avg=(xs:number[])=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
     return {cards,saved,period:{from,to}};
   }
   @Post("service-scorecards/snapshot") @Permissions("scorecards:read")
-  async snapshot(@Body() dto:any,@CurrentUser() u:JwtUser){
+  async snapshot(@Body() dto:SnapshotDto,@CurrentUser() u:JwtUser){
     const s=await this.scorecards({days:dto.days||30});
     const created:any[]=[];
     for(const c of (s as any).cards) created.push(await this.db.serviceScorecard.create({data:{userId:c.userId,periodStart:new Date(Date.now()-30*864e5),periodEnd:new Date(),ticketsResolved:c.ticketsResolved,avgResponseMinutes:c.avgResponseMinutes,avgResolutionMinutes:c.avgResolutionMinutes,slaCompliance:c.slaCompliance,reopenedRate:c.reopenedRate,workload:c.workload,snapshot:c}}));

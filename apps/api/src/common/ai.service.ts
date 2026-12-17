@@ -40,7 +40,9 @@ export function heuristicClassify(text:string){
   async classify(text:string,userId:string,incidentId?:string){
     let result:any=null, provider="heuristic-fallback";
     const raw=await this.ollama(`Classify this IT incident. JSON keys: category (Network|Software|Hardware|Access|Email|Security), priority, urgency, impact (CRITICAL|HIGH|MEDIUM|LOW), confidence 0-1, explanation. Incident: "${text.slice(0,2000)}"`);
-    if(raw){ try{ result=ClassificationSchema.parse(JSON.parse(raw)); provider="ollama:"+(process.env.OLLAMA_MODEL||"qwen3.5:9b"); }catch{} }
+    if(raw){ try{ const j=JSON.parse(raw); // Providers often emit enum case variants ("High"); normalize before schema validation.
+      for(const k of ["priority","urgency","impact"]) if(typeof j[k]==="string") j[k]=j[k].toUpperCase();
+      result=ClassificationSchema.parse(j); provider="ollama:"+(process.env.OLLAMA_MODEL||"qwen3.5:9b"); }catch{} }
     if(!result) result=heuristicClassify(text);
     const pred=await this.db.aIPrediction.create({data:{incidentId,userId,type:"CLASSIFY",inputText:text,output:result,confidence:result.confidence,explanation:result.explanation,provider}});
     return {...pred, suggestion:result, aiGenerated:true};
@@ -57,7 +59,8 @@ export function heuristicClassify(text:string){
   }
   async recommendations(text:string,userId:string,incidentId?:string){
     const steps=this.heuristicsSteps(text);
-    const kb=await this.db.knowledgeArticle.findMany({where:{status:"PUBLISHED",OR:[{title:{contains:text.split(" ")[0],mode:"insensitive"}},{body:{contains:text.split(" ")[0],mode:"insensitive"}}]},take:3}).catch(()=>[]);
+    const words=text.toLowerCase().split(/\W+/).filter(w=>w.length>3).sort((a,b)=>b.length-a.length).slice(0,2);
+    const kb=words.length?await this.db.knowledgeArticle.findMany({where:{status:"PUBLISHED",OR:words.flatMap(w=>[{title:{contains:w,mode:"insensitive"} as any},{body:{contains:w,mode:"insensitive"} as any}])},take:3}).catch(()=>[]):[];
     const recs=steps.map((s,i)=>({type:"STEP",title:`Step ${i+1}`,body:s,rank:i+1}));
     const saved:any[]=[];
     for(const r of recs){ if(incidentId) saved.push(await this.db.aIRecommendation.create({data:{incidentId,...r}})); }
@@ -80,13 +83,22 @@ export function heuristicClassify(text:string){
     const c=heuristicClassify(text);
     const agents=await this.db.user.findMany({where:{userRoles:{some:{role:{name:"AGENT"}}}},select:{id:true,firstName:true,lastName:true,_count:{select:{assignedIncidents:true}}}});
     const teams=await this.db.team.findMany({select:{id:true,name:true}});
-    const least=agents.sort((a,b)=>a._count.assignedIncidents-b._count.assignedIncidents)[0];
-    return {category:c.category, suggestedTeam:teams[0]||null, suggestedAgent:least?{id:least.id,name:`${least.firstName} ${least.lastName}`,openAssigned:least._count.assignedIncidents}:null, reason:"Least-loaded agent; category team mapping is heuristic (configurable).", aiGenerated:true};
+    // Category->team keyword mapping (previously returned teams[0] regardless of category).
+    const KEYWORDS:Record<string,string[]>={Network:["network","infrastructure"],Access:["service desk","account","identity"],Hardware:["hardware","support","endpoint"],Email:["service desk","messaging","email"],Security:["security"],Software:["software","application","service desk"]};
+    const wanted=KEYWORDS[c.category]||[];
+    const suggestedTeam=teams.find(t=>wanted.some(k=>t.name.toLowerCase().includes(k)))||null;
+    const least=[...agents].sort((a,b)=>a._count.assignedIncidents-b._count.assignedIncidents)[0];
+    return {category:c.category, suggestedTeam, suggestedAgent:least?{id:least.id,name:`${least.firstName} ${least.lastName}`,openAssigned:least._count.assignedIncidents}:null, reason:suggestedTeam?`Team matched by '${c.category}' keyword mapping; agent = least-loaded.`:"No team name matches this category — assign manually or rename a team to match (Network/Security/Hardware…). Agent = least-loaded.", aiGenerated:true};
   }
   async chat(userId:string,message:string,incidentId?:string){
     await this.db.aIConversation.create({data:{userId,incidentId,role:"user",content:message}});
     const raw=await this.ollama(`You are an IT support assistant. Give concise troubleshooting advice, no privileged actions. User: ${message.slice(0,1500)}`);
     let reply = raw ? raw.replace(/<think>[\s\S]*?<\/think>/g,"").trim() : "";
+    // Ollama is called with format:"json" for classify; chat replies may arrive as a JSON envelope — unwrap before showing the user raw JSON.
+    if(reply.startsWith("{")){ try{ const j=JSON.parse(reply); const inner=j.reply||j.content||j.text||j.answer;
+      if(typeof inner==="string"&&inner.trim()) reply=inner.trim();
+      else { const arr=Object.values(j).find(v=>Array.isArray(v)&&v.length&&typeof v[0]==="string") as string[]|undefined;
+        if(arr) reply=arr.map((s,i)=>`${i+1}. ${s}`).join("\n"); } }catch{} }
     if(!reply){ const steps=this.heuristicsSteps(message); reply="AI assistant (offline fallback):\n"+steps.map((s,i)=>`${i+1}. ${s}`).join("\n"); }
     await this.db.aIConversation.create({data:{userId,incidentId,role:"assistant",content:reply}});
     return {reply, aiGenerated:true};

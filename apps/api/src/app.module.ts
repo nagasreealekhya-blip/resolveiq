@@ -9,6 +9,7 @@ import { OpsModule } from "./ops/ops.module";
 import { AiModule } from "./ai/ai.module";
 import { MiscModule } from "./misc/misc.module";
 import { AnalyticsModule } from "./analytics/analytics.module";
+import { DomainModule } from "./domain/domain.module";
 import { PrismaService } from "./prisma.service";
 
 @Controller() class HealthController {
@@ -19,7 +20,7 @@ import { PrismaService } from "./prisma.service";
   }
 }
 @Module({
-  imports:[CommonModule,AuthModule,UsersModule,IncidentsModule,OpsModule,AiModule,MiscModule,AnalyticsModule],
+  imports:[CommonModule,AuthModule,UsersModule,IncidentsModule,OpsModule,AiModule,MiscModule,AnalyticsModule,DomainModule],
   controllers:[HealthController],
   providers:[{provide:APP_GUARD,useClass:JwtAuthGuard},{provide:APP_GUARD,useClass:PermissionsGuard}],
 })

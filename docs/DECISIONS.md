@@ -9,3 +9,16 @@
 - SLA business hours: Mon–Fri 09:00–18:00 server TZ (set TZ env); holidays not modeled — documented limitation.
 - Scorecards show raw metrics + workload to avoid unfair normalization claims.
 - PostgreSQL local instance (service postgresql-x64-16) used; Docker compose provided for reproducibility.
+
+- 2026-12-17 audit pass: single-tenant (Team = department-equivalent; no Organization model until a second tenant exists).
+- 2026-12-17: Risk scores computed server-side only (inherent = likelihood x impact, 1-5; bands >=15 CRITICAL, >=10 HIGH, >=5 MEDIUM).
+- 2026-12-17: designated-approver rule for service requests/changes (SUPER_ADMIN excepted); internal comments staff-only at API layer.
+- 2026-12-17: migrations introduced additively; existing push-created DBs continue with db push, fresh DBs may use migrate deploy (see FINAL_PROJECT_REPORT).
+
+
+- 2026-12-17: JwtAuthGuard reloads roles/permissions from DB (15s cache) instead of trusting JWT snapshot; inactive/deleted rejected. Demotion lag bounded to ~15s.
+- 2026-12-17: baseline migration added (20261216000000_init); fresh DBs use migrate deploy (verified in Docker), push-created DBs use db push / migrate resolve.
+- 2026-12-17: x-request-id correlation + structured HTTP request logs + AllExceptionsFilter consistent error shape.
+- 2026-12-17: AI_TIMEOUT_MS=5000 retained for interactive paths on slow CPUs (measured live classify 19-25s); fallback is primary interactive mode, provider accepted when timeout raised + enum normalization.
+- 2026-12-17: multi-tenancy deferred — single-org only until SAAS_ASSESSMENT proposal is implemented (no tenant schema changes made).
+

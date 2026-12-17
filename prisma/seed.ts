@@ -3,8 +3,8 @@ import * as bcrypt from "bcryptjs";
 const db = new PrismaClient();
 const PERMS: Record<string,string[]> = {
   SUPER_ADMIN: ["*"],
-  MANAGER: ["incidents:read","incidents:update","incidents:assign","teams:read","analytics:read","scorecards:read","kb:read","kb:create","kb:edit","ai:use","problems:read","problems:manage","changes:read","changes:manage","changes:approve","requests:read","requests:approve","sla:read","notifications:read","users:read"],
-  AGENT: ["incidents:read","incidents:update","incidents:comment","kb:read","kb:create","kb:edit","ai:use","problems:read","changes:read","requests:read","notifications:read"],
+  MANAGER: ["incidents:read","incidents:update","incidents:assign","teams:read","analytics:read","scorecards:read","kb:read","kb:create","kb:edit","ai:use","problems:read","problems:manage","changes:read","changes:manage","changes:approve","requests:read","requests:approve","sla:read","notifications:read","users:read","assets:read","assets:manage","risks:read","risks:manage","infrastructure:read"],
+  AGENT: ["incidents:read","incidents:update","incidents:comment","kb:read","kb:create","kb:edit","ai:use","problems:read","changes:read","requests:read","notifications:read","assets:read","risks:read"],
   EMPLOYEE: ["incidents:create","incidents:read","kb:read","ai:use","requests:create","requests:read","notifications:read","incidents:comment"],
 };
 const ALL = [...new Set(Object.values(PERMS).flat())];

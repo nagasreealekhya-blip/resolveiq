@@ -1,12 +1,12 @@
 # ResolveIQ — AI-Powered IT Service Management & Incident Resolution Platform
 
-Enterprise ITSM SaaS: incidents, service requests, SLA, knowledge base, problems, changes, notifications, analytics, scorecards, audit — with AI classification/troubleshooting via local Ollama (graceful offline fallback).
+Enterprise ITSM platform (single-organization deployment): incidents, service requests, SLA, knowledge base, problems, changes, assets, risks, infrastructure monitoring, notifications, analytics, scorecards, audit — with AI classification/troubleshooting via local Ollama (graceful offline fallback). Multi-tenancy is **not** implemented; see `docs/SAAS_ASSESSMENT.md` for the assessed design required before serving multiple organizations.
 
 ## Features
-All modules in the master spec: cookie auth + refresh rotation, RBAC (SUPER_ADMIN/MANAGER/AGENT/EMPLOYEE server-enforced), users/teams, incidents (transitions/comments/attachments/history/escalation/related), service requests w/ approvals, SLA policies+breach scheduler, KB (publish/tags/feedback/full-text), AI classify/recommend/summarize/similar/route/trends/chat (Zod-validated, accept/reject, offline heuristic), problems, changes w/ approvals, in-app notifications + preferences, real-data dashboard/analytics, scorecards (+snapshots), audit logs, secure file uploads.
+All modules in the master spec: cookie auth + refresh rotation (reuse revokes all sessions) with DB-reloaded permissions (no stale JWT authorization), RBAC (SUPER_ADMIN/MANAGER/AGENT/EMPLOYEE server-enforced, designated-approver rules), users/teams, incidents (transitions/comments/internal-notes/attachments/history/escalation/related), service requests w/ approvals, SLA policies+breach scheduler+holidays, KB (publish/tags/feedback/full-text), AI classify/recommend/summarize/similar/route/trends/chat/**predictive risk** (Ollama when reachable, Zod-validated heuristic fallback, accept/reject), problems, changes w/ unanimous approvals, **assets**, **risks** (server-computed inherent/residual scores), **infrastructure status monitoring** (`infrastructure:read`), in-app notifications + preferences, real-data dashboard/analytics, scorecards (+snapshots), audit logs, secure file uploads, class-validator DTOs on all write endpoints, correlation IDs + structured request logs.
 
 ## Stack
-Next.js 14 + React + TS + Tailwind + TanStack Query + Recharts | NestJS 10 + TS + Swagger | PostgreSQL + Prisma 5.22 | Ollama (qwen3.5:9b tested locally) | pnpm workspaces, Docker, GitHub Actions.
+Next.js 14 + React + TS + Tailwind + TanStack Query | NestJS 10 + TS + Swagger | PostgreSQL + Prisma 5.22 (migrations in `prisma/migrations/`) | Ollama optional (`qwen2.5:3b` live-verified locally; heuristic fallback otherwise) | pnpm workspaces, Docker Compose, GitHub Actions.
 
 ## Architecture & structure
 See `docs/architecture.md`, `docs/database-design.md`, `prisma/schema.prisma`. Monorepo: `apps/web`, `apps/api`, `packages/shared`, `packages/config`, `prisma/`, `docs/`, `scripts/`, `tests/e2e`.
@@ -17,7 +17,7 @@ corepack pnpm install
 copy .env.example .env   # set DATABASE_URL (local PG: postgresql://postgres:<your-pg-password>@localhost:5432/resolveiq) + JWT_SECRET; also copy to apps\api\.env
 # create DB resolveiq in PostgreSQL first
 corepack pnpm --filter @apps/api db:generate
-corepack pnpm --filter @apps/api db:push
+corepack pnpm --filter @apps/api db:push        # existing workflow; or on a FRESH database: prisma migrate deploy --schema prisma/schema.prisma
 corepack pnpm --filter @apps/api db:seed
 corepack pnpm --filter @apps/api dev:server   # http://localhost:4000/api/v1 (docs: /api/docs)
 corepack pnpm --filter @apps/web dev:app      # http://localhost:3000
@@ -33,14 +33,16 @@ Docker alternative: `docker compose up -d db` then same commands. Full stack (db
 | employee@resolveiq.local | Employee@123 | EMPLOYEE |
 
 ## AI configuration
-`OLLAMA_URL=http://localhost:11434`, `OLLAMA_MODEL=qwen3.5:9b` in .env. App works fully offline via validated heuristic fallback. Never expose Ollama publicly.
+`OLLAMA_URL=http://localhost:11434`, `OLLAMA_MODEL=qwen2.5:3b` in .env (qwen3.5:9b also present locally). Measured on this CPU: live classify ≈19–25s → with the shipped `AI_TIMEOUT_MS=5000` the validated heuristic fallback answers interactively; raise the timeout on faster hardware for live generation. App works fully offline. Never expose Ollama publicly. In Docker, host Ollama must bind beyond loopback (`OLLAMA_HOST=0.0.0.0`) or the fallback stays active.
 
 ## Testing
 ```powershell
-corepack pnpm --filter @apps/api test     # unit: SLA, AI schema/fallback, transitions
+corepack pnpm --filter @apps/api test     # unit: SLA, AI schema/fallback, email, risk scoring (19/19)
 corepack pnpm --filter @apps/api build    # tsc
 corepack pnpm --filter @apps/web build    # next build
-node scripts/load-test.mjs                # measured load smoke (25 conc.)
+node scripts/security-checks.mjs          # security regression vs running API (11/11)
+node scripts/load-test-auth.mjs 100 300   # authenticated load @100 concurrency (0 errors measured)
+node scripts/backup-db.mjs                # pg_dump backup (restore verified)
 ```
 Playwright E2E in `tests/e2e` (Chromium installed; 11/11 passed — see `docs/testing.md` and `docs/IMPLEMENTATION_STATUS.md`).
 
@@ -62,10 +64,20 @@ Captured from the running app with Playwright (`node scripts/screenshots.mjs`):
 |---|---|
 | ![Admin users](docs/screenshots/admin-users.png) | ![Knowledge base](docs/screenshots/knowledge-base.png) |
 
+> Screenshot checklist (pre-release): existing captures below predate the Assets/Risks/Infrastructure/AI-Risk pages — recapture including those four pages before showcasing, plus a dark-mode dashboard shot.
+
 ## Pre-publishing / production warnings
 - Demo seed passwords below are **development-only** — change them and generate a strong `JWT_SECRET` (≥32 chars, enforced in production) before any shared deployment.
 - `.env` is gitignored — never commit real secrets, SMTP credentials, or database dumps. Verified: no tracked file contains the local DB password or dev JWT secret.
 - Load-test honesty: authenticated mixed-API test at 100 concurrency passed with **0 errors but p95 ≈ 2.26s** (analytics-heavy); see verification results below.
+
+## Release verification (executed 2026-12-17, this machine) — see `docs/RELEASE_READINESS.md`
+- Audit+hardening: KB-draft/internal-note leaks, approval bypasses, AI IDOR, default-password, mass-assignment fixed; DTOs everywhere; DB-reloaded permissions (demotion→403, deactivation→401 probe-verified).
+- New modules verified by permission-matrix probe (33 checks): Assets, Risks, Infrastructure (`infrastructure:read`), AI Risk — incl. duplicate-serial → 400 fix.
+- Database: fresh DB `migrate deploy` + existing-DB copy (`migrate resolve` + deploy) converge to identical final schema (diff empty both ways); seed idempotent ×2; backup→restore into scratch DB verified.
+- Docker fresh stack (current code): build, migrate deploy, production seed guard, health/login, duplicate-serial 400 in container — all OK.
+- Live Ollama classify via API: 201 in 19.1s (qwen2.5:3b). Load @100×300: 300/300 ok, 0 errors, 188.8 rps (p50 381ms/p95 1352ms; demo dataset, this host).
+- Regression: unit 19/19 · security-checks 11/11 · smoke PASS · Playwright E2E 11/11 · API+web builds OK.
 
 ## Final verification results (executed 2026-12-16, this machine)
 - Prisma schema valid; pushed to fresh DB `resolveiq_fresh` (pre-existing `resolveiq` DB data preserved untouched); seed OK.

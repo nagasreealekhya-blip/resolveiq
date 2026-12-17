@@ -4,7 +4,9 @@ import { ValidationPipe, Logger } from "@nestjs/common";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
+import * as crypto from "crypto";
 import { AppModule } from "./app.module";
+import { AllExceptionsFilter } from "./common/http";
 
 async function bootstrap(){
   // Load root .env + apps/api/.env (dotenv-free: rely on shell env / prisma). Simple loader:
@@ -15,8 +17,18 @@ async function bootstrap(){
   if(!process.env.JWT_SECRET) throw new Error("JWT_SECRET is required (set in .env)");
   if(process.env.NODE_ENV==="production" && process.env.JWT_SECRET.length<32) throw new Error("JWT_SECRET must be >=32 chars in production");
   const app=await NestFactory.create(AppModule);
+  app.useGlobalFilters(new AllExceptionsFilter());
   app.use(helmet({contentSecurityPolicy:false}));
   app.use(cookieParser());
+  // Correlation IDs + structured request logging (observability)
+  const httpLog=new Logger("HTTP");
+  app.use((req:any,res:any,next:any)=>{
+    req.requestId = req.headers["x-request-id"] || crypto.randomUUID();
+    res.setHeader("x-request-id", req.requestId);
+    const start=Date.now();
+    res.on("finish",()=>{ httpLog.log(JSON.stringify({requestId:req.requestId,method:req.method,path:req.originalUrl||req.url,status:res.statusCode,durationMs:Date.now()-start})); });
+    next();
+  });
   // CSRF defense-in-depth: cookie-authenticated mutating requests with a cross-origin Origin header are rejected.
   // (SameSite=Lax cookies are the primary control; non-browser clients without Origin are unaffected.)
   const webOrigin=process.env.WEB_ORIGIN||"http://localhost:3000";

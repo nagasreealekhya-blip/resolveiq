@@ -116,6 +116,8 @@ model User {
   refreshTokens RefreshToken[]
   loginHistory LoginHistory[]
   passwordResets PasswordResetToken[]
+  assignedAssets Asset[] @relation("AssetAssignee")
+  ownedRisks Risk[] @relation("RiskOwner")
   @@index([email])
 }
 model Role {
@@ -162,6 +164,7 @@ model Team {
  incidents Incident[]
  serviceRequests ServiceRequest[]
  scorecards ServiceScorecard[]
+ assets Asset[]
   createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
 }
@@ -237,6 +240,9 @@ model Incident {
  @@index([reporterId])
  @@index([createdAt])
  @@index([resolutionDueAt])
+ @@index([teamId])
+ @@index([categoryId])
+ @@index([deletedAt,status])
 }
 model IncidentComment {
   id String @id @default(uuid())
@@ -559,4 +565,50 @@ model PasswordResetToken {
  expiresAt DateTime
  usedAt DateTime?
  createdAt DateTime @default(now())
+}
+model Asset {
+  id String @id @default(uuid())
+  name String
+  type String @default("HARDWARE")
+  status String @default("IN_USE")
+  serialNumber String? @unique
+  description String?
+  location String?
+  assignedUserId String?
+  assignedUser User? @relation("AssetAssignee",fields:[assignedUserId],references:[id],onDelete:SetNull)
+  teamId String?
+  team Team? @relation(fields:[teamId],references:[id],onDelete:SetNull)
+  purchaseDate DateTime?
+  warrantyUntil DateTime?
+  notes String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status])
+  @@index([type])
+  @@index([assignedUserId])
+}
+model Risk {
+  id String @id @default(uuid())
+  title String
+  description String?
+  category String @default("OPERATIONAL")
+  likelihood Int @default(3)
+  impactScore Int @default(3)
+  inherentScore Int @default(9)
+  riskLevel String @default("MEDIUM")
+  residualLikelihood Int?
+  residualImpactScore Int?
+  residualScore Int?
+  residualRiskLevel String?
+  mitigationPlan String?
+  contingencyPlan String?
+  ownerId String?
+  owner User? @relation("RiskOwner",fields:[ownerId],references:[id],onDelete:SetNull)
+  status String @default("OPEN")
+  reviewDate DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status])
+  @@index([riskLevel])
+  @@index([ownerId])
 }
