@@ -1,5 +1,6 @@
 import { UnauthorizedException } from "@nestjs/common";
 import { AuthService, hashToken } from "./auth.service";
+import { accessTtl } from "../common/auth";
 
 process.env.JWT_SECRET = "test-secret-for-unit-tests";
 
@@ -60,7 +61,18 @@ describe("AuthService", () => {
         const { svc, res } = setup();
         await svc.issue({ id: "u1", email: "e", roles: [], permissions: [] }, res);
         expect(res.cookie).toHaveBeenCalledWith("access_token", expect.any(String), expect.objectContaining({ maxAge: 2 * 3600 * 1000 }));
-      } finally { process.env.JWT_EXPIRES_IN = prev; }
+      } finally { if (prev === undefined) delete process.env.JWT_EXPIRES_IN; else process.env.JWT_EXPIRES_IN = prev; }
+    });
+    it("falls back to 15m when JWT_EXPIRES_IN is malformed (e.g. the string 'undefined')", async () => {
+      const prev = process.env.JWT_EXPIRES_IN;
+      // Assigning an unset variable to process.env stores the literal string "undefined".
+      process.env.JWT_EXPIRES_IN = String(prev);
+      try {
+        expect(accessTtl()).toBe(prev && /^\d+(ms|s|m|h|d)?$/.test(prev) ? prev : "15m");
+        const { svc, res } = setup();
+        await svc.issue({ id: "u1", email: "e", roles: [], permissions: [] }, res);
+        expect(res.cookie).toHaveBeenCalledWith("access_token", expect.any(String), expect.objectContaining({ maxAge: 15 * 60 * 1000 }));
+      } finally { if (prev === undefined) delete process.env.JWT_EXPIRES_IN; else process.env.JWT_EXPIRES_IN = prev; }
     });
   });
 

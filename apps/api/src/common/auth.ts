@@ -6,7 +6,13 @@ export const Public = ()=>SetMetadata("isPublic",true);
 export const CurrentUser = createParamDecorator((_d,ctx:ExecutionContext)=>ctx.switchToHttp().getRequest().user);
 export interface JwtUser { sub:string; email:string; roles:string[]; permissions:string[]; }
 function secret(){ const s=process.env.JWT_SECRET; if(!s) throw new Error("JWT_SECRET not configured"); return s; }
-export function signAccess(u:Omit<JwtUser,"sub"> & {sub:string}){ return jwt.sign(u, secret(), {expiresIn:(process.env.JWT_EXPIRES_IN||"15m") as any}); }
+/**
+ * Access-token lifetime. Only a well-formed duration is accepted: a stray value such as the
+ * literal string "undefined" (e.g. an env var restored from an unset variable) must never reach
+ * jsonwebtoken, which would throw "invalid expiresIn option" on every login.
+ */
+export function accessTtl(){ const v=(process.env.JWT_EXPIRES_IN||"").trim(); return /^\d+(ms|s|m|h|d)?$/.test(v) ? v : "15m"; }
+export function signAccess(u:Omit<JwtUser,"sub"> & {sub:string}){ return jwt.sign(u, secret(), {expiresIn:accessTtl() as any}); }
 
 /**
  * Permission-snapshot invalidation (2026-12-17 hardening):
