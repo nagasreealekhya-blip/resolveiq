@@ -1,7 +1,112 @@
 # Architecture
-Next.js (apps/web) → REST /api/v1 (NestJS, apps/api) → Prisma → PostgreSQL. Ollama optional via AiService abstraction. SLA scheduler in-process (60s tick). Notifications/audit written transactionally-ish alongside domain ops.
-ER: see prisma/schema.prisma (User-Role-Permission many-many via join models; Incident→Category/Priority(enum)/Reporter/Assignee/Team/Problem/SLAPolicy; Incident→Comments/Attachments/History/AIPrediction/AIRecommendation; KB→Category/Feedback; Change→Approvals; ServiceRequest→Approvals).
-Workflows: Incident OPEN→ASSIGNED→IN_PROGRESS→(PENDING)→RESOLVED→CLOSED, REOPENED loops; transitions enforced in TRANSITIONS map.
+
+ResolveIQ is a pnpm-workspace monorepo: a Next.js web app talks to a NestJS API over REST (`/api/v1`); the API owns all authorization and business rules and persists via Prisma to PostgreSQL. Ollama is an optional AI provider behind `AiService` — when unreachable (or past its timeout), a Zod-validated deterministic heuristic takes over, so the product never hard-depends on a model.
+
+## System context
+
 ```mermaid
-flowchart LR; Web[Next.js]-->API[NestJS API]; API-->DB[(PostgreSQL)]; API-->Ollama[Ollama optional]; API-->FS[storage/uploads]
+flowchart LR
+    subgraph Users
+      EMP[Employee]
+      AGT[Agent]
+      MGR[Manager]
+      ADM[Super Admin]
+    end
+    WEB[Next.js 14 Web App<br/>apps/web · Tailwind · TanStack Query]
+    API[NestJS 10 API<br/>apps/api · REST /api/v1 · Swagger]
+    DB[(PostgreSQL 16<br/>Prisma ORM)]
+    OL[Ollama optional<br/>local LLM]
+    FS[(storage/uploads<br/>attachments, not public)]
+    EMP --> WEB
+    AGT --> WEB
+    MGR --> WEB
+    ADM --> WEB
+    WEB -->|"httpOnly cookie auth"| API
+    API --> DB
+    API -->|"classify / chat (timeout + fallback)"| OL
+    API --> FS
 ```
+
+## Request lifecycle (authZ freshness + observability)
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant G as JwtAuthGuard
+    participant P as PermissionsGuard
+    participant C as Controller (DTO-validated)
+    participant DB as PostgreSQL
+    B->>G: cookie access_token
+    G->>G: verify JWT signature/expiry
+    G->>DB: reload roles+permissions (15s cache, reject inactive/deleted)
+    G->>P: fresh claims
+    P->>P: SUPER_ADMIN bypass or permission match?
+    alt denied
+      P-->>B: 403 {statusCode,message,requestId,path}
+    else allowed
+      P->>C: dispatch (class-validator DTO, whitelist)
+      C->>DB: Prisma query (parameterised)
+      C-->>B: response + x-request-id · structured request log
+    end
+```
+
+## Domain model (simplified)
+
+```mermaid
+erDiagram
+    USER ||--o{ USERROLE : has
+    ROLE ||--o{ USERROLE : grants
+    ROLE ||--o{ ROLEPERMISSION : includes
+    PERMISSION ||--o{ ROLEPERMISSION : included_in
+    USER ||--o{ TEAMMEMBER : member_of
+    TEAM ||--o{ TEAMMEMBER : has
+    USER ||--o{ INCIDENT : reports
+    USER ||--o{ INCIDENT : assigned
+    TEAM ||--o{ INCIDENT : owns
+    INCIDENTCATEGORY ||--o{ INCIDENT : categorizes
+    PROBLEM ||--o{ INCIDENT : groups
+    SLAPOLICY ||--o{ INCIDENT : governs
+    INCIDENT ||--o{ INCIDENTCOMMENT : has
+    INCIDENT ||--o{ INCIDENTATTACHMENT : has
+    INCIDENT ||--o{ INCIDENTHISTORY : tracked_by
+    USER ||--o{ SERVICEREQUEST : requests
+    SERVICEREQUEST ||--o{ SERVICEREQUESTAPPROVAL : approvals
+    CHANGEREQUEST ||--o{ CHANGEAPPROVAL : approvals
+    USER ||--o{ KNOWLEDGEARTICLE : authors
+    KNOWLEDGEARTICLE ||--o{ KNOWLEDGEFEEDBACK : receives
+    USER ||--o{ ASSET : assigned
+    TEAM ||--o{ ASSET : owns
+    USER ||--o{ RISK : owns
+    INCIDENT ||--o{ AIPREDICTION : predicted_by
+    USER ||--o{ NOTIFICATION : receives
+    USER ||--o{ AUDITLOG : acted_in
+```
+
+## Deployment (Docker Compose)
+
+```mermaid
+flowchart TB
+    subgraph compose["docker compose"]
+      WEBc["web - Next.js :3000"]
+      APIc["api - NestJS :4000"]
+      DBc[("db - PostgreSQL 16 - pgdata volume")]
+      WEBc -->|"NEXT_PUBLIC_API_URL build-time"| APIc
+      APIc --> DBc
+    end
+    OPS["Operator step, never at container start:<br/>migrate deploy, then seed"] -.-> APIc
+    BK["backup-db.mjs pg_dump"] -.-> DBc
+```
+
+Schema setup is a deliberate, separate operator step — containers never auto-migrate at startup. Fresh installs: `migrate deploy` (baseline + incremental migrations in `prisma/migrations/`); existing push-created databases: `migrate resolve --applied` ×2 then `migrate deploy` (verified to converge to the identical schema — see `docs/RELEASE_READINESS.md`).
+
+## Workflows
+
+Incident lifecycle `OPEN → ASSIGNED → IN_PROGRESS → (PENDING) → RESOLVED → CLOSED`, with `REOPENED` loops; transitions enforced server-side (`TRANSITIONS` map in `apps/api/src/common/helpers.ts`). Service requests and changes require designated approvers (changes: unanimous). SLA deadlines are computed in business hours (Mon–Fri 09:00–18:00 server TZ, skipping `Holiday` rows) by an in-process 60s scheduler that records breaches.
+
+## Key decisions
+
+- **Single-organization deployment.** `Team` is the department-equivalent; there is no tenant key. Multi-tenancy is assessed (not implemented) in `docs/SAAS_ASSESSMENT.md`.
+- **Authorization in layers:** httpOnly cookie JWT (15m) + rotating DB-hashed refresh tokens; permissions reloaded from DB per request (15s cache) so demotion/deactivation is effective almost immediately; refresh-token reuse revokes the whole session family.
+- **AI as suggestion, never execution:** predictions are stored with accept/reject; nothing privileged runs automatically; every AI output is schema-validated, with a deterministic offline fallback.
+- **No Redis/queues:** at the ~100-user target, the in-process SLA scheduler + DB notifications are sufficient and operationally simpler (Redis exists only as an unused optional Compose profile).
+- Full decision log: `docs/DECISIONS.md`. Known debt: `docs/audit/TECHNICAL_DEBT.md`.

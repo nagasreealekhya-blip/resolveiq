@@ -56,15 +56,28 @@ Captured from the running app with Playwright (`node scripts/screenshots.mjs`):
 |---|---|
 | ![Login](docs/screenshots/login.png) | ![Dashboard](docs/screenshots/dashboard.png) |
 
-| Incidents | Analytics |
+| Incidents | Incident detail (AI assistant) |
 |---|---|
-| ![Incidents](docs/screenshots/incidents.png) | ![Analytics](docs/screenshots/analytics.png) |
+| ![Incidents](docs/screenshots/incidents.png) | ![Incident detail](docs/screenshots/incident-detail.png) |
 
-| Admin users | Knowledge base |
+| Assets | Risks |
 |---|---|
-| ![Admin users](docs/screenshots/admin-users.png) | ![Knowledge base](docs/screenshots/knowledge-base.png) |
+| ![Assets](docs/screenshots/assets.png) | ![Risks](docs/screenshots/risks.png) |
 
-> Screenshot checklist (pre-release): existing captures below predate the Assets/Risks/Infrastructure/AI-Risk pages — recapture including those four pages before showcasing, plus a dark-mode dashboard shot.
+| Infrastructure | Predictive AI risk |
+|---|---|
+| ![Infrastructure](docs/screenshots/infrastructure.png) | ![AI risk](docs/screenshots/ai-risk.png) |
+
+| Analytics | Knowledge base |
+|---|---|
+| ![Analytics](docs/screenshots/analytics.png) | ![Knowledge base](docs/screenshots/knowledge-base.png) |
+
+| Admin users | |
+|---|---|
+| ![Admin users](docs/screenshots/admin-users.png) | |
+
+Architecture diagrams (system context, request lifecycle, domain ER, Docker deployment): [`docs/architecture.md`](docs/architecture.md) ·
+Portfolio case study (problem, decisions, verification results, demo walkthrough): [`docs/PORTFOLIO_CASE_STUDY.md`](docs/PORTFOLIO_CASE_STUDY.md)
 
 ## Pre-publishing / production warnings
 - Demo seed passwords below are **development-only** — change them and generate a strong `JWT_SECRET` (≥32 chars, enforced in production) before any shared deployment.
