@@ -15,12 +15,12 @@ Legend: **OK** = single transaction or a documented, harmless non-atomicity; **F
 | `ServiceRequestsService.recordDecision` | re-read, approval row, request status | **OK** — transactional |
 | `ChangesService.approve` | approval row, unanimous recompute, change status | **OK** — transactional |
 | `MfaService` enroll/activate | secret/recovery codes/state | **OK** — transactional |
-| `SlaScheduler.tick` | SLA event + notifications | **FIXED** — one `$transaction`; a notification failure no longer leaves an untold breach (which the exists-check would skip forever) |
+| `SlaScheduler.tick` | SLA event + notifications | **FIXED** — one `$transaction` under a transaction-scoped advisory lock (one instance at a time); a notification failure no longer leaves an untold breach |
 | `AnalyticsService.snapshot` | N scorecard rows | **FIXED** — one `$transaction`; a partial snapshot can no longer skew history |
 | `IdempotencyService.begin/complete/abandon` | reservation, stored response | **OK** — unique constraint arbitrates races; handler failure abandons the key so it can be retried |
 | `RetentionService` sweep | chunked deletes per table | **OK (accepted)** — each chunk is independent and idempotent; a crash simply resumes next run |
 | `IncidentsService.update/assign/changeStatus/escalate` | incident row, per-field history, notifications | **OPEN** — the guarded update commits before history/notification writes. A failure returns 500 although the update succeeded, and history can be lost. Fix = wrap update+history in one transaction (notifications after commit) and adapt the incident service tests |
-| `SlaScheduler` across instances | event creation after exists-check | **OPEN** — no unique constraint on `(incidentId, type)`, so two API instances can both record a breach. Fix = dedupe + unique index, or a distributed lock (also on the scalability roadmap) |
+| `SlaScheduler` across instances | event creation after exists-check | **OK (fixed)** — the whole sweep runs in one transaction guarded by `pg_try_advisory_xact_lock`, so only one instance records a breach; the lock is released on commit/rollback |
 | `AuditService.log` | audit row | **OK (accepted)** — deliberately after the business commit; a failure is logged with full recovery context, never failed back to the user |
 | `AuthService.changePassword` | password, audit | **OK (accepted)** — same audit-after-commit rule |
 

@@ -32,6 +32,14 @@ services:
       REDIS_URL: ${REDIS_URL:-}
       # Required only for TOTP MFA enrollment (32-byte hex/base64).
       MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-}
+      # Optional S3-compatible attachment storage (shared by API instances).
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      S3_PREFIX: ${S3_PREFIX:-attachments/}
     ports: ["127.0.0.1:${API_PORT:-4000}:4000"]
     depends_on:
       db:

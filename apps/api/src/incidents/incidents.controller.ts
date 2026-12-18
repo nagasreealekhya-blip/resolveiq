@@ -33,8 +33,13 @@ import { IncidentsService } from "./incidents.service";
   upload(@Param("id") id: string, @UploadedFile() file: any, @CurrentUser() u: JwtUser) { return this.incidents.upload(id, file, u); }
   @Get(":id/attachments/:attId/download") @Permissions("incidents:read", "incidents:update")
   async download(@Param("id") id: string, @Param("attId") attId: string, @CurrentUser() u: JwtUser, @Res() res: any) {
-    const { path: p, fileName } = await this.incidents.resolveDownload(id, attId, u);
-    res.download(p, fileName);
+    const opened = await this.incidents.resolveDownload(id, attId, u);
+    if (opened.kind === "local") return res.download(opened.path, opened.fileName);
+    // Object storage: stream the body with the original file name.
+    res.setHeader("Content-Type", opened.contentType || opened.mimeType || "application/octet-stream");
+    res.setHeader("Content-Disposition", `attachment; filename="${opened.fileName.replace(/["\\\r\n]/g, "_")}"`);
+    if (opened.contentLength) res.setHeader("Content-Length", String(opened.contentLength));
+    opened.body.pipe(res);
   }
   @Delete(":id") @Permissions("incidents:delete")
   remove(@Param("id") id: string, @CurrentUser() u: JwtUser, @Req() req: any) { return this.incidents.remove(id, u, req); }

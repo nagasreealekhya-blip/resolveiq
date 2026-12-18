@@ -297,6 +297,14 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Dependency rules enforced:** `architecture.spec.ts` (4 tests) asserts services never import controllers, `common/` never imports a feature module, and only modules wire controllers; `docs/architecture.md` documents the layering.
 - Verified: API build OK; full suite **393/393 (46 suites)**, 4 opt-in DB tests skipped; coverage thresholds met.
 
+## Scalability and production readiness workstream (2026-12-18, verified)
+- **Distributed SLA scheduler:** the whole breach sweep now runs in one `$transaction` guarded by `pg_try_advisory_xact_lock` (transaction-scoped, safe with a connection pool, released on commit/rollback), so only one API instance records a breach at a time; metrics increment after commit. 4 scheduler tests (lock held elsewhere → no work, failure → no metric, existing breach skipped, event+notification atomic).
+- **S3-compatible attachment storage:** new `attachment-storage.ts` abstraction — local filesystem default (unchanged behaviour and containment checks), S3 path-style object storage when `S3_BUCKET` is set, with an injected client for tests. Uploads go through `put`, downloads stream from `open` (the controller handles both). 7 tests; **live-verified against an S3 server in Docker**: upload via the API → stored as an object → download streamed back with identical content. Env documented in `.env.example` and compose.
+- **Multi-instance verification** (`scripts/multi-instance-check.mjs`, two API containers + Redis): both instances healthy; the auth rate-limit window is shared via Redis (6th request **429** on either instance); the API stays up during a Redis outage and recovers; a session and incident created on instance A are readable on instance B; without Redis each instance keeps its own window (10 × 401 contrast). All checks PASS.
+- **Load ladder** (`scripts/load-test-auth.mjs`, 300 mixed authenticated requests): 25/50/100 concurrency → 0 errors at every level, 69.6/82.9/97.7 rps, p95 916/1466/2276ms; analytics/overview remains the slowest path. Recorded in `docs/performance/benchmark.md` (single host, not a capacity promise).
+- **Backup/restore:** pg_dump custom format → pg_restore into a scratch DB → 80 incidents and 41 users match the source; scratch DB dropped.
+- Not done: Redis *failover* (needs a replica/second host) and explicit DB pool-size tuning (the load ladder exercised the default pool with zero errors).
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

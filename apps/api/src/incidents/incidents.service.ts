@@ -1,6 +1,4 @@
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from "@nestjs/common";
-import * as fs from "fs";
-import * as path from "path";
 import { PrismaService } from "../prisma.service";
 import { JwtUser, isManager, isAgent } from "../common/auth";
 import { pagination, paged, TRANSITIONS, slaDeadlines, AuditService, NotificationService, upcomingHolidayKeys, versionWhere, conflictOrThrow } from "../common/helpers";
@@ -8,6 +6,7 @@ import { INCIDENT_STATUSES, PRIORITIES } from "../common/constants";
 import { AssignIncidentDto, CommentDto, CreateIncidentDto, StatusIncidentDto, UpdateIncidentDto } from "../common/dtos";
 import { assertAccess, history, myTeamIds, scrubInternalComments } from "./incident-access";
 import { uploadRootDir, validateUploadFile, storedNameFor } from "./incident-upload";
+import { getAttachmentStorage, AttachmentPathError } from "./attachment-storage";
 import { findPolicy } from "./sla-policy";
 
 /**
@@ -158,20 +157,24 @@ export class IncidentsService {
   async upload(id: string, file: any, u: JwtUser) {
     await assertAccess(this.db, u, id);
     validateUploadFile(file);
-    const uploadRoot = uploadRootDir(); fs.mkdirSync(uploadRoot, { recursive: true });
     const stored = storedNameFor(file.originalname);
-    fs.writeFileSync(path.join(uploadRoot, stored), file.buffer);
+    await getAttachmentStorage().put(stored, file.buffer, file.mimetype);
     return this.db.incidentAttachment.create({ data: { incidentId: id, uploadedById: u.sub, fileName: file.originalname, storedName: stored, mimeType: file.mimetype, sizeBytes: file.size } });
   }
 
-  /** Resolve (and authorise) a download without touching the HTTP response: containment + existence checks live here, `res.download` in the controller. */
+  /** Resolve (and authorise) a download without touching the HTTP response: storage + access checks live here, streaming in the controller. */
   async resolveDownload(id: string, attId: string, u: JwtUser) {
     await assertAccess(this.db, u, id);
     const att = await this.db.incidentAttachment.findFirst({ where: { id: attId, incidentId: id } }); if (!att) throw new NotFoundException();
-    const root = uploadRootDir(); const p = path.resolve(root, att.storedName);
-    if (!p.startsWith(root + path.sep)) throw new ForbiddenException("Invalid attachment path"); // defense-in-depth: never serve outside UPLOAD_DIR
-    if (!fs.existsSync(p)) throw new NotFoundException("File missing on disk");
-    return { path: p, fileName: att.fileName };
+    const storage = getAttachmentStorage();
+    try {
+      if (!(await storage.exists(att.storedName))) throw new NotFoundException("File missing in storage");
+      const opened = await storage.open(att.storedName);
+      return { ...opened, fileName: att.fileName, mimeType: att.mimeType };
+    } catch (e) {
+      if (e instanceof AttachmentPathError) throw new ForbiddenException("Invalid attachment path");
+      throw e;
+    }
   }
 
   async remove(id: string, u: JwtUser, req: any) {

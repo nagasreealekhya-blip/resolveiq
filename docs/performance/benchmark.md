@@ -56,3 +56,28 @@ exactly (21,028). Pinned by `analytics.service.spec.ts`.
 
 Re-run: `scripts/gen-dataset.mjs` → `scripts/explain-hot-queries.mjs` against
 any `resolveiq_perf*` database; compare with the table above.
+
+## Concurrency ladder (2026-12-18, single API instance, dev dataset, this Windows host)
+`node scripts/load-test-auth.mjs <concurrency> 300` (mixed authenticated endpoints:
+incidents, KB, notifications, analytics/overview):
+| Concurrency | Requests | Errors | Throughput | p50 | p95 | p99 |
+|---|---|---|---|---|---|---|
+| 25  | 300 | 0 | 69.6 rps  | 227ms | 916ms  | 1402ms |
+| 50  | 300 | 0 | 82.9 rps  | 429ms | 1466ms | 1605ms |
+| 100 | 300 | 0 | 97.7 rps  | 721ms | 2276ms | 2366ms |
+
+Per-endpoint averages at 100 concurrency: analytics/overview 1722ms (the known aggregation
+cost), notifications 813ms, incidents 583ms, KB 574ms. Zero errors at every level; latency grows
+with concurrency because the analytics aggregate is CPU/DB bound on one instance. This is a
+single-machine measurement, not a capacity promise.
+
+## Multi-instance and storage (2026-12-18)
+- `scripts/multi-instance-check.mjs` (two API containers + Redis): shared auth rate-limit window
+  (6th request 429 on either instance), API stays up during a Redis outage and recovers, a
+  session created on instance A reads data on instance B, and without Redis each instance keeps
+  its own window. All checks PASS.
+- S3-compatible attachment storage (`@aws-sdk/client-s3`, path-style) verified live against an
+  S3 server in Docker: upload through the API ? object stored ? download streamed back with
+  identical content. Local filesystem storage remains the default.
+- Backup/restore: `pg_dump` custom format ? `pg_restore` into a scratch DB ? 80 incidents and
+  41 users match the source exactly.
