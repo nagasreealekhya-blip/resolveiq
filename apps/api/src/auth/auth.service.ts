@@ -76,15 +76,24 @@ const refreshMaxAge = () => Math.max(1, parseInt(process.env.REFRESH_TOKEN_DAYS 
     return process.env.NODE_ENV === "production" ? { success: true } : { success: true, resetToken: raw, resetLink: `/reset-password?token=${raw}` };
   }
 
-  /** Single-use, 1-hour reset token; a successful reset revokes every live session. */
+  /**
+   * Single-use, 1-hour reset token; a successful reset revokes every live session.
+   * Consumption is an atomic conditional claim inside the same transaction as the
+   * password write, so two concurrent requests cannot both redeem one token.
+   */
   async resetPassword(token: string, password: string) {
     if (!token || !password || password.length < 8) throw new BadRequestException("token and password (min 8) required");
     const rec = await this.db.passwordResetToken.findUnique({ where: { tokenHash: hashToken(token) } });
     if (!rec || rec.usedAt || rec.expiresAt < new Date()) throw new BadRequestException("Token invalid or expired");
-    await this.db.user.update({ where: { id: rec.userId }, data: { passwordHash: await bcrypt.hash(password, 10) } });
-    await this.db.passwordResetToken.update({ where: { id: rec.id }, data: { usedAt: new Date() } });
-    await this.db.refreshToken.updateMany({ where: { userId: rec.userId, revokedAt: null }, data: { revokedAt: new Date() } });
-    return { success: true };
+    // Hash before opening the transaction so a slow bcrypt call never holds row locks.
+    const passwordHash = await bcrypt.hash(password, 10);
+    return this.db.$transaction(async (tx) => {
+      const claimed = await tx.passwordResetToken.updateMany({ where: { id: rec.id, usedAt: null, expiresAt: { gt: new Date() } }, data: { usedAt: new Date() } });
+      if (claimed.count !== 1) throw new BadRequestException("Token invalid or expired");
+      await tx.user.update({ where: { id: rec.userId }, data: { passwordHash } });
+      await tx.refreshToken.updateMany({ where: { userId: rec.userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      return { success: true };
+    });
   }
 
   async changePassword(userId: string, currentPassword: string, newPassword: string, req?: any) {

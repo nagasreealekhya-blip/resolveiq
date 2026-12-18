@@ -12,7 +12,7 @@ flowchart LR
       MGR[Manager]
       ADM[Super Admin]
     end
-    WEB[Next.js 14 Web App<br/>apps/web · Tailwind · TanStack Query]
+    WEB[Next.js 15 Web App<br/>apps/web · React 19 · Tailwind · TanStack Query]
     API[NestJS 10 API<br/>apps/api · REST /api/v1 · Swagger]
     DB[(PostgreSQL 16<br/>Prisma ORM)]
     OL[Ollama optional<br/>local LLM]
@@ -108,5 +108,5 @@ Incident lifecycle `OPEN → ASSIGNED → IN_PROGRESS → (PENDING) → RESOLVED
 - **Single-organization deployment.** `Team` is the department-equivalent; there is no tenant key. Multi-tenancy is assessed (not implemented) in `docs/SAAS_ASSESSMENT.md`.
 - **Authorization in layers:** httpOnly cookie JWT (15m) + rotating DB-hashed refresh tokens; permissions reloaded from DB per request (15s cache) so demotion/deactivation is effective almost immediately; refresh-token reuse revokes the whole session family.
 - **AI as suggestion, never execution:** predictions are stored with accept/reject; nothing privileged runs automatically; every AI output is schema-validated, with a deterministic offline fallback.
-- **No Redis/queues:** at the ~100-user target, the in-process SLA scheduler + DB notifications are sufficient and operationally simpler (Redis exists only as an unused optional Compose profile).
+- **Shared state, no queues:** rate-limit counters and the permission-claims cache use `SharedState` — Redis when `REDIS_URL` is set (multi-instance safe), bounded in-memory otherwise. No job queue: at the ~100-user target, the in-process SLA scheduler + DB notifications are sufficient. The SLA scheduler is still per-process and would need coordination (e.g. a DB advisory lock) before running multiple API replicas.
 - Full decision log: `docs/DECISIONS.md`. Known debt: `docs/audit/TECHNICAL_DEBT.md`.

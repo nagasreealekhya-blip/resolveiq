@@ -24,8 +24,9 @@ function setup(opts: { user?: any; stored?: any } = {}) {
     passwordResetToken: {
       create: jest.fn(async ({ data }: any) => ({ id: "pr1", ...data })),
       findUnique: jest.fn(async () => (opts as any).reset ?? null),
-      update: jest.fn(async () => ({})),
+      updateMany: jest.fn(async () => ({ count: (opts as any).claim ?? 1 })),
     },
+    $transaction: jest.fn(async (fn: any) => fn(db)),
   };
   const audit = { log: jest.fn(async () => {}) };
   const email = { sendTemplate: jest.fn(async () => ({ sent: true })) };
@@ -175,8 +176,16 @@ describe("AuthService password lifecycle", () => {
     await expect(svc.resetPassword("raw", "new-password")).resolves.toEqual({ success: true });
     const hash = db.user.update.mock.calls[0][0].data.passwordHash;
     expect(await bcrypt.compare("new-password", hash)).toBe(true);
-    expect(db.passwordResetToken.update).toHaveBeenCalledWith({ where: { id: "pr1" }, data: { usedAt: expect.any(Date) } });
+    expect(db.passwordResetToken.updateMany).toHaveBeenCalledWith({ where: { id: "pr1", usedAt: null, expiresAt: { gt: expect.any(Date) } }, data: { usedAt: expect.any(Date) } });
     expect(db.refreshToken.updateMany).toHaveBeenCalledWith({ where: { userId: "u1", revokedAt: null }, data: { revokedAt: expect.any(Date) } });
+  });
+
+  it("redeems a reset token at most once under concurrency", async () => {
+    // The conditional claim loses the race (another request already set usedAt): nothing is written.
+    const { svc, db } = setup({ reset: { id: "pr1", userId: "u1", usedAt: null, expiresAt: new Date(Date.now() + 1e6) }, claim: 0 } as any);
+    await expect(svc.resetPassword("raw", "new-password")).rejects.toThrow("Token invalid or expired");
+    expect(db.user.update).not.toHaveBeenCalled();
+    expect(db.refreshToken.updateMany).not.toHaveBeenCalled();
   });
 
   it("rejects a wrong current password without writing", async () => {

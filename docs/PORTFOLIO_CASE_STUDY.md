@@ -22,7 +22,7 @@ IT teams in mid-size organizations juggle incidents, service requests, assets, r
 ## Architecture & key engineering decisions
 
 ```
-Browser ── Next.js 14 (app router, TanStack Query)
+Browser ── Next.js 15 (app router, React 19, TanStack Query)
             │  httpOnly cookie auth, /api/v1
             ▼
 NestJS 10 API ── PermissionsGuard (DB-reloaded claims) ── DTO validation

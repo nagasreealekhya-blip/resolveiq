@@ -101,6 +101,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Added 7 service tests: no account enumeration, hashed 1-hour single-use token, raw token hidden in production, invalid/used/expired rejection, session revocation on reset, wrong current password, audited password change.
 - Verified: API build OK; full suite **201/201** (24 suites); coverage 89.36/76.33/73.25/93.27; live security-checks **ALL PASS** and MFA E2E spec **1/1** against the running stack (stopped afterwards). **Not committed.**
 
+## Security correctness + documentation reconciliation (2026-12-18, verified)
+- **Atomic password-reset consumption:** `AuthService.resetPassword` now hashes outside the transaction, then inside one transaction performs a conditional claim (`updateMany where {id, usedAt:null, expiresAt > now}`), the password write and session revocation. A concurrent second redemption gets `count 0` and is rejected without writing anything. Unit test added for the losing race; auth spec 19/19.
+- **Docs reconciled with the current stack:** `architecture.md` (Next.js 15, React 19; Redis-backed `SharedState` instead of "Redis unused"), `DECISIONS.md`, `PORTFOLIO.md`, `PORTFOLIO_CASE_STUDY.md`. Dated historical reports were intentionally left as snapshots.
+- Verified: API build OK; full suite **202/202** (24 suites); coverage 89.38 / 76.38 / 73.35 / 93.29. **Not committed.**
+
 ## Deployment path fix (2026-12-18, statically verified)
 - Found a real regression from the shared-contracts change: both Dockerfiles copied only `packages/shared/package.json`, so a fresh image had neither `dist/` nor the fallback root `index.ts`. Proven locally by hiding both: `pnpm --filter @apps/api build` → `TS2307 Cannot find module '@resolveiq/shared'`, exit 2 (restored afterwards).
 - Fixed `apps/api/Dockerfile` and `apps/web/Dockerfile`: copy the whole `packages/shared` and run `pnpm --filter @resolveiq/shared build` before the app build.
