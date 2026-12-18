@@ -111,6 +111,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Tests: below-threshold allowed, threshold rejected with a 429 and a windowed failure query. Auth specs 26/26.
 - Verified: API build OK; full suite **204/204** (24 suites); coverage 89.42 / 76.43 / 73.46 / 93.32; live security-checks ALL PASS. **Not committed.** (Account lockout itself is a deliberate trade-off: a windowed throttle limits both spraying and lockout abuse; a permanent lockout was not used.)
 
+## Concurrency hardening + permission semantics (2026-12-18, verified)
+- **Atomic refresh rotation:** `AuthService.rotate` now claims the stored token with `updateMany where {id, revokedAt:null}`. Only one concurrent rotation can win; a loser is treated as token reuse (family revoked + audited) instead of minting a second session. The web client already single-flights refresh (`lib/api.ts`), so legitimate double-submits are not expected. Test added for the losing race.
+- **Permission OR semantics made explicit:** JSDoc on `@Permissions` states any-of semantics (there is no AND combinator), the guard variable is `requiredAnyOf`, and the 403 message says "(any of)". Existing OR/wildcard/SUPER_ADMIN tests still cover the behavior.
+- Verified: API build OK; full suite **205/205** (24 suites); coverage 89.4 / 76.32 / 73.46 / 93.35; live security-checks ALL PASS (includes refresh rotation + reuse). **Not committed.**
+
 ## Deployment path fix (2026-12-18, statically verified)
 - Found a real regression from the shared-contracts change: both Dockerfiles copied only `packages/shared/package.json`, so a fresh image had neither `dist/` nor the fallback root `index.ts`. Proven locally by hiding both: `pnpm --filter @apps/api build` → `TS2307 Cannot find module '@resolveiq/shared'`, exit 2 (restored afterwards).
 - Fixed `apps/api/Dockerfile` and `apps/web/Dockerfile`: copy the whole `packages/shared` and run `pnpm --filter @resolveiq/shared build` before the app build.

@@ -67,9 +67,18 @@ const refreshMaxAge = () => Math.max(1, parseInt(process.env.REFRESH_TOKEN_DAYS 
       throw new UnauthorizedException("Refresh token reuse detected; all sessions revoked");
     }
     if (stored.expiresAt < new Date() || !stored.user.isActive || stored.user.deletedAt) throw new UnauthorizedException("Refresh token invalid/expired");
+    // Atomic claim: only one concurrent rotation of this token can win. The loser is treated
+    // exactly like reuse (family revoked), so a replayed token can never mint two sessions.
+    const claimed = await this.db.refreshToken.updateMany({ where: { id: stored.id, revokedAt: null }, data: { revokedAt: new Date() } });
+    if (claimed.count !== 1) {
+      await this.db.refreshToken.updateMany({ where: { userId: stored.userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      await this.audit.log(stored.userId, "REFRESH_TOKEN_REUSE_DETECTED", "User", stored.userId, null, req);
+      throw new UnauthorizedException("Refresh token reuse detected; all sessions revoked");
+    }
     const full = await this.loadUser(stored.userId);
+    if (!full) throw new UnauthorizedException("Refresh token invalid/expired");
     const rec = await this.issue(full, res);
-    await this.db.refreshToken.update({ where: { id: stored.id }, data: { revokedAt: new Date(), replacedById: rec.id } });
+    await this.db.refreshToken.update({ where: { id: stored.id }, data: { replacedById: rec.id } });
     return full;
   }
 

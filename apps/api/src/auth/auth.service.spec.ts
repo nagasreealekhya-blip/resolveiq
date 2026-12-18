@@ -19,7 +19,7 @@ function setup(opts: { user?: any; stored?: any } = {}) {
       findUnique: jest.fn(async () => opts.stored ?? null),
       create: jest.fn(async ({ data }: any) => ({ id: "new-token", ...data })),
       update: jest.fn(async () => ({})),
-      updateMany: jest.fn(async () => ({ count: 1 })),
+      updateMany: jest.fn(async () => ({ count: (opts as any).claim ?? 1 })),
     },
     passwordResetToken: {
       create: jest.fn(async ({ data }: any) => ({ id: "pr1", ...data })),
@@ -119,7 +119,15 @@ describe("AuthService", () => {
       const u: any = await svc.rotate("raw", res);
       expect(u.id).toBe("u1");
       expect(db.refreshToken.create).toHaveBeenCalledTimes(1);
-      expect(db.refreshToken.update).toHaveBeenCalledWith({ where: { id: "t1" }, data: { revokedAt: expect.any(Date), replacedById: "new-token" } });
+      expect(db.refreshToken.update).toHaveBeenCalledWith({ where: { id: "t1" }, data: { replacedById: "new-token" } });
+    });
+    it("lets only one concurrent rotation win and treats the loser as reuse", async () => {
+      // The atomic claim returns count 0: another request already rotated this token.
+      const stored = { id: "t1", userId: "u1", revokedAt: null, expiresAt: new Date(Date.now() + 1e6), user: dbUser({ isActive: true, deletedAt: null }) };
+      const { svc, db, audit, res } = setup({ stored, user: dbUser(), claim: 0 } as any);
+      await expect(svc.rotate("raw", res, {})).rejects.toThrow("reuse detected");
+      expect(db.refreshToken.create).not.toHaveBeenCalled();
+      expect(audit.log).toHaveBeenCalledWith("u1", "REFRESH_TOKEN_REUSE_DETECTED", "User", "u1", null, expect.anything());
     });
   });
 });

@@ -2,6 +2,13 @@ import { CanActivate, ExecutionContext, Injectable, SetMetadata, UnauthorizedExc
 import * as jwt from "jsonwebtoken";
 import { PrismaService } from "../prisma.service";
 import { getSharedState } from "./shared-state";
+/**
+ * Declares the permissions that may access a handler.
+ *
+ * ⚠️ Semantics are **OR (any-of)**, not AND: `@Permissions("a","b")` is satisfied by a
+ * user holding either `a` or `b` (or the `*` wildcard / SUPER_ADMIN). Pass a single code
+ * unless alternatives are genuinely intended; there is no AND combinator.
+ */
 export const Permissions = (...p:string[])=>SetMetadata("permissions",p);
 export const Public = ()=>SetMetadata("isPublic",true);
 export const CurrentUser = createParamDecorator((_d,ctx:ExecutionContext)=>ctx.switchToHttp().getRequest().user);
@@ -64,13 +71,14 @@ export function invalidateClaimsCache(userId?:string): Promise<void>{
 }
 @Injectable() export class PermissionsGuard implements CanActivate {
   canActivate(ctx:ExecutionContext){
-    const required: string[] = Reflect.getMetadata("permissions", ctx.getHandler())||[];
-    if(!required.length) return true;
+    // any-of: the handler declares alternatives, not a conjunction (see the Permissions JSDoc).
+    const requiredAnyOf: string[] = Reflect.getMetadata("permissions", ctx.getHandler())||[];
+    if(!requiredAnyOf.length) return true;
     const user: JwtUser = ctx.switchToHttp().getRequest().user;
     if(!user) throw new UnauthorizedException();
     if(user.roles?.includes("SUPER_ADMIN")) return true;
-    const ok = required.some(p=>user.permissions?.includes(p)||user.permissions?.includes("*"));
-    if(!ok) throw new ForbiddenException("Insufficient permissions: "+required.join(","));
+    const ok = requiredAnyOf.some(p=>user.permissions?.includes(p)||user.permissions?.includes("*"));
+    if(!ok) throw new ForbiddenException("Insufficient permissions (any of): "+requiredAnyOf.join(","));
     return true;
   }
 }
