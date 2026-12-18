@@ -76,7 +76,8 @@ export class IncidentsService {
   async related(id: string, u: JwtUser) {
     const inc = await assertAccess(this.db, u, id);
     const rows = await this.db.incident.findMany({ where: { deletedAt: null, id: { not: id }, OR: [{ categoryId: inc.categoryId }, { title: { contains: inc.title.split(" ")[0], mode: "insensitive" } }] }, take: 5, include: this.incInclude });
-    return rows.map(r => scrubInternalComments(r, u));
+    const data = rows.map(r => scrubInternalComments(r, u));
+    return paged(data, data.length, 1, 5); // fixed top-5 derived list, enveloped like every other list
   }
 
   async get(id: string, u: JwtUser) {

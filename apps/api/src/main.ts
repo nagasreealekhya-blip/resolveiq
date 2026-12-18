@@ -1,7 +1,8 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { ValidationPipe, Logger } from "@nestjs/common";
-import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
+import { SwaggerModule } from "@nestjs/swagger";
+import { openApiDocument } from "./openapi";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import * as crypto from "crypto";
@@ -59,8 +60,8 @@ async function bootstrap(){
     next();
   });
   app.setGlobalPrefix("api/v1");
-  app.useGlobalPipes(new ValidationPipe({whitelist:true,transform:true,forbidNonWhitelisted:false}));
-  const doc=SwaggerModule.createDocument(app,new DocumentBuilder().setTitle("ResolveIQ API").setDescription("AI-powered ITSM platform API").setVersion("1.0").addCookieAuth("access_token").build());
+  app.useGlobalPipes(new ValidationPipe({whitelist:true,transform:true,forbidNonWhitelisted:true}));
+  const doc=openApiDocument(app);
   SwaggerModule.setup("api/docs",app,doc);
   const port=parseInt(process.env.PORT||"4000");
   await app.listen(port);

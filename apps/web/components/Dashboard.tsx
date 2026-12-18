@@ -8,7 +8,7 @@ const COLORS=["#4f46e5","#ef4444","#f59e0b","#10b981","#06b6d4","#8b5cf6"];
 function Stat({label,value,sub}:any){ return <Card><div className="text-xs uppercase tracking-wide text-slate-500">{label}</div><div className="text-3xl font-bold mt-1">{value??"—"}</div>{sub&&<div className="text-xs text-slate-500 mt-1">{sub}</div>}</Card>; }
 export default function Dashboard({title="Dashboard"}:any){
   const [days,setDays]=useState("30"); const [priority,setPriority]=useState(""); const [teamId,setTeamId]=useState("");
-  const teams=useQuery({queryKey:["teams-mini"],queryFn:()=>api("/teams")});
+  const teams=useQuery({queryKey:["teams-mini"],queryFn:()=>api("/teams?limit=100")});
   const q=useQuery({queryKey:["dash",days,priority,teamId],queryFn:()=>api(`/analytics/overview?days=${days}${priority?`&priority=${priority}`:""}${teamId?`&teamId=${teamId}`:""}`)});
   const d=q.data;
   if(q.isLoading) return <Spinner/>; if(q.error) return <ErrorBox msg={(q.error as any).message}/>;
@@ -20,7 +20,7 @@ export default function Dashboard({title="Dashboard"}:any){
       <div className="flex gap-2">
         <select aria-label="Date range" value={days} onChange={e=>setDays(e.target.value)} className="w-36"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
         <select aria-label="Priority filter" value={priority} onChange={e=>setPriority(e.target.value)} className="w-36"><option value="">All priorities</option>{["CRITICAL","HIGH","MEDIUM","LOW"].map(p=><option key={p}>{p}</option>)}</select>
-        <select aria-label="Team filter" value={teamId} onChange={e=>setTeamId(e.target.value)} className="w-44"><option value="">All teams</option>{(teams.data||[]).map((t:any)=><option key={t.id} value={t.id}>{t.name}</option>)}</select>
+        <select aria-label="Team filter" value={teamId} onChange={e=>setTeamId(e.target.value)} className="w-44"><option value="">All teams</option>{(teams.data?.data||[]).map((t:any)=><option key={t.id} value={t.id}>{t.name}</option>)}</select>
       </div></div>
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
       <Stat label="Total incidents" value={d.total}/><Stat label="Open / active" value={d.open}/><Stat label="Critical incidents" value={d.critical}/><Stat label="Resolved (+closed)" value={d.resolvedPlusClosed}/>

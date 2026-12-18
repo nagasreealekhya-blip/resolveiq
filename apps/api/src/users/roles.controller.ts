@@ -1,15 +1,15 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Req, BadRequestException, NotFoundException, ConflictException } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, BadRequestException, NotFoundException, ConflictException } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "../prisma.service";
 import { Permissions, CurrentUser, JwtUser } from "../common/auth";
-import { AuditService } from "../common/helpers";
+import { AuditService, pagination, paged } from "../common/helpers";
 import { CreateRoleDto, SetRolePermsDto } from "../common/dtos";
 import { RolePermissionsService } from "./role-permissions.service";
 
 @ApiTags("roles") @Controller("roles") export class RolesController {
   constructor(private db:PrismaService, private audit:AuditService, private rolePerms:RolePermissionsService){}
   @Get() @Permissions("roles:read","users:read")
-  async list(){ return this.db.role.findMany({include:{permissions:{include:{permission:true}},_count:{select:{userRoles:true}}},orderBy:{name:"asc"}}); }
+  async list(@Query() q:any){ const p=pagination(q); const [data,total]=await Promise.all([this.db.role.findMany({skip:p.skip,take:p.take,include:{permissions:{include:{permission:true}},_count:{select:{userRoles:true}}},orderBy:{name:"asc"}}),this.db.role.count()]); return paged(data,total,p.page,p.limit); }
   @Post() @Permissions("roles:manage")
   async create(@Body() dto:CreateRoleDto,@CurrentUser() a:JwtUser,@Req() req:any){
     if(!dto.name?.trim()) throw new BadRequestException("name required");

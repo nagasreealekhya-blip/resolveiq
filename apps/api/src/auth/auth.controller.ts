@@ -1,9 +1,9 @@
-import { Controller, Post, Get, Patch, Body, Res, Req, BadRequestException, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import { Controller, Post, Get, Patch, Body, Query, Res, Req, BadRequestException, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
 import * as bcrypt from "bcryptjs";
 import { PrismaService } from "../prisma.service";
 import { Public, CurrentUser, JwtUser } from "../common/auth";
-import { AuditService } from "../common/helpers";
+import { AuditService, pagination, paged } from "../common/helpers";
 import { AuthService, hashToken } from "./auth.service";
 import { ChangePwDto, ForgotDto, LoginDto, ProfileDto, RegisterDto, ResetDto } from "./dto";
 import { MfaService } from "../mfa/mfa.service";
@@ -76,8 +76,10 @@ import { VerifyMfaDto } from "../mfa/dto";
   @Post("change-password") changePw(@CurrentUser() u:JwtUser,@Body() dto:ChangePwDto,@Req() req:any){
     return this.auth.changePassword(u.sub,dto.currentPassword,dto.newPassword,req);
   }
-  @Get("sessions") async sessions(@CurrentUser() u:JwtUser){
-    return this.db.refreshToken.findMany({where:{userId:u.sub,revokedAt:null,expiresAt:{gt:new Date()}},select:{id:true,createdAt:true,expiresAt:true,device:true}});
+  @Get("sessions") async sessions(@CurrentUser() u:JwtUser,@Query() q:any){
+    const p=pagination(q); const where={userId:u.sub,revokedAt:null,expiresAt:{gt:new Date()}};
+    const [data,total]=await Promise.all([this.db.refreshToken.findMany({where,skip:p.skip,take:p.take,orderBy:{createdAt:"desc"},select:{id:true,createdAt:true,expiresAt:true,device:true}}),this.db.refreshToken.count({where})]);
+    return paged(data,total,p.page,p.limit);
   }
   @Post("sessions/revoke-all") async revokeAll(@CurrentUser() u:JwtUser,@Req() req:any){
     await this.db.refreshToken.updateMany({where:{userId:u.sub,revokedAt:null},data:{revokedAt:new Date()}});

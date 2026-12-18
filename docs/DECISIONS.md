@@ -21,4 +21,5 @@
 - 2026-12-17: x-request-id correlation + structured HTTP request logs + AllExceptionsFilter consistent error shape.
 - 2026-12-17: AI_TIMEOUT_MS=5000 retained for interactive paths on slow CPUs (measured live classify 19-25s); fallback is primary interactive mode, provider accepted when timeout raised + enum normalization.
 - 2026-12-17: multi-tenancy deferred — single-org only until SAAS_ASSESSMENT proposal is implemented (no tenant schema changes made).
+- 2026-12-18: every list endpoint returns the `{data, meta}` envelope (reference-data lists paginate too; web dropdowns request `?limit=100`). DTOs carry UUID/date/length/range constraints and the global ValidationPipe forbids non-whitelisted properties. OpenAPI artifact (`docs/openapi.json`) is generated from `dist` and drift-checked in CI.
 

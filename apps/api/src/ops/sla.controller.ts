@@ -8,7 +8,7 @@ import { SlaService } from "./sla.service";
 @ApiTags("sla") @Controller("sla") export class SlaController {
   constructor(private sla: SlaService) {}
   @Get("policies") @Permissions("sla:read", "incidents:read")
-  policies() { return this.sla.policies(); }
+  policies(@Query() q: any) { return this.sla.policies(q); }
   @Post("policies") @Permissions("sla:manage")
   createPolicy(@Body() dto: CreateSlaPolicyDto, @CurrentUser() u: JwtUser, @Req() req: any) { return this.sla.createPolicy(dto, u, req); }
   @Patch("policies/:id") @Permissions("sla:manage")
@@ -20,7 +20,7 @@ import { SlaService } from "./sla.service";
   @Get("compliance") @Permissions("sla:read", "analytics:read")
   compliance() { return this.sla.compliance(); }
   @Get("holidays") @Permissions("sla:read", "incidents:read")
-  holidays() { return this.sla.holidays(); }
+  holidays(@Query() q: any) { return this.sla.holidays(q); }
   @Post("holidays") @Permissions("sla:manage")
   createHoliday(@Body() dto: CreateHolidayDto, @CurrentUser() u: JwtUser, @Req() req: any) { return this.sla.createHoliday(dto, u, req); }
   @Patch("holidays/:id") @Permissions("sla:manage")

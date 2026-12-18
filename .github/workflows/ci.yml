@@ -28,6 +28,13 @@ jobs:
       - run: pnpm --filter @apps/api test:coverage
       - run: pnpm --filter @apps/api build
       - run: pnpm --filter @apps/web build
+      # OpenAPI contract: regenerate from dist and fail on drift vs the committed artifact.
+      - name: OpenAPI contract (regenerate + drift check)
+        run: |
+          node scripts/gen-openapi.mjs
+          git diff --exit-code docs/openapi.json
+      - uses: actions/upload-artifact@v4
+        with: { name: openapi, path: docs/openapi.json }
 
   e2e:
     runs-on: ubuntu-latest

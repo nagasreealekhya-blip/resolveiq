@@ -108,9 +108,10 @@ describe("read paths: get / related / history", () => {
   });
   it("related scrubs internal notes and excludes self", async () => {
     const { svc, db } = setup();
-    const rows: any = await svc.related("inc1", employee);
+    const out: any = await svc.related("inc1", employee);
     expect(db.incident.findMany.mock.calls[0][0].where.id).toEqual({ not: "inc1" });
-    expect(rows[0].comments.map((c: any) => c.body)).toEqual(["public"]);
+    expect(out.data[0].comments.map((c: any) => c.body)).toEqual(["public"]);
+    expect(out.meta).toMatchObject({ total: 1, page: 1, limit: 5 });
   });
   it("history requires access and returns rows", async () => {
     const { svc } = setup();

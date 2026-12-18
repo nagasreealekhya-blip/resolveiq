@@ -4,6 +4,7 @@ import { PrismaService } from "../prisma.service";
 import { AiService } from "./ai.service";
 import { Permissions, CurrentUser, JwtUser, isAdmin, isManager, isAgent } from "../common/auth";
 import { AiFeedbackDto, AiTextDto } from "../common/dtos";
+import { pagination, paged } from "../common/helpers";
 import { assertAccess } from "../incidents/incident-access";
 
 @ApiTags("ai") @Controller("ai") export class AiController {
@@ -39,7 +40,9 @@ import { assertAccess } from "../incidents/incident-access";
     const staff=isAdmin(u)||isManager(u)||isAgent(u);
     const where:any={...(q.incidentId?{incidentId:q.incidentId}:{})};
     if(!staff&&!q.incidentId) where.userId=u.sub; // non-staff only see their own prediction history
-    return this.db.aIPrediction.findMany({where,orderBy:{createdAt:"desc"},take:50,include:{incident:true}});
+    const p=pagination(q);
+    const [data,total]=await Promise.all([this.db.aIPrediction.findMany({where,skip:p.skip,take:p.take,orderBy:{createdAt:"desc"},include:{incident:true}}),this.db.aIPrediction.count({where})]);
+    return paged(data,total,p.page,p.limit);
   }
   @Patch("predictions/:id/feedback") @Permissions("ai:use")
   async feedback(@Param("id") id:string,@Body() dto:AiFeedbackDto,@CurrentUser() u:JwtUser){

@@ -13,7 +13,7 @@ import { CreateHolidayDto, CreateSlaPolicyDto, UpdateHolidayDto, UpdateSlaPolicy
 export class SlaService {
   constructor(private db: PrismaService, private audit: AuditService) {}
 
-  async policies() { return this.db.sLAPolicy.findMany({ include: { category: true }, orderBy: { createdAt: "asc" } }); }
+  async policies(q: any = {}) { const p = pagination(q); const [data, total] = await Promise.all([this.db.sLAPolicy.findMany({ skip: p.skip, take: p.take, include: { category: true }, orderBy: { createdAt: "asc" } }), this.db.sLAPolicy.count()]); return paged(data, total, p.page, p.limit); }
   async createPolicy(dto: CreateSlaPolicyDto, u: JwtUser, req: any) {
     const p = await this.db.sLAPolicy.create({ data: { name: dto.name, description: dto.description, priority: (dto.priority || null) as any, categoryId: dto.categoryId || null, responseMinutes: +dto.responseMinutes, resolutionMinutes: +dto.resolutionMinutes, businessHoursOnly: !!dto.businessHoursOnly, timezone: dto.timezone || "Asia/Kolkata", isActive: dto.isActive !== false } });
     await this.audit.log(u.sub, "SLA_POLICY_CREATED", "SLAPolicy", p.id, { name: p.name }, req); return p;
@@ -39,7 +39,7 @@ export class SlaService {
     return { resolvedWithDeadline: due, withinDeadline: ok, compliance: due ? +(ok / due * 100).toFixed(2) : 100 };
   }
 
-  async holidays() { return this.db.holiday.findMany({ orderBy: { date: "asc" } }); }
+  async holidays(q: any = {}) { const p = pagination(q); const [data, total] = await Promise.all([this.db.holiday.findMany({ skip: p.skip, take: p.take, orderBy: { date: "asc" } }), this.db.holiday.count()]); return paged(data, total, p.page, p.limit); }
   async createHoliday(dto: CreateHolidayDto, u: JwtUser, req: any) {
     const h = await this.db.holiday.create({ data: { date: new Date(dto.date), name: dto.name, region: dto.region || process.env.SLA_REGION || "IN" } });
     await this.audit.log(u.sub, "HOLIDAY_CREATED", "Holiday", h.id, { date: dto.date, name: dto.name }, req); return h;

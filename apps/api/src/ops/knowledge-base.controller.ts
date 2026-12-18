@@ -12,7 +12,7 @@ import { KbService } from "./knowledge-base.service";
   @Get("search/fulltext") @Permissions("kb:read")
   fulltext(@Query() q: any) { return this.kb.fulltext(q); }
   @Get("categories") @Permissions("kb:read")
-  cats() { return this.kb.cats(); }
+  cats(@Query() q: any) { return this.kb.cats(q); }
   @Post("categories") @Permissions("kb:create")
   createCat(@Body() dto: CreateKbCategoryDto) { return this.kb.createCat(dto); }
   @Get(":id") @Permissions("kb:read")

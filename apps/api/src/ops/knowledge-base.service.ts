@@ -30,7 +30,7 @@ export class KbService {
       return await this.db.$queryRaw`SELECT id,title,summary,views,"helpfulCount" FROM "KnowledgeArticle" WHERE status='PUBLISHED' AND to_tsvector('english', title||' '||body) @@ plainto_tsquery('english', ${q.q}) ORDER BY views DESC LIMIT 20`;
     } catch { return this.list({ search: q.q, limit: 20 }, {} as any); }
   }
-  async cats() { return this.db.knowledgeCategory.findMany({ include: { _count: { select: { articles: true } } } }); }
+  async cats(q: any = {}) { const p = pagination(q); const [data, total] = await Promise.all([this.db.knowledgeCategory.findMany({ skip: p.skip, take: p.take, orderBy: { name: "asc" }, include: { _count: { select: { articles: true } } } }), this.db.knowledgeCategory.count()]); return paged(data, total, p.page, p.limit); }
   async createCat(dto: CreateKbCategoryDto) {
     if (!dto.name?.trim()) throw new BadRequestException("name required");
     return this.db.knowledgeCategory.create({ data: { name: dto.name, description: dto.description } });

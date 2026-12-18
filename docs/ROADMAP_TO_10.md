@@ -14,8 +14,8 @@ evidence. Status values: `DONE`, `IN PROGRESS`, `BLOCKED` (needs an external inp
 ## 1. Architecture and design
 Criteria: every module is controller → service; one API envelope; OpenAPI artifact published.
 - [x] Extract services for all named modules — incidents (23 tests), SLA+KB (19 tests), assets/risks, users done 2026-12-18; analytics/changes/service-requests/auth already service-based. Remaining small CRUD controllers (problems, notifications, audit, service-catalog, categories, priorities, teams, roles/permissions) still hold logic inline — tracked as debt, not blockers
-- [ ] Standardize list responses to `{data, meta}` across all endpoints
-- [ ] Publish generated `openapi.json` as a CI artifact
+- [x] Standardize list responses to `{data, meta}` across all endpoints (2026-12-18: permissions/roles/teams/categories/priorities/SLA policies+holidays/KB categories/AI predictions/auth sessions/incidents-related converted + web consumers updated)
+- [x] Publish generated `openapi.json` as a CI artifact (committed `docs/openapi.json`, CI regenerates + drift-checks + uploads; 95 paths)
 - [x] Remove `packages/config` (empty stub deleted 2026-12-18; Dockerfiles/lockfile updated)
 - [ ] ADR for each boundary decision
 Evidence: controllers ≤150 lines, dependency diagram, ADRs.
@@ -56,8 +56,8 @@ Criteria: threat model, per-role authorization matrix, zero high/critical adviso
 Evidence: matrix output, ZAP report, remediation log.
 
 ## 6. API design and documentation
-- [ ] UUID/date/length constraints on all DTOs
-- [ ] OpenAPI spec artifact + contract tests
+- [x] UUID/date/length constraints on all DTOs (+ `forbidNonWhitelisted: true`, 2026-12-18)
+- [x] OpenAPI spec artifact + contract tests (CI regenerate + `git diff --exit-code` drift check)
 
 ## 7. AI engineering
 Criteria: per-class precision/recall/F1, provider comparison, injection suite, human approval.

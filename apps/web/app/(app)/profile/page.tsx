@@ -19,7 +19,7 @@ export default function Profile(){
     <Field label="Current password"><input type="password" required onChange={e=>setPw({...pw,currentPassword:e.target.value})}/></Field>
     <Field label="New password"><input type="password" required minLength={8} onChange={e=>setPw({...pw,newPassword:e.target.value})}/></Field>
     <Button type="submit">Change password</Button></form></Card>
-  <Card><h3 className="font-semibold mb-2">Active sessions</h3>{(hist.data||[]).map((s:any)=><div key={s.id} className="text-sm py-1">Session · expires {new Date(s.expiresAt).toLocaleString()}</div>)}
+  <Card><h3 className="font-semibold mb-2">Active sessions</h3>{(hist.data?.data||[]).map((s:any)=><div key={s.id} className="text-sm py-1">Session · expires {new Date(s.expiresAt).toLocaleString()}</div>)}
     <Button variant="danger" className="mt-2" onClick={async()=>{ await post("/auth/sessions/revoke-all",{}); toast("All sessions revoked — login again"); setTimeout(()=>location.href="/login",800); }}>Revoke all sessions</Button></Card>
   </div>;
 }

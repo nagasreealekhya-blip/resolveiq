@@ -7,6 +7,7 @@ const perms = (method: keyof RolesController) => Reflect.getMetadata("permission
 function setup(over: any = {}) {
   const db: any = {
     role: {
+      count: jest.fn(async () => 0),
       findMany: jest.fn(async () => []),
       create: jest.fn(async ({ data }: any) => ({ id: "r1", ...data })),
       findUnique: jest.fn(async () => null),
@@ -34,9 +35,10 @@ describe("RolesController authorization metadata", () => {
 });
 
 describe("RolesController behaviour", () => {
-  it("lists roles with permissions and user counts", async () => {
+  it("lists roles with permissions and user counts, enveloped + paginated", async () => {
     const { c, db } = setup();
-    await c.list();
+    const out: any = await c.list({});
+    expect(out).toEqual({ data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } });
     expect(db.role.findMany).toHaveBeenCalledWith(expect.objectContaining({
       include: expect.objectContaining({ permissions: expect.anything(), _count: expect.anything() }),
       orderBy: { name: "asc" },

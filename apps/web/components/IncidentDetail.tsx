@@ -15,7 +15,7 @@ export default function IncidentDetail({id}:any){
   const me=useQuery({queryKey:["me"],queryFn:()=>api("/auth/me")});
   const isStaff=["AGENT","MANAGER","SUPER_ADMIN"].some(r=>me.data?.roles?.includes(r));
   const agents=useQuery({queryKey:["agents"],queryFn:()=>api("/users?limit=100")});
-  const cats=useQuery({queryKey:["cats"],queryFn:()=>api("/categories")});
+  const cats=useQuery({queryKey:["cats"],queryFn:()=>api("/categories?limit=100")});
   const related=useQuery({queryKey:["related",id],queryFn:()=>api(`/incidents/related/${id}`)});
   const refresh=()=>qc.invalidateQueries({queryKey:["incident",id]});
   const run=async(fn:any,success="Done")=>{ setError(""); try{ const r=await fn(); toast(success); refresh(); return r; }catch(e:any){ setError(e.message); } };
@@ -50,7 +50,7 @@ export default function IncidentDetail({id}:any){
           </div>
           <Field label="Priority / Category"><div className="flex gap-2">
             <select defaultValue={inc.priority} id="prio" className="w-40">{["CRITICAL","HIGH","MEDIUM","LOW"].map(p=><option key={p}>{p}</option>)}</select>
-            <select defaultValue={inc.categoryId||""} id="cat" className="w-48"><option value="">No category</option>{(cats.data||[]).map((c:any)=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            <select defaultValue={inc.categoryId||""} id="cat" className="w-48"><option value="">No category</option>{(cats.data?.data||[]).map((c:any)=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
             <Button variant="secondary" onClick={()=>run(()=>patch(`/incidents/${id}`,{priority:(document.getElementById("prio") as any).value,categoryId:(document.getElementById("cat") as any).value||null}),"Updated")}>Save</Button>
           </div></Field>
         </Card>
@@ -88,7 +88,7 @@ export default function IncidentDetail({id}:any){
           {(inc.aiPredictions||[]).map((p:any)=><div key={p.id} className="text-sm border-b dark:border-slate-800 py-2"><div className="flex justify-between"><span>{p.type} · {p.status}</span><span className="text-slate-400">{fmtDate(p.createdAt)}</span></div><div className="text-xs text-slate-500">{p.provider} · confidence {p.confidence??"—"}</div></div>)}
         </Card>
         <Card><h3 className="font-semibold mb-2">Related incidents</h3>
-          {(related.data||[]).map((r:any)=><div key={r.id} className="text-sm py-1"><a className="text-indigo-600" href={`/incidents/${r.id}`}>{r.title}</a> <Badge value={r.status}/></div>)}
+          {(related.data?.data||[]).map((r:any)=><div key={r.id} className="text-sm py-1"><a className="text-indigo-600" href={`/incidents/${r.id}`}>{r.title}</a> <Badge value={r.status}/></div>)}
         </Card>
       </div>
     </div>

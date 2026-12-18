@@ -1,16 +1,17 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Req, BadRequestException } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, BadRequestException } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "../prisma.service";
 import { Permissions, CurrentUser, JwtUser } from "../common/auth";
-import { AuditService } from "../common/helpers";
+import { AuditService, pagination, paged } from "../common/helpers";
 import { AddTeamMemberDto, CreateTeamDto, UpdateTeamDto } from "../common/dtos";
 
 @ApiTags("teams") @Controller("teams") export class TeamsController {
   constructor(private db:PrismaService, private audit:AuditService){}
   @Get() @Permissions("teams:read","users:read")
-  async list(){
-    const teams=await this.db.team.findMany({include:{manager:{select:{id:true,firstName:true,lastName:true,email:true}},members:{include:{user:{select:{id:true,firstName:true,lastName:true,email:true}}}},_count:{select:{incidents:true}}}});
-    return teams;
+  async list(@Query() q:any){
+    const p=pagination(q);
+    const [data,total]=await Promise.all([this.db.team.findMany({skip:p.skip,take:p.take,orderBy:{name:"asc"},include:{manager:{select:{id:true,firstName:true,lastName:true,email:true}},members:{include:{user:{select:{id:true,firstName:true,lastName:true,email:true}}}},_count:{select:{incidents:true}}}}),this.db.team.count()]);
+    return paged(data,total,p.page,p.limit);
   }
   @Get(":id/workload") @Permissions("teams:read","analytics:read")
   async workload(@Param("id") id:string){
