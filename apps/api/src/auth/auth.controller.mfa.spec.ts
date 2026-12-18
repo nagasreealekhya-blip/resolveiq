@@ -21,7 +21,7 @@ async function setup(opts: { mfaEnabled?: boolean } = {}) {
     consumeRecoveryCode: jest.fn(async () => true),
   };
   const res = { cookie: jest.fn() };
-  return { c: new AuthController(db, audit as any, {} as any, auth, mfa), db, audit, auth, mfa, res };
+  return { c: new AuthController(db, audit as any, auth, mfa), db, audit, auth, mfa, res };
 }
 
 describe("AuthController MFA login flow", () => {

@@ -1,7 +1,9 @@
 "use client";
 import { useQuery } from "@tanstack/react-query"; import { api } from "../../../../lib/api";
+import { useParams } from "next/navigation";
 import { Card, Spinner, useToast, Button } from "../../../../components/ui";
-export default function Article({params}:any){
+export default function Article(){
+  const params = useParams<{id:string}>() as {id:string};
   const toast=useToast();
   const q=useQuery({queryKey:["article",params.id],queryFn:()=>api(`/knowledge-base/${params.id}`)});
   if(q.isLoading) return <Spinner/>; const a=q.data;

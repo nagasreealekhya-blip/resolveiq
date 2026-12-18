@@ -14,7 +14,7 @@ export default function KB(){
   return <div>
     <div className="mb-4 flex flex-wrap justify-between gap-3"><h1 className="text-2xl font-bold">Knowledge Base</h1>
     <div className="flex gap-2"><input placeholder="Search articles…" className="w-56" value={search} onChange={e=>setSearch(e.target.value)}/>
-    <select value={cat} onChange={e=>setCat(e.target.value)} className="w-44"><option value="">All categories</option>{(cats.data||[]).map((c:any)=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
+    <select aria-label="Category filter" value={cat} onChange={e=>setCat(e.target.value)} className="w-44"><option value="">All categories</option>{(cats.data||[]).map((c:any)=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
     <Button onClick={()=>{setEditing(null);setF({});setOpen(true)}}>+ Article</Button></div></div>
     <ErrorBox msg={err}/>
     {q.isLoading?<Spinner/>:rows.length===0?<Card><Empty msg="No articles. Create the first one!"/></Card>:

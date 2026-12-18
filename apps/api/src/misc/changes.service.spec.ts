@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException } from "@nestjs/common";
-import { ChangesController } from "./changes.controller";
+import { ChangesService } from "./changes.service";
 
 const requesterId = "req1";
 const admin = { sub: "admin1", email: "a@b.c", roles: ["SUPER_ADMIN"], permissions: ["*"] } as any;
@@ -26,10 +26,10 @@ function setup(opts: { change?: any; approvers?: any[]; pending?: any; approvals
     $transaction: jest.fn(async (fn: any) => fn(tx)),
   };
   const audit = { log: jest.fn(async () => {}) };
-  return { c: new ChangesController(db, audit as any), db, tx, audit };
+  return { c: new ChangesService(db, audit as any), db, tx, audit };
 }
 
-describe("ChangesController approval authorization", () => {
+describe("ChangesService approval authorization", () => {
   it("rejects the requester as their own approver on create", async () => {
     const { c, db } = setup();
     await expect(c.create({ title: "t", description: "d", approverIds: [requesterId] } as any, requester, {})).rejects.toThrow("Requester cannot be their own approver");

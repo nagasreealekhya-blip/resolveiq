@@ -77,6 +77,35 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Step-up UI: `components/StepUp.tsx` re-auth modal, `CrudPage` row actions, admin user "Reset MFA" action (`x-step-up-token`).
 - Verified on an isolated stack (`resolveiq_verify` DB, API :4002, web :3101): unit **149/149**; security-checks **22/22** (11 new MFA bypass checks); Playwright **15/15** (new `mfa.spec.ts`: enroll → activate → challenge → TOTP login → recovery login → step-up admin reset → cleanup); API and web builds OK. Scratch services stopped and DB dropped; ports 3000/4000 untouched. Not committed.
 
+## Dependency security remediation (2026-12-18, verified)
+- Baseline re-measured on the current lockfile: `pnpm audit` = 84 advisories (3 critical / 30 high / 46 moderate / 5 low) — the 3 criticals were Next.js RCEs in apps/web.
+- Upgraded `next` 14.2.35 → **15.5.29**, `react`/`react-dom` 18 → **19**, `eslint-config-next` to match, `@types/react(-dom)` 19; migrated the two dynamic pages to async `params` (incident detail: server component `await params`; KB article: client component `useParams`).
+- Upgraded `multer` 1.x → **2.1** (direct dep + workspace override), `nodemailer` 6 → **10**, `zod` 3 → **4**; added pnpm overrides for `lodash`, `js-yaml`, `postcss`, `body-parser`, `qs`.
+- Final audit: **0 critical, 0 high, 4 moderate** (2× `file-type` via @nestjs/common, `@nestjs/core`, dev-only `glob`) — rationale recorded in `docs/security.md`.
+- Process: CI `build` job now runs `pnpm audit --audit-level=high`; `.github/dependabot.yml` (npm, GitHub Actions, Docker); new `SECURITY.md` disclosure policy.
+- Verified after the upgrade: shared build OK; API build OK; web `next build` OK (all routes); web `next lint` clean; unit **194/194** (24 suites); coverage **88.09 / 73.77 / 72.94 / 92.89** (stmts/branches/funcs/lines) above the 86/69/70/91 thresholds; Next 15 prod server `/login` → 200; **Playwright E2E 21/21** and **security-checks 22/22** against the upgraded stack (API from `dist` on :4000, web on :3000, existing dev DB; services stopped afterwards). The Docker stack was not re-run in this pass. **Not committed.**
+
+## Accessibility audit (2026-12-18, verified)
+- Added an automated axe-core (WCAG 2.x A/AA) Playwright spec covering public auth pages and six authenticated core pages (dev dep `@axe-core/playwright`).
+- First run found: missing `<title>` on every page (serious), unlabeled filter selects (critical), low-contrast secondary text, links distinguished only by color, and chart SVGs without alt text.
+- Fixed at the source: root-layout metadata; `aria-label` on dashboard/incident/KB filters; darker secondary text and underlined inline links; charts marked decorative (headings already name them) with Recharts pie `rootTabIndex=-1` so hidden content is not focusable.
+- Result: **a11y 2/2 specs pass, zero violations**; full E2E **23/23** pass. This is automated evidence, not a full manual WCAG 2.2 AA audit (manual keyboard/screen-reader review remains open). **Not committed.**
+
+## Backend refactor: changes module (2026-12-18, verified)
+- Extracted all business rules out of `ChangesController` into `misc/changes.service.ts` (approver eligibility, separation of duties, transactional unanimous-approval recompute, audit-after-commit, lifecycle guard). The controller now only maps HTTP to service calls.
+- Existing approval-authorization spec repointed to the service (`changes.service.spec.ts`, 10 tests); provider registered in `MiscModule`.
+- Verified: API build OK; full suite **194/194** (24 suites); coverage 88.03 / 73.77 / 72.94 / 91.59 (above 86/69/70/91). E2E unaffected (no API contract change). **Not committed.**
+
+## Backend refactor: auth password lifecycle (2026-12-18, verified)
+- Moved `forgot-password`, `reset-password` and `change-password` logic from `AuthController` into `AuthService` (`requestPasswordReset`, `resetPassword`, `changePassword`); the controller now delegates. Email delivery moved with it (injected `EmailService`). Login/MFA flows were intentionally left in place (already covered by their own spec) to keep this slice low-risk.
+- Added 7 service tests: no account enumeration, hashed 1-hour single-use token, raw token hidden in production, invalid/used/expired rejection, session revocation on reset, wrong current password, audited password change.
+- Verified: API build OK; full suite **201/201** (24 suites); coverage 89.36/76.33/73.25/93.27; live security-checks **ALL PASS** and MFA E2E spec **1/1** against the running stack (stopped afterwards). **Not committed.**
+
+## Deployment path fix (2026-12-18, statically verified)
+- Found a real regression from the shared-contracts change: both Dockerfiles copied only `packages/shared/package.json`, so a fresh image had neither `dist/` nor the fallback root `index.ts`. Proven locally by hiding both: `pnpm --filter @apps/api build` → `TS2307 Cannot find module '@resolveiq/shared'`, exit 2 (restored afterwards).
+- Fixed `apps/api/Dockerfile` and `apps/web/Dockerfile`: copy the whole `packages/shared` and run `pnpm --filter @resolveiq/shared build` before the app build.
+- `docker compose config` is VALID once the intentionally-required `POSTGRES_PASSWORD`/`JWT_SECRET` are supplied (the fail-fast refusal is by design). The Docker engine could not be run on this host (daemon not running; Docker Desktop executable not found), so image builds and the full compose stack remain NOT re-verified in this pass. **Not committed.**
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

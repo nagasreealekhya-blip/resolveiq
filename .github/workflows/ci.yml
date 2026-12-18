@@ -19,6 +19,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      # Fail the build on any high or critical advisory (moderates are tracked separately).
+      - name: Dependency audit
+        run: pnpm audit --audit-level=high
       - run: pnpm --filter @resolveiq/shared build
       # Exercise the real migration path (not db push) so migration drift fails CI.
       - run: pnpm --filter @apps/api db:generate && pnpm --filter @apps/api exec prisma migrate deploy --schema ../../prisma/schema.prisma && pnpm --filter @apps/api db:seed

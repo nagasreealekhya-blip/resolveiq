@@ -1,8 +1,10 @@
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, Injectable, UnauthorizedException } from "@nestjs/common";
+import * as bcrypt from "bcryptjs";
 import * as crypto from "crypto";
 import { PrismaService } from "../prisma.service";
 import { AuditService, durationMs } from "../common/helpers";
 import { signAccess } from "../common/auth";
+import { EmailService, Templates, smtpConfigured } from "../common/email.service";
 
 /** Refresh/reset tokens are stored hashed (SHA-256); they are 48+ random bytes, so no password KDF is needed. */
 export const hashToken = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
@@ -12,7 +14,7 @@ const accessMaxAge = () => durationMs(process.env.JWT_EXPIRES_IN, 15 * 60 * 1000
 const refreshMaxAge = () => Math.max(1, parseInt(process.env.REFRESH_TOKEN_DAYS || "7", 10)) * 86400 * 1000;
 
 @Injectable() export class AuthService {
-  constructor(private db: PrismaService, private audit: AuditService) {}
+  constructor(private db: PrismaService, private audit: AuditService, private email: EmailService) {}
 
   /** User payload with roles/permissions and without passwordHash or raw role rows. */
   async loadUser(id: string) {
@@ -57,5 +59,39 @@ const refreshMaxAge = () => Math.max(1, parseInt(process.env.REFRESH_TOKEN_DAYS 
     const rec = await this.issue(full, res);
     await this.db.refreshToken.update({ where: { id: stored.id }, data: { revokedAt: new Date(), replacedById: rec.id } });
     return full;
+  }
+
+  /**
+   * Password-reset request. Unknown emails get the same generic response (no account enumeration).
+   * The raw token is only returned outside production, where SMTP delivery is the real path.
+   */
+  async requestPasswordReset(email: string) {
+    const user = await this.db.user.findUnique({ where: { email } });
+    if (!user) return { success: true, message: "If the account exists, a reset link has been generated (dev mode returns token)." };
+    const raw = crypto.randomBytes(32).toString("hex");
+    await this.db.passwordResetToken.create({ data: { userId: user.id, tokenHash: hashToken(raw), expiresAt: new Date(Date.now() + 3600e3) } });
+    const origin = process.env.WEB_ORIGIN || "http://localhost:3000";
+    const link = `${origin}/reset-password?token=${raw}`;
+    if (smtpConfigured()) await this.email.sendTemplate(user.email, Templates.passwordReset(user.firstName, link)).catch(() => {});
+    return process.env.NODE_ENV === "production" ? { success: true } : { success: true, resetToken: raw, resetLink: `/reset-password?token=${raw}` };
+  }
+
+  /** Single-use, 1-hour reset token; a successful reset revokes every live session. */
+  async resetPassword(token: string, password: string) {
+    if (!token || !password || password.length < 8) throw new BadRequestException("token and password (min 8) required");
+    const rec = await this.db.passwordResetToken.findUnique({ where: { tokenHash: hashToken(token) } });
+    if (!rec || rec.usedAt || rec.expiresAt < new Date()) throw new BadRequestException("Token invalid or expired");
+    await this.db.user.update({ where: { id: rec.userId }, data: { passwordHash: await bcrypt.hash(password, 10) } });
+    await this.db.passwordResetToken.update({ where: { id: rec.id }, data: { usedAt: new Date() } });
+    await this.db.refreshToken.updateMany({ where: { userId: rec.userId, revokedAt: null }, data: { revokedAt: new Date() } });
+    return { success: true };
+  }
+
+  async changePassword(userId: string, currentPassword: string, newPassword: string, req?: any) {
+    const user = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
+    if (!(await bcrypt.compare(currentPassword, user.passwordHash))) throw new BadRequestException("Current password incorrect");
+    await this.db.user.update({ where: { id: userId }, data: { passwordHash: await bcrypt.hash(newPassword, 10) } });
+    await this.audit.log(userId, "PASSWORD_CHANGED", "User", userId, null, req);
+    return { success: true };
   }
 }

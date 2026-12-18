@@ -1,11 +1,9 @@
 import { Controller, Post, Get, Patch, Body, Res, Req, BadRequestException, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { ApiTags, ApiOperation } from "@nestjs/swagger";
 import * as bcrypt from "bcryptjs";
-import * as crypto from "crypto";
 import { PrismaService } from "../prisma.service";
 import { Public, CurrentUser, JwtUser } from "../common/auth";
 import { AuditService } from "../common/helpers";
-import { EmailService, Templates, smtpConfigured } from "../common/email.service";
 import { AuthService, hashToken } from "./auth.service";
 import { ChangePwDto, ForgotDto, LoginDto, ProfileDto, RegisterDto, ResetDto } from "./dto";
 import { MfaService } from "../mfa/mfa.service";
@@ -13,7 +11,7 @@ import { signMfaChallenge, verifyMfaChallenge } from "../mfa/mfa-challenge";
 import { VerifyMfaDto } from "../mfa/dto";
 
 @ApiTags("auth") @Controller("auth") export class AuthController {
-  constructor(private db:PrismaService, private audit:AuditService, private email:EmailService, private auth:AuthService, private mfa:MfaService){}
+  constructor(private db:PrismaService, private audit:AuditService, private auth:AuthService, private mfa:MfaService){}
   @Public() @Post("register") @ApiOperation({summary:"Register employee account"})
   async register(@Body() dto:RegisterDto,@Res({passthrough:true}) res:any,@Req() req:any){
     if(await this.db.user.findUnique({where:{email:dto.email}})) throw new BadRequestException("Email already registered");
@@ -66,37 +64,16 @@ import { VerifyMfaDto } from "../mfa/dto";
     return {success:true};
   }
   @Public() @Post("forgot-password")
-  async forgot(@Body() dto:ForgotDto){
-    const user=await this.db.user.findUnique({where:{email:dto.email}});
-    if(!user) return {success:true,message:"If the account exists, a reset link has been generated (dev mode returns token)."};
-    const raw=crypto.randomBytes(32).toString("hex");
-    await this.db.passwordResetToken.create({data:{userId:user.id,tokenHash:hashToken(raw),expiresAt:new Date(Date.now()+3600e3)}});
-    const origin=process.env.WEB_ORIGIN||"http://localhost:3000";
-    const link=`${origin}/reset-password?token=${raw}`;
-    if(smtpConfigured()) await this.email.sendTemplate(user.email, Templates.passwordReset(user.firstName,link)).catch(()=>{});
-    // Production: email above is the delivery path. Dev (no SMTP) returns token so local demo is usable.
-    return process.env.NODE_ENV==="production" ? {success:true} : {success:true,resetToken:raw,resetLink:`/reset-password?token=${raw}`};
-  }
+  forgot(@Body() dto:ForgotDto){ return this.auth.requestPasswordReset(dto.email); }
   @Public() @Post("reset-password")
-  async reset(@Body() dto:ResetDto){
-    if(!dto.token||!dto.password||dto.password.length<8) throw new BadRequestException("token and password (min 8) required");
-    const rec=await this.db.passwordResetToken.findUnique({where:{tokenHash:hashToken(dto.token)}});
-    if(!rec||rec.usedAt||rec.expiresAt<new Date()) throw new BadRequestException("Token invalid or expired");
-    await this.db.user.update({where:{id:rec.userId},data:{passwordHash:await bcrypt.hash(dto.password,10)}});
-    await this.db.passwordResetToken.update({where:{id:rec.id},data:{usedAt:new Date()}});
-    await this.db.refreshToken.updateMany({where:{userId:rec.userId,revokedAt:null},data:{revokedAt:new Date()}});
-    return {success:true};
-  }
+  reset(@Body() dto:ResetDto){ return this.auth.resetPassword(dto.token,dto.password); }
   @Get("me") async me(@CurrentUser() u:JwtUser){ const f=await this.auth.loadUser(u.sub); if(!f) throw new NotFoundException(); return f; }
   @Patch("me/profile") async profile(@CurrentUser() u:JwtUser,@Body() dto:ProfileDto){
     const {passwordHash,...safe}=await this.db.user.update({where:{id:u.sub},data:dto}) as any;
     return {...safe,roles:u.roles};
   }
-  @Post("change-password") async changePw(@CurrentUser() u:JwtUser,@Body() dto:ChangePwDto,@Req() req:any){
-    const user=await this.db.user.findUniqueOrThrow({where:{id:u.sub}});
-    if(!await bcrypt.compare(dto.currentPassword,user.passwordHash)) throw new BadRequestException("Current password incorrect");
-    await this.db.user.update({where:{id:u.sub},data:{passwordHash:await bcrypt.hash(dto.newPassword,10)}});
-    await this.audit.log(u.sub,"PASSWORD_CHANGED","User",u.sub,null,req); return {success:true};
+  @Post("change-password") changePw(@CurrentUser() u:JwtUser,@Body() dto:ChangePwDto,@Req() req:any){
+    return this.auth.changePassword(u.sub,dto.currentPassword,dto.newPassword,req);
   }
   @Get("sessions") async sessions(@CurrentUser() u:JwtUser){
     return this.db.refreshToken.findMany({where:{userId:u.sub,revokedAt:null,expiresAt:{gt:new Date()}},select:{id:true,createdAt:true,expiresAt:true,device:true}});

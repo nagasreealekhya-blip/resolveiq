@@ -1,4 +1,5 @@
-import { UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, UnauthorizedException } from "@nestjs/common";
+import * as bcrypt from "bcryptjs";
 import { AuthService, hashToken } from "./auth.service";
 import { accessTtl } from "../common/auth";
 
@@ -13,16 +14,22 @@ const dbUser = (over: any = {}) => ({
 function setup(opts: { user?: any; stored?: any } = {}) {
   const res = { cookie: jest.fn() };
   const db: any = {
-    user: { findUnique: jest.fn(async () => opts.user ?? null) },
+    user: { findUnique: jest.fn(async () => opts.user ?? null), findUniqueOrThrow: jest.fn(async () => opts.user), update: jest.fn(async ({ data }: any) => ({ id: "u1", ...data })) },
     refreshToken: {
       findUnique: jest.fn(async () => opts.stored ?? null),
       create: jest.fn(async ({ data }: any) => ({ id: "new-token", ...data })),
       update: jest.fn(async () => ({})),
       updateMany: jest.fn(async () => ({ count: 1 })),
     },
+    passwordResetToken: {
+      create: jest.fn(async ({ data }: any) => ({ id: "pr1", ...data })),
+      findUnique: jest.fn(async () => (opts as any).reset ?? null),
+      update: jest.fn(async () => ({})),
+    },
   };
   const audit = { log: jest.fn(async () => {}) };
-  return { svc: new AuthService(db, audit as any), db, audit, res };
+  const email = { sendTemplate: jest.fn(async () => ({ sent: true })) };
+  return { svc: new AuthService(db, audit as any, email as any), db, audit, email, res };
 }
 
 describe("AuthService", () => {
@@ -112,5 +119,77 @@ describe("AuthService", () => {
       expect(db.refreshToken.create).toHaveBeenCalledTimes(1);
       expect(db.refreshToken.update).toHaveBeenCalledWith({ where: { id: "t1" }, data: { revokedAt: expect.any(Date), replacedById: "new-token" } });
     });
+  });
+});
+
+describe("AuthService password lifecycle", () => {
+  const withEnv = async (env: Record<string, string | undefined>, fn: () => Promise<void>) => {
+    const prev: Record<string, string | undefined> = {};
+    for (const k of Object.keys(env)) { prev[k] = process.env[k]; if (env[k] === undefined) delete process.env[k]; else process.env[k] = env[k]!; }
+    try { await fn(); } finally { for (const k of Object.keys(env)) { if (prev[k] === undefined) delete process.env[k]; else process.env[k] = prev[k]!; } }
+  };
+
+  it("does not reveal whether an email exists", async () => {
+    const { svc, db, email } = setup();
+    const out: any = await svc.requestPasswordReset("nobody@example.com");
+    expect(out).toEqual({ success: true, message: expect.any(String) });
+    expect(db.passwordResetToken.create).not.toHaveBeenCalled();
+    expect(email.sendTemplate).not.toHaveBeenCalled();
+  });
+
+  it("stores a hashed 1-hour token and returns the raw token only outside production", async () => {
+    await withEnv({ NODE_ENV: "development" }, async () => {
+      const { svc, db } = setup({ user: dbUser() });
+      const out: any = await svc.requestPasswordReset("u1@example.com");
+      const created = db.passwordResetToken.create.mock.calls[0][0].data;
+      expect(created.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+      expect(created.tokenHash).toBe(hashToken(out.resetToken));
+      expect(created.expiresAt.getTime()).toBeGreaterThan(Date.now() + 59 * 60e3);
+      expect(out.resetToken).toMatch(/^[a-f0-9]{64}$/);
+    });
+  });
+
+  it("omits the raw token in production", async () => {
+    await withEnv({ NODE_ENV: "production" }, async () => {
+      const { svc } = setup({ user: dbUser() });
+      const out: any = await svc.requestPasswordReset("u1@example.com");
+      expect(out.resetToken).toBeUndefined();
+      expect(out.success).toBe(true);
+    });
+  });
+
+  it("rejects invalid, used and expired reset tokens", async () => {
+    for (const reset of [
+      null,
+      { id: "pr1", userId: "u1", usedAt: new Date(), expiresAt: new Date(Date.now() + 1e6) },
+      { id: "pr1", userId: "u1", usedAt: null, expiresAt: new Date(Date.now() - 1000) },
+    ]) {
+      const { svc, db } = setup({ reset } as any);
+      await expect(svc.resetPassword("raw", "new-password")).rejects.toThrow(BadRequestException);
+      expect(db.user.update).not.toHaveBeenCalled();
+    }
+  });
+
+  it("resets the password, burns the token and revokes every session", async () => {
+    const { svc, db } = setup({ reset: { id: "pr1", userId: "u1", usedAt: null, expiresAt: new Date(Date.now() + 1e6) } } as any);
+    await expect(svc.resetPassword("raw", "new-password")).resolves.toEqual({ success: true });
+    const hash = db.user.update.mock.calls[0][0].data.passwordHash;
+    expect(await bcrypt.compare("new-password", hash)).toBe(true);
+    expect(db.passwordResetToken.update).toHaveBeenCalledWith({ where: { id: "pr1" }, data: { usedAt: expect.any(Date) } });
+    expect(db.refreshToken.updateMany).toHaveBeenCalledWith({ where: { userId: "u1", revokedAt: null }, data: { revokedAt: expect.any(Date) } });
+  });
+
+  it("rejects a wrong current password without writing", async () => {
+    const { svc, db } = setup({ user: { id: "u1", passwordHash: await bcrypt.hash("correct", 10) } });
+    await expect(svc.changePassword("u1", "wrong", "new-password")).rejects.toThrow("Current password incorrect");
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+
+  it("changes the password and audits it", async () => {
+    const { svc, db, audit } = setup({ user: { id: "u1", passwordHash: await bcrypt.hash("correct", 10) } });
+    await expect(svc.changePassword("u1", "correct", "new-password", { ip: "1.2.3.4" })).resolves.toEqual({ success: true });
+    const hash = db.user.update.mock.calls[0][0].data.passwordHash;
+    expect(await bcrypt.compare("new-password", hash)).toBe(true);
+    expect(audit.log).toHaveBeenCalledWith("u1", "PASSWORD_CHANGED", "User", "u1", null, { ip: "1.2.3.4" });
   });
 });

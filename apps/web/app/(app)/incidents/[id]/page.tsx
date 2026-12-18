@@ -1,1 +1,1 @@
-import IncidentDetail from "../../../../components/IncidentDetail"; export default function P({params}:any){ return <IncidentDetail id={params.id}/>; }
+import IncidentDetail from "../../../../components/IncidentDetail"; export default async function P({params}:{params:Promise<{id:string}>}){ const {id}=await params; return <IncidentDetail id={id}/>; }
