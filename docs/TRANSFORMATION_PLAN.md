@@ -163,6 +163,11 @@ Nothing is committed until the owner approves the diff. `HEAD` and `v1.0.0` must
 - **Web:** employee catalog page (`/service-catalog`) with a request dialog, and an admin CRUD page (`/admin/service-catalog`) with lookup fields; sidebar entries.
 - **Verified:** unit **188/188** (new catalog controller spec), coverage 88.8/74.0/74.0/93.6; Playwright **21/21** on the isolated stack (new catalog browse/request and catalog admin tests), API+web builds green, migration applied to the dev DB.
 
+### Stage 18 (2026-12-18) — shared state for multi-instance deployments
+- New `common/shared-state.ts`: `SharedState` interface with a bounded, TTL-aware `MemoryState` and a `RedisState` (ioredis) that degrades to memory on connection errors instead of failing requests. `REDIS_URL` selects Redis; compose already ships a `redis` service (optional profile) and now passes `REDIS_URL`/`MFA_ENCRYPTION_KEY` to the API.
+- Rate limiter now uses SharedState (async, fail-open on unexpected errors); the permission-claims cache is namespaced by a global epoch so role-permission changes can invalidate all cached claims without key scans, and per-user invalidation still works across instances.
+- **Verified:** 194/194 tests (new shared-state/limiter tests incl. Redis fake client and error fallback; claims-cache epoch tests), coverage 88.1/73.8/72.9/92.9, API build green. **Live Redis was not verified** (Docker daemon not running on this host) — the Redis adapter is covered by a fake client only; this stays an honest blocker.
+
 ## Exact next task
 
 Gate B quality: reduce `any` usage; then frontend workflow polish (global search, incident timeline) from the external audit. External blockers remain: independent pen test, managed KMS/Redis/object storage, and multi-tenancy (design only in `docs/SAAS_ASSESSMENT.md`). CSP enforcement is now just the owner's `CSP_ENFORCE=true` decision.

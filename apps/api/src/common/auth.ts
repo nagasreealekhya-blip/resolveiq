@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable, SetMetadata, UnauthorizedException, ForbiddenException, createParamDecorator } from "@nestjs/common";
 import * as jwt from "jsonwebtoken";
 import { PrismaService } from "../prisma.service";
+import { getSharedState } from "./shared-state";
 export const Permissions = (...p:string[])=>SetMetadata("permissions",p);
 export const Public = ()=>SetMetadata("isPublic",true);
 export const CurrentUser = createParamDecorator((_d,ctx:ExecutionContext)=>ctx.switchToHttp().getRequest().user);
@@ -17,13 +18,21 @@ export function signAccess(u:Omit<JwtUser,"sub"> & {sub:string}){ return jwt.sig
 /**
  * Permission-snapshot invalidation (2026-12-17 hardening):
  * the JWT only proves identity; roles/permissions are reloaded from the DB
- * (15s in-memory cache per user) and deactivated/deleted users are rejected.
+ * (15s cache per user) and deactivated/deleted users are rejected.
  * A demotion/deactivation therefore takes effect within ~15s instead of at
  * token expiry (previously up to 15 minutes of stale authorization).
+ * The cache lives in SharedState (Redis when configured), so demotions also
+ * propagate across API instances. A global epoch key allows invalidating all
+ * cached claims (role-permission changes) without scanning keys.
  */
 const CLAIMS_TTL_MS = 15000;
-const claimsCache = new Map<string,{at:number,user:JwtUser}>();
-export function invalidateClaimsCache(userId?:string){ if(userId) claimsCache.delete(userId); else claimsCache.clear(); }
+const CLAIMS_EPOCH = "claims:epoch";
+async function claimsKey(userId:string){ const epoch=(await getSharedState().get(CLAIMS_EPOCH))||"0"; return `claims:${epoch}:${userId}`; }
+export function invalidateClaimsCache(userId?:string): Promise<void>{
+  const state=getSharedState();
+  const p = userId ? claimsKey(userId).then(k=>state.del(k)) : state.incr(CLAIMS_EPOCH, 7*86400000).then(()=>undefined); // bump epoch: every cached claim becomes unreachable
+  return p.catch(()=>{}); // callers fire-and-forget; invalidation must never throw
+}
 
 @Injectable() export class JwtAuthGuard implements CanActivate {
   constructor(private db: PrismaService){}
@@ -38,15 +47,17 @@ export function invalidateClaimsCache(userId?:string){ if(userId) claimsCache.de
     // Purpose-scoped tokens (e.g. the short-lived MFA challenge) are never accepted as access tokens.
     if(payload.purpose && payload.purpose!=="access") throw new UnauthorizedException("Invalid token type");
     const sub = String(payload.sub);
-    const hit = claimsCache.get(sub);
-    if(hit && Date.now()-hit.at < CLAIMS_TTL_MS){ req.user = hit.user; return true; }
+    const state = getSharedState();
+    const cacheKey = await claimsKey(sub);
+    const cached = await state.get(cacheKey);
+    if(cached){ try{ req.user = JSON.parse(cached); return true; }catch{ await state.del(cacheKey); } }
     const u = await this.db.user.findUnique({ where:{id:sub}, select:{ id:true, email:true, isActive:true, deletedAt:true,
       userRoles:{ include:{ role:{ include:{ permissions:{ include:{ permission:true } } } } } } } });
-    if(!u || !u.isActive || u.deletedAt){ claimsCache.delete(sub); throw new UnauthorizedException("Account is inactive"); }
+    if(!u || !u.isActive || u.deletedAt){ await state.del(cacheKey); throw new UnauthorizedException("Account is inactive"); }
     const roles = u.userRoles.map(r=>r.role.name);
     const permissions = roles.includes("SUPER_ADMIN") ? ["*"] : [...new Set(u.userRoles.flatMap(r=>r.role.permissions.map(p=>p.permission.code)))];
     const fresh: JwtUser = { sub:u.id, email:u.email, roles, permissions };
-    claimsCache.set(sub,{at:Date.now(),user:fresh});
+    await state.set(cacheKey, JSON.stringify(fresh), CLAIMS_TTL_MS);
     req.user = fresh;
     return true;
   }

@@ -8,7 +8,7 @@ const u = { sub: "u1", email: "u1@example.com", roles: ["AGENT"], permissions: [
 const req = { ip: "127.0.0.1", headers: { "user-agent": "jest" } };
 
 async function setup(opts: { mfaEnabled?: boolean } = {}) {
-  const passwordHash = await bcrypt.hash("pw", 10);
+  const passwordHash = await bcrypt.hash("pw", 4); // low cost: same compare path, fast under CI load
   const db: any = { user: { findUnique: jest.fn(async () => ({ passwordHash })) }, refreshToken: { updateMany: jest.fn(async () => ({ count: 1 })) } };
   const audit = { log: jest.fn(async () => {}) };
   const mfa: any = {

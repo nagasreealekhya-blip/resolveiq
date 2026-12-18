@@ -48,11 +48,14 @@ async function bootstrap(){
   app.enableCors({origin:process.env.WEB_ORIGIN||"http://localhost:3000",credentials:true});
   // Only trust X-Forwarded-For when explicitly behind a trusted proxy, otherwise req.ip (rate-limit key) is spoofable.
   if(process.env.TRUST_PROXY){ const v=process.env.TRUST_PROXY; app.getHttpAdapter().getInstance().set("trust proxy", v==="true"?1:(/^\d+$/.test(v)?parseInt(v):v)); }
-  // Auth rate limiter: bounded fixed window, configurable via RATE_LIMIT_TTL_MS / RATE_LIMIT_MAX.
-  // In-memory by design for the single-instance deployment; multi-instance needs a shared store.
+  // Auth rate limiter: fixed window, configurable via RATE_LIMIT_TTL_MS / RATE_LIMIT_MAX.
+  // Backed by SharedState: Redis when REDIS_URL is set (multi-instance safe), memory otherwise.
   const limiter=new FixedWindowRateLimiter({windowMs:parseInt(process.env.RATE_LIMIT_TTL_MS||"60000"),max:parseInt(process.env.RATE_LIMIT_MAX||"300")});
-  app.use((req:any,res:any,next:any)=>{
-    if(req.path.startsWith("/api/v1/auth/") && !limiter.check(req.ip||"unknown")) return res.status(429).json({message:"Too many requests"});
+  app.use(async (req:any,res:any,next:any)=>{
+    if(req.path.startsWith("/api/v1/auth/")){
+      try{ if(!(await limiter.check(req.ip||"unknown"))) return res.status(429).json({message:"Too many requests"}); }
+      catch{ /* the limiter must never take the API down */ }
+    }
     next();
   });
   app.setGlobalPrefix("api/v1");

@@ -1,5 +1,6 @@
 import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { JwtAuthGuard, PermissionsGuard, Permissions, invalidateClaimsCache, signAccess } from "./auth";
+import { MemoryState, setSharedState } from "./shared-state";
 
 process.env.JWT_SECRET = "test-secret-for-unit-tests";
 
@@ -50,7 +51,7 @@ describe("JwtAuthGuard", () => {
   };
   const token = () => signAccess({ sub: "u1", email: "u1@example.com", roles: ["AGENT"], permissions: ["stale:claim"] });
 
-  beforeEach(() => invalidateClaimsCache());
+  beforeEach(() => setSharedState(new MemoryState()));
 
   it("reloads fresh claims from the DB instead of trusting the JWT snapshot", async () => {
     const { guard } = makeGuard(freshUser());
@@ -63,7 +64,7 @@ describe("JwtAuthGuard", () => {
     for (const row of [freshUser({ isActive: false }), freshUser({ deletedAt: new Date() })]) {
       const { guard } = makeGuard(row);
       await expect(guard.canActivate(httpCtx({ cookies: { access_token: token() }, headers: {} }))).rejects.toThrow(UnauthorizedException);
-      invalidateClaimsCache();
+      setSharedState(new MemoryState());
     }
   });
   it("serves repeat requests from the short-lived claims cache", async () => {
@@ -72,6 +73,20 @@ describe("JwtAuthGuard", () => {
     await guard.canActivate(ctx);
     await guard.canActivate(httpCtx({ cookies: { access_token: token() }, headers: {} }));
     expect(findUnique).toHaveBeenCalledTimes(1);
+  });
+  it("global invalidation (role permission change) bypasses cached claims", async () => {
+    const { guard, findUnique } = makeGuard(freshUser());
+    await guard.canActivate(httpCtx({ cookies: { access_token: token() }, headers: {} }));
+    await invalidateClaimsCache();
+    await guard.canActivate(httpCtx({ cookies: { access_token: token() }, headers: {} }));
+    expect(findUnique).toHaveBeenCalledTimes(2);
+  });
+  it("per-user invalidation (demotion) bypasses only that user's cached claims", async () => {
+    const { guard, findUnique } = makeGuard(freshUser());
+    await guard.canActivate(httpCtx({ cookies: { access_token: token() }, headers: {} }));
+    await invalidateClaimsCache("u1");
+    await guard.canActivate(httpCtx({ cookies: { access_token: token() }, headers: {} }));
+    expect(findUnique).toHaveBeenCalledTimes(2);
   });
   it("rejects a missing or invalid token", async () => {
     const { guard } = makeGuard(freshUser());
