@@ -27,6 +27,7 @@ function setup(opts: { user?: any; stored?: any } = {}) {
       updateMany: jest.fn(async () => ({ count: (opts as any).claim ?? 1 })),
     },
     $transaction: jest.fn(async (fn: any) => fn(db)),
+    loginHistory: { count: jest.fn(async () => (opts as any).failedLogins ?? 0) },
   };
   const audit = { log: jest.fn(async () => {}) };
   const email = { sendTemplate: jest.fn(async () => ({ sent: true })) };
@@ -186,6 +187,17 @@ describe("AuthService password lifecycle", () => {
     await expect(svc.resetPassword("raw", "new-password")).rejects.toThrow("Token invalid or expired");
     expect(db.user.update).not.toHaveBeenCalled();
     expect(db.refreshToken.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("allows login below the failed-attempt threshold", async () => {
+    const { svc } = setup({ failedLogins: 9 } as any);
+    await expect(svc.assertLoginAllowed("u1@example.com")).resolves.toBeUndefined();
+  });
+
+  it("throttles an account after too many recent failures (429, no enumeration)", async () => {
+    const { svc, db } = setup({ failedLogins: 10 } as any);
+    await expect(svc.assertLoginAllowed("u1@example.com")).rejects.toMatchObject({ status: 429 });
+    expect(db.loginHistory.count).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ email: "u1@example.com", success: false }) }));
   });
 
   it("rejects a wrong current password without writing", async () => {

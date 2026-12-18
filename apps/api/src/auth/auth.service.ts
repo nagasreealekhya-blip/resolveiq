@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, HttpException, HttpStatus, Injectable, UnauthorizedException } from "@nestjs/common";
 import * as bcrypt from "bcryptjs";
 import * as crypto from "crypto";
 import { PrismaService } from "../prisma.service";
@@ -14,7 +14,19 @@ const accessMaxAge = () => durationMs(process.env.JWT_EXPIRES_IN, 15 * 60 * 1000
 const refreshMaxAge = () => Math.max(1, parseInt(process.env.REFRESH_TOKEN_DAYS || "7", 10)) * 86400 * 1000;
 
 @Injectable() export class AuthService {
+  /** Per-account brute-force window, complementary to the IP rate limiter. */
+  static readonly LOGIN_WINDOW_MS = 15 * 60_000;
+  static readonly MAX_FAILED_LOGINS = 10;
   constructor(private db: PrismaService, private audit: AuditService, private email: EmailService) {}
+
+  /**
+   * Rejects further attempts for an account with too many recent failures. The message is
+   * identical whether or not the account exists, so it does not enable enumeration.
+   */
+  async assertLoginAllowed(email: string) {
+    const failed = await this.db.loginHistory.count({ where: { email, success: false, createdAt: { gt: new Date(Date.now() - AuthService.LOGIN_WINDOW_MS) } } });
+    if (failed >= AuthService.MAX_FAILED_LOGINS) throw new HttpException("Too many failed login attempts. Try again later.", HttpStatus.TOO_MANY_REQUESTS);
+  }
 
   /** User payload with roles/permissions and without passwordHash or raw role rows. */
   async loadUser(id: string) {

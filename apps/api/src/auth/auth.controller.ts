@@ -23,6 +23,7 @@ import { VerifyMfaDto } from "../mfa/dto";
   }
   @Public() @Post("login")
   async login(@Body() dto:LoginDto,@Res({passthrough:true}) res:any,@Req() req:any){
+    await this.auth.assertLoginAllowed(dto.email);
     const user=await this.db.user.findUnique({where:{email:dto.email}});
     const ok=user && user.deletedAt===null && user.isActive && await bcrypt.compare(dto.password,user.passwordHash);
     await this.db.loginHistory.create({data:{userId:user?.id,email:dto.email,success:!!ok,ipAddress:req.ip,userAgent:req.headers["user-agent"]}}).catch(()=>{});

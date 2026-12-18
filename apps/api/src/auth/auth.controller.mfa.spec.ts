@@ -10,11 +10,11 @@ async function setup(opts: { mfaEnabled?: boolean } = {}) {
   const passwordHash = await bcrypt.hash("correct-password", 10);
   const db: any = {
     user: { findUnique: jest.fn(async () => ({ id: "u1", email: "u1@example.com", passwordHash, deletedAt: null, isActive: true })), update: jest.fn(async () => ({})) },
-    loginHistory: { create: jest.fn(async () => ({})) },
+    loginHistory: { create: jest.fn(async () => ({})), count: jest.fn(async () => 0) },
     refreshToken: { updateMany: jest.fn(async () => ({ count: 1 })) },
   };
   const audit = { log: jest.fn(async () => {}) };
-  const auth: any = { loadUser: jest.fn(async () => ({ id: "u1", email: "u1@example.com", roles: ["AGENT"], permissions: [] })), issue: jest.fn(async () => ({})) };
+  const auth: any = { assertLoginAllowed: jest.fn(async () => {}), loadUser: jest.fn(async () => ({ id: "u1", email: "u1@example.com", roles: ["AGENT"], permissions: [] })), issue: jest.fn(async () => ({})) };
   const mfa: any = {
     status: jest.fn(async () => ({ enabled: !!opts.mfaEnabled })),
     verify: jest.fn(async () => true),

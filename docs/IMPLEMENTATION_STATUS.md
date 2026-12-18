@@ -106,6 +106,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Docs reconciled with the current stack:** `architecture.md` (Next.js 15, React 19; Redis-backed `SharedState` instead of "Redis unused"), `DECISIONS.md`, `PORTFOLIO.md`, `PORTFOLIO_CASE_STUDY.md`. Dated historical reports were intentionally left as snapshots.
 - Verified: API build OK; full suite **202/202** (24 suites); coverage 89.38 / 76.38 / 73.35 / 93.29. **Not committed.**
 
+## Account-level login throttling (2026-12-18, verified)
+- `AuthService.assertLoginAllowed(email)` rejects login with **429** after 10 failed attempts for that account in 15 minutes, counted from `LoginHistory` (no schema change). It complements the IP rate limiter against password spraying and gives the same message whether or not the account exists (no enumeration). Called at the start of `POST /auth/login`.
+- Tests: below-threshold allowed, threshold rejected with a 429 and a windowed failure query. Auth specs 26/26.
+- Verified: API build OK; full suite **204/204** (24 suites); coverage 89.42 / 76.43 / 73.46 / 93.32; live security-checks ALL PASS. **Not committed.** (Account lockout itself is a deliberate trade-off: a windowed throttle limits both spraying and lockout abuse; a permanent lockout was not used.)
+
 ## Deployment path fix (2026-12-18, statically verified)
 - Found a real regression from the shared-contracts change: both Dockerfiles copied only `packages/shared/package.json`, so a fresh image had neither `dist/` nor the fallback root `index.ts`. Proven locally by hiding both: `pnpm --filter @apps/api build` → `TS2307 Cannot find module '@resolveiq/shared'`, exit 2 (restored afterwards).
 - Fixed `apps/api/Dockerfile` and `apps/web/Dockerfile`: copy the whole `packages/shared` and run `pnpm --filter @resolveiq/shared build` before the app build.
