@@ -49,7 +49,7 @@ Criteria: threat model, per-role authorization matrix, zero high/critical adviso
 - [x] Explicit any-of permission semantics
 - [x] Threat model (`docs/security/THREAT_MODEL.md`)
 - [x] Authorization matrix in CI (`scripts/permission-matrix.mjs`, 20 endpoints × 4 roles + invariants)
-- [ ] Nest 11 upgrade (clears the `@nestjs/core` advisory)
+- [x] Nest 11 upgrade (clears the `@nestjs/core` + `file-type` advisories; verified 2026-12-18: build + 205/205 tests + live security-checks 22/22 + health/Swagger 200)
 - [ ] Live Redis failover test
 - [ ] Prompt-injection and upload-fuzz tests
 - [ ] External validation: OWASP ZAP baseline + reviewer pen test (BLOCKED: external)

@@ -8,7 +8,7 @@ ResolveIQ is a monorepo web application for IT support operations. Employees rep
 
 ## Tech stack (pinned, stable, ₹0 budget)
 - **Frontend:** Next.js 15.5 (App Router), React 19, TypeScript, Tailwind CSS, TanStack Query, Recharts, Lucide icons, dark/light themes — 39 routes.
-- **Backend:** NestJS 10 (TypeScript), REST under `/api/v1`, Swagger/OpenAPI at `/api/docs`, class-validator DTOs, custom JWT/permission guards.
+- **Backend:** NestJS 11 (TypeScript), REST under `/api/v1`, Swagger/OpenAPI at `/api/docs`, class-validator DTOs, custom JWT/permission guards.
 - **Database:** PostgreSQL 16 via Prisma 5.22 — 34 models (User/Role/Permission joins, Team, Incident + comments/attachments/history, ServiceRequest + approvals, SLAPolicy/SLAEvent/Holiday, KnowledgeArticle/Feedback, AI prediction/recommendation/conversation, Notification/Preference, Problem, ChangeRequest/Approval, ServiceScorecard, AuditLog, RefreshToken, LoginHistory, PasswordResetToken), migrations via `db push`/`migrate`, idempotent seed.
 - **AI:** Ollama provider abstraction (`OLLAMA_URL`, `OLLAMA_MODEL`); tested models on this 16 GB machine: `qwen3.5:9b` (present) and `qwen2.5:3b` (pulled for benchmarking). Zod-schema-validated JSON output; deterministic heuristic fallback when the LLM is unavailable/slow/invalid.
 - **Infra/tooling:** pnpm workspaces, Dockerfiles + docker-compose (Postgres/Redis), GitHub Actions CI, Playwright E2E, Jest unit tests.

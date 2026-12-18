@@ -127,6 +127,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Dated reports (`FINAL_PROJECT_REPORT`, `PRODUCTION_READINESS_REPORT`, `RELEASE_READINESS`) banner-marked as historical snapshots.
 - Branch: `upgrade/program-10-10`. Verified: API build + unit suite re-run after the change (docs/Dockerfile-only + package removal). **Committed on the upgrade branch.**
 
+## 10/10 program — Phase 1 (part 1): NestJS 11 upgrade (2026-12-18, verified)
+- `@nestjs/common|core|platform-express|testing` 10.4.15 → **11.2.14**, `@nestjs/swagger` 8 → **11.4.8** (`apps/api/package.json` + lockfile).
+- `pnpm audit`: 4 moderate → **1 moderate** (dev-only `glob` via Jest). The `@nestjs/core` injection and both `file-type` advisories are gone. CI's `audit --audit-level=high` gate unaffected (still passing).
+- Verified on the Nest 11 build: `tsc` build OK; unit **205/205** (24 suites); `prisma validate` OK; live boot on :4499 — `/api/v1/health` 200 `database:up`, `/api/docs` 200; `scripts/security-checks.mjs` **22/22 ALL PASS** (incl. all MFA bypass probes). Scratch server stopped; :3000/:4000 untouched.
+- Docs updated: README/architecture/PORTFOLIO stack version, DECISIONS, `docs/security.md` dependency section, ROADMAP checkbox. **Committed on the upgrade branch.**
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

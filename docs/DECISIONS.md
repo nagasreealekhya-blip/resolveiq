@@ -1,6 +1,6 @@
 # Decisions
 - pnpm 9.0.0 via `corepack pnpm` (global shim enable needs admin on this machine).
-- Prisma 5.22 + Next 15.5 + React 19 + Nest 10 pinned versions compatible with Node 22/24 (verified by install/build/test; Next was upgraded from 14.2 for the 2026-12 security advisories).
+- Prisma 5.22 + Next 15.5 + React 19 + Nest 11 pinned versions compatible with Node 22/24 (verified by install/build/test; Next was upgraded from 14.2 for the 2026-12 security advisories; Nest 10 → 11 on 2026-12-18 cleared the `@nestjs/core` + `file-type` moderates, audit now 1 dev-only moderate).
 - API uses httpOnly cookie JWT (15m) + rotating refresh token stored hashed (SHA-256) in DB.
 - SUPER_ADMIN bypass in PermissionsGuard; all other roles permission-checked server-side.
 - AI: Ollama (`OLLAMA_URL`, model qwen2.5:3b/qwen3.5:9b) with `AI_TIMEOUT_MS` env timeout (5s interactive default in Docker; 15s in `.env.example`), Zod-validated JSON; deterministic heuristic fallback so app works offline. Predictions stored, accept/reject workflow; no privileged automation.

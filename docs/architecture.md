@@ -13,7 +13,7 @@ flowchart LR
       ADM[Super Admin]
     end
     WEB[Next.js 15 Web App<br/>apps/web · React 19 · Tailwind · TanStack Query]
-    API[NestJS 10 API<br/>apps/api · REST /api/v1 · Swagger]
+    API[NestJS 11 API<br/>apps/api · REST /api/v1 · Swagger]
     DB[(PostgreSQL 16<br/>Prisma ORM)]
     OL[Ollama optional<br/>local LLM]
     FS[(storage/uploads<br/>attachments, not public)]
