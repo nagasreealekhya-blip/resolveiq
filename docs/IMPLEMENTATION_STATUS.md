@@ -209,6 +209,13 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Regression tests added (3): all groupBy calls carry the owner filter, history/team queries are scoped, staff dashboards remain unscoped, and zero-count agents are hidden.
 - Verified: API build OK; **326/326 tests (36 suites)**; coverage **88.91 / 77.47 / 78.08 / 92.7** (thresholds met, exit 0). **Not committed.**
 
+## AI provenance + audit-failure visibility (2026-12-18, verified)
+- **AI provenance:** every AI response now says where it came from via `source` (`ollama` | `heuristic` | `rule-based` | `extractive`), and `aiGenerated` is true only for model output. Classify/chat report `ollama` or `heuristic`; recommendations/route/trends are `rule-based`; summarize is `extractive`. Deterministic output is no longer labeled as AI-generated.
+- **Category validation:** `ClassificationSchema.category` is now `z.enum(CLASSIFICATION_CATEGORIES)` (Network/Software/Hardware/Access/Email/Security) instead of any string, so an out-of-set model category is rejected and falls back to the heuristic.
+- **Audit failures:** `AuditService.log` still never fails the business action, but a failed audit write is now logged with recovery context (action, resource, id, actor, metadata, error) instead of being silently swallowed.
+- Tests: schema rejects an unknown category; classify/chat/summarize/recommendations pin their provenance fields; AuditService writes and logs-on-failure (2 tests).
+- Verified: API build OK; **329/329 tests (36 suites)**; coverage **89.06 / 77.43 / 78.58 / 92.85** (thresholds met, exit 0); Playwright **E2E 23/23** against the rebuilt stack. **Not committed.**
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

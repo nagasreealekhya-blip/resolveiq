@@ -19,7 +19,7 @@ import { assertAccess } from "../incidents/incident-access";
     let text=dto.text||"";
     if(dto.incidentId && !text){ const inc=await this.db.incident.findUnique({where:{id:dto.incidentId},include:{comments:true}}); text=inc?inc.title+". "+inc.description+" "+inc.comments.map(c=>c.body).join(" "):""; }
     const s=this.ai.summarize(text);
-    if(dto.incidentId) await this.db.aIPrediction.create({data:{incidentId:dto.incidentId,userId:u.sub,type:"SUMMARY",inputText:text,output:s,provider:"heuristic-fallback"}});
+    if(dto.incidentId) await this.db.aIPrediction.create({data:{incidentId:dto.incidentId,userId:u.sub,type:"SUMMARY",inputText:text,output:s,provider:"extractive"}});
     return s;
   }
   @Post("chat") @Permissions("ai:use") async chat(@Body() dto:AiTextDto,@CurrentUser() u:JwtUser){ await assertAccess(this.db,u,dto.incidentId!); return this.ai.chat(u.sub,dto.message||"",dto.incidentId); }
@@ -32,7 +32,7 @@ import { assertAccess } from "../incidents/incident-access";
     const prev=await this.db.incident.count({where:{createdAt:{gte:new Date(since.getTime()-30*864e5),lt:since},deletedAt:null}});
     const byCat=await this.db.incident.groupBy({by:["categoryId"],where:{createdAt:{gte:since}},_count:true});
     return {last30Days:recent,previous30Days:prev,change:prev?+(((recent-prev)/prev)*100).toFixed(1):null,byCategory:byCat,
-      summary:`Incidents ${recent} in last 30d vs ${prev} prior (${prev?(((recent-prev)/prev)*100).toFixed(1)+"%": "n/a"}). Review top categories in dashboard.`,aiGenerated:true};
+      summary:`Incidents ${recent} in last 30d vs ${prev} prior (${prev?(((recent-prev)/prev)*100).toFixed(1)+"%": "n/a"}). Review top categories in dashboard.`,aiGenerated:false,source:"rule-based"};
   }
   @Get("predictions") @Permissions("ai:use")
   async preds(@Query() q:any,@CurrentUser() u:JwtUser){

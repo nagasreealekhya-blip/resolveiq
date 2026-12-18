@@ -1,8 +1,12 @@
 import { Injectable } from "@nestjs/common";
 import { z } from "zod";
 import { PrismaService } from "../prisma.service";
+/** Supported classification categories (single source for schema validation and the rule set). */
+export const CLASSIFICATION_CATEGORIES = ["Network","Software","Hardware","Access","Email","Security"] as const;
+/** Where a response came from, so the UI never presents deterministic output as model output. */
+export type AiSource = "ollama" | "heuristic" | "rule-based" | "extractive";
 export const ClassificationSchema = z.object({
-  category:z.string(), priority:z.enum(["CRITICAL","HIGH","MEDIUM","LOW"]),
+  category:z.enum(CLASSIFICATION_CATEGORIES), priority:z.enum(["CRITICAL","HIGH","MEDIUM","LOW"]),
   urgency:z.enum(["CRITICAL","HIGH","MEDIUM","LOW"]), impact:z.enum(["CRITICAL","HIGH","MEDIUM","LOW"]),
   confidence:z.number().min(0).max(1), explanation:z.string(),
 });
@@ -54,8 +58,9 @@ export function heuristicClassify(text:string){
       for(const k of ["priority","urgency","impact"]) if(typeof j[k]==="string") j[k]=j[k].toUpperCase();
       result=ClassificationSchema.parse(j); provider="ollama:"+(process.env.OLLAMA_MODEL||"qwen3.5:9b"); }catch{} }
     if(!result) result=heuristicClassify(text);
+    const source:AiSource=provider.startsWith("ollama:")?"ollama":"heuristic";
     const pred=await this.db.aIPrediction.create({data:{incidentId,userId,type:"CLASSIFY",inputText:text,output:result,confidence:result.confidence,explanation:result.explanation,provider}});
-    return {...pred, suggestion:result, aiGenerated:true};
+    return {...pred, suggestion:result, aiGenerated:source==="ollama", source};
   }
   heuristicsSteps(text:string){
     const t=text.toLowerCase(); const steps=["Confirm exact error message/screenshot and affected user/device.","Check recent changes/outages for the affected service."];
@@ -75,12 +80,12 @@ export function heuristicClassify(text:string){
     const saved:any[]=[];
     for(const r of recs){ if(incidentId) saved.push(await this.db.aIRecommendation.create({data:{incidentId,...r}})); }
     return {steps, rootCauseSuggestions:["Recent change or outage affecting the service","Configuration/MTU/auth policy drift","Local client cache or corrupted profile"],
-      escalationRecommended:/critical|outage|breach|server down/i.test(text), knowledgeArticles:kb, saved, aiGenerated:true,
+      escalationRecommended:/critical|outage|breach|server down/i.test(text), knowledgeArticles:kb, saved, aiGenerated:false, source:"rule-based" as AiSource,
       disclaimer:"AI-generated suggestions — verify before applying. No privileged operations are executed automatically."};
   }
   summarize(text:string){
     const sentences=text.replace(/\s+/g," ").split(/(?<=[.!?])\s+/).filter(Boolean);
-    return {summary:sentences.slice(0,3).join(" ")||text.slice(0,300), aiGenerated:true};
+    return {summary:sentences.slice(0,3).join(" ")||text.slice(0,300), aiGenerated:false, source:"extractive" as AiSource};
   }
   async similar(text:string,incidentId?:string){
     const words=text.toLowerCase().split(/\W+/).filter(w=>w.length>3);
@@ -98,7 +103,7 @@ export function heuristicClassify(text:string){
     const wanted=KEYWORDS[c.category]||[];
     const suggestedTeam=teams.find(t=>wanted.some(k=>t.name.toLowerCase().includes(k)))||null;
     const least=[...agents].sort((a,b)=>a._count.assignedIncidents-b._count.assignedIncidents)[0];
-    return {category:c.category, suggestedTeam, suggestedAgent:least?{id:least.id,name:`${least.firstName} ${least.lastName}`,openAssigned:least._count.assignedIncidents}:null, reason:suggestedTeam?`Team matched by '${c.category}' keyword mapping; agent = least-loaded.`:"No team name matches this category — assign manually or rename a team to match (Network/Security/Hardware…). Agent = least-loaded.", aiGenerated:true};
+    return {category:c.category, suggestedTeam, suggestedAgent:least?{id:least.id,name:`${least.firstName} ${least.lastName}`,openAssigned:least._count.assignedIncidents}:null, reason:suggestedTeam?`Team matched by '${c.category}' keyword mapping; agent = least-loaded.`:"No team name matches this category — assign manually or rename a team to match (Network/Security/Hardware…). Agent = least-loaded.", aiGenerated:false, source:"rule-based" as AiSource};
   }
   async chat(userId:string,message:string,incidentId?:string){
     await this.db.aIConversation.create({data:{userId,incidentId,role:"user",content:message}});
@@ -109,8 +114,9 @@ export function heuristicClassify(text:string){
       if(typeof inner==="string"&&inner.trim()) reply=inner.trim();
       else { const arr=Object.values(j).find(v=>Array.isArray(v)&&v.length&&typeof v[0]==="string") as string[]|undefined;
         if(arr) reply=arr.map((s,i)=>`${i+1}. ${s}`).join("\n"); } }catch{} }
+    const source:AiSource = reply ? "ollama" : "heuristic";
     if(!reply){ const steps=this.heuristicsSteps(message); reply="AI assistant (offline fallback):\n"+steps.map((s,i)=>`${i+1}. ${s}`).join("\n"); }
     await this.db.aIConversation.create({data:{userId,incidentId,role:"assistant",content:reply}});
-    return {reply, aiGenerated:true};
+    return {reply, aiGenerated:source==="ollama", source};
   }
 }

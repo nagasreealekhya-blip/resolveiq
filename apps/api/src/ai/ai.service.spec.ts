@@ -4,6 +4,7 @@ describe("AI heuristic fallback + schema",()=>{
   it("classifies password as Access",()=>{ expect(heuristicClassify("user password login locked out").category).toBe("Access"); });
   it("outage is CRITICAL",()=>{ expect(heuristicClassify("server down outage all users cannot work").priority).toBe("CRITICAL"); });
   it("schema rejects bad priority",()=>{ expect(ClassificationSchema.safeParse({category:"x",priority:"URGENT",urgency:"LOW",impact:"LOW",confidence:2,explanation:"e"}).success).toBe(false); });
+  it("schema rejects a category outside the supported set",()=>{ expect(ClassificationSchema.safeParse({category:"Database",priority:"HIGH",urgency:"LOW",impact:"LOW",confidence:0.5,explanation:"e"}).success).toBe(false); expect(ClassificationSchema.safeParse({category:"Network",priority:"HIGH",urgency:"LOW",impact:"LOW",confidence:0.5,explanation:"e"}).success).toBe(true); });
 });
 
 function setup(over: any = {}) {
@@ -30,6 +31,8 @@ describe("AiService.classify (Ollama with graceful fallback)", () => {
     const { svc, db } = setup();
     const out: any = await svc.classify("vpn down", "u1", "i1");
     expect(out.provider).toMatch(/^ollama:/);
+    expect(out.source).toBe("ollama");
+    expect(out.aiGenerated).toBe(true);
     expect(out.suggestion.priority).toBe("HIGH");
     expect(db.aIPrediction.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ incidentId: "i1", type: "CLASSIFY" }) }));
   });
@@ -38,6 +41,8 @@ describe("AiService.classify (Ollama with graceful fallback)", () => {
     const { svc } = setup();
     const out: any = await svc.classify("vpn down", "u1");
     expect(out.provider).toBe("heuristic-fallback");
+    expect(out.source).toBe("heuristic");
+    expect(out.aiGenerated).toBe(false);
     expect(out.suggestion.category).toBe("Network");
   });
   it("falls back when the provider is unreachable", async () => {
@@ -54,12 +59,16 @@ describe("AiService domain helpers", () => {
     const { svc } = setup();
     expect(svc.summarize("One. Two. Three. Four.").summary).toBe("One. Two. Three.");
     expect(svc.summarize("").summary).toBe("");
+    expect(svc.summarize("One. Two.").source).toBe("extractive");
+    expect(svc.summarize("One. Two.").aiGenerated).toBe(false);
   });
   it("recommendations persists steps only for a real incident and returns KB matches", async () => {
     const kb = [{ id: "kb1", title: "VPN troubleshooting" }];
     const { svc, db } = setup({ knowledgeArticle: { findMany: jest.fn(async () => kb) } });
     const out: any = await svc.recommendations("VPN disconnects often", "u1", "i1");
     expect(out.knowledgeArticles).toEqual(kb);
+    expect(out.source).toBe("rule-based");
+    expect(out.aiGenerated).toBe(false);
     expect(db.aIRecommendation.create).toHaveBeenCalledTimes(out.steps.length);
     const { svc: svc2, db: db2 } = setup();
     await svc2.recommendations("VPN disconnects often", "u1");

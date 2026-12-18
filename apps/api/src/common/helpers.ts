@@ -1,4 +1,4 @@
-import { Injectable, ConflictException } from "@nestjs/common";
+import { Injectable, ConflictException, Logger } from "@nestjs/common";
 import { PrismaService } from "../prisma.service";
 import { EmailService, Templates } from "./email.service";
 export function dateKey(d:Date){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
@@ -23,9 +23,17 @@ export function conflictOrThrow(e:unknown):never{ if((e as any)?.code==="P2025")
 // Re-exported for existing imports; the definition lives in ./constants.
 export { TRANSITIONS } from "./constants";
 @Injectable() export class AuditService {
+  private readonly logger = new Logger("Audit");
   constructor(private db:PrismaService){}
+  /**
+   * Audit writes must never fail the business action, but they must never fail silently either:
+   * a swallowed error means an unaudited privileged operation. Log full recovery context instead.
+   */
   async log(actorId:string|null,action:string,resource:string,resourceId?:string,metadata?:any,req?:any){
-    try{ await this.db.auditLog.create({data:{actorId:actorId||undefined,action,resource,resourceId,metadata,ipAddress:req?.ip,userAgent:req?.headers?.["user-agent"]}}); }catch{}
+    try{ await this.db.auditLog.create({data:{actorId:actorId||undefined,action,resource,resourceId,metadata,ipAddress:req?.ip,userAgent:req?.headers?.["user-agent"]}}); }
+    catch(e:any){
+      this.logger.error(`audit write failed: action=${action} resource=${resource}${resourceId?` id=${resourceId}`:""} actor=${actorId||"system"} metadata=${JSON.stringify(metadata||null)} error=${e?.message||e}`);
+    }
   }
 }
 @Injectable() export class NotificationService {
