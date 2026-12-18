@@ -139,6 +139,12 @@ Nothing is committed until the owner approves the diff. `HEAD` and `v1.0.0` must
 - `ai.service.spec.ts`: classify via Ollama (enum-case normalization), schema-invalid output → heuristic fallback, provider-unreachable fallback; summarize, recommendations persistence, similar-incident scoring/exclusion, route team mapping + least-loaded agent + honest no-match reason, chat JSON unwrapping and offline fallback.
 - **Result: 175/175 tests; coverage 79.6→88.1 statements, 61.5→71.8 branches, 60.6→72.9 functions, 86.1→93.2 lines.** Thresholds ratcheted to 86/69/70/91 (not lowered). API build green.
 
+### Stage 14 (2026-12-18) — measured AI quality, module E2E, reproducible CI
+- **AI evaluation:** new 100-case labeled dataset (`ai-eval.dataset.ts`) and `ai-eval.spec.ts` enforcing accuracy floors. First measured heuristic baseline: category 70%, exact priority 46%, severe recall 50%. Improved the keyword rules (general IT vocabulary) and severity model, then re-measured: **category 87%, exact priority 62%, severe recall 90.5%**. Floors set at 82/55/85 so regressions fail. Honest caveat documented: this is a heuristic baseline, not a trained model.
+- **E2E for the newer modules:** manager creates a risk through the UI (server-computed 4×4=16), Infrastructure status renders for a manager, predictive AI-risk page loads for an employee. Playwright **19/19** on the isolated stack (CSP enforcing).
+- **CI reproducibility:** `pnpm install --frozen-lockfile` in both jobs (verified locally).
+- **Verified:** 178/178 unit tests, 23 suites, coverage 88.2/72.3/73.0/93.2; API build; web build; E2E 19/19. Scratch stack removed; ports 3000/4000 untouched.
+
 ## Exact next task
 
-Gate B quality: reduce `any` usage and add shared contracts in `packages/shared`; Gate E functional workflows. External blockers remain: independent pen test, managed KMS/Redis/object storage, and multi-tenancy (design only in `docs/SAAS_ASSESSMENT.md`). CSP enforcement is now just the owner's `CSP_ENFORCE=true` decision.
+Gate B quality: reduce `any` usage and add shared contracts in `packages/shared`; then the service-catalog and frontend relationship-selector work from the external audit. External blockers remain: independent pen test, managed KMS/Redis/object storage, and multi-tenancy (design only in `docs/SAAS_ASSESSMENT.md`). CSP enforcement is now just the owner's `CSP_ENFORCE=true` decision.

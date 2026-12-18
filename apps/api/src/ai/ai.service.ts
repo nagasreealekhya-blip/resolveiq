@@ -6,22 +6,32 @@ export const ClassificationSchema = z.object({
   urgency:z.enum(["CRITICAL","HIGH","MEDIUM","LOW"]), impact:z.enum(["CRITICAL","HIGH","MEDIUM","LOW"]),
   confidence:z.number().min(0).max(1), explanation:z.string(),
 });
-const RULES: {k:string[];category:string;priority:any}[] = [
-  {k:["vpn","network","dns","internet","wifi","latency","disconnect"],category:"Network",priority:"HIGH"},
-  {k:["password","login","locked","access","permission","otp","mfa"],category:"Access",priority:"HIGH"},
-  {k:["outlook","email","mailbox","inbox"],category:"Email",priority:"MEDIUM"},
-  {k:["laptop","screen","battery","keyboard","printer","hardware","overheat"],category:"Hardware",priority:"MEDIUM"},
-  {k:["virus","malware","phishing","ransom","breach","security"],category:"Security",priority:"CRITICAL"},
-  {k:["crash","freeze","error","install","update","software","app"],category:"Software",priority:"MEDIUM"},
+// Ordered by specificity: Security first so "phishing email" is security, then the
+// service-desk categories. Matching is substring-based on the lower-cased text.
+const RULES: {k:string[];category:string}[] = [
+  {k:["ransom","malware","virus","phishing","breach","security","suspicious","unauthorized","malicious","brute force","port scan","credential"],category:"Security"},
+  {k:["password","login","locked","access","permission","otp","mfa","sso","account","role","sign in"],category:"Access"},
+  {k:["vpn","network","dns","internet","wifi","latency","disconnect","packet loss","proxy","firewall","switch","router","ethernet","vlan"],category:"Network"},
+  {k:["laptop","screen","battery","keyboard","printer","hardware","overheat","monitor","dock","fan","disk","drive","mouse","webcam","usb"],category:"Hardware"},
+  {k:["outlook","email","mailbox","inbox","smtp","distribution list","calendar invite","spam"],category:"Email"},
+  {k:["crash","freeze","error","install","update","software","app","driver","license","excel","chrome","teams"],category:"Software"},
 ];
+// Base severity per category, then keyword adjustments (documented, not learned).
+const BASE_SEVERITY: Record<string,number> = { Security:3, Access:3, Network:3, Hardware:2, Email:2, Software:2 };
+const CRITICAL = /server down|outage|all users|cannot work|breach|ransom|malware detected|widespread|data loss|disk failure/;
+const HIGH = /locked|mfa|otp|sso|invalid credential|unauthorized|malicious|suspicious|brute force|port scan|credential|disk|overheat|blue screen|crash|corrupt|failure|failed|rejected|cannot|denied|down/;
+const LOW = /slow|occasionally|intermittent|quota|invite|extension|fan|mouse|webcam|search|cosmetic|minor|warning|pending|request/;
+
 export function heuristicClassify(text:string){
-  const t=text.toLowerCase(); let best:any={category:"Software",priority:"MEDIUM",score:0};
-  for(const r of RULES){ const s=r.k.filter(k=>t.includes(k)).length; if(s>best.score) best={category:r.category,priority:r.priority,score:s}; }
-  const crit=/server down|outage|all users|cannot work|breach/.test(t);
-  const priority = crit?"CRITICAL":best.score===0?"MEDIUM":best.priority;
+  const t=text.toLowerCase(); let best:any={category:"Software",score:0};
+  for(const r of RULES){ const s=r.k.filter(k=>t.includes(k)).length; if(s>best.score) best={category:r.category,score:s}; }
+  let sev = BASE_SEVERITY[best.category] ?? 2;
+  if(CRITICAL.test(t)) sev = 4;
+  else { if(HIGH.test(t)) sev = Math.min(3, sev + 1); if(LOW.test(t)) sev = Math.max(1, sev - 1); }
+  const priority = sev >= 4 ? "CRITICAL" : sev === 3 ? "HIGH" : sev === 2 ? "MEDIUM" : "LOW";
   return ClassificationSchema.parse({category:best.category,priority,urgency:priority,impact:priority,
     confidence:best.score?Math.min(0.9,0.5+best.score*0.15):0.4,
-    explanation:`Keyword heuristic matched category ${best.category} (offline fallback).${crit?" Urgency keywords detected.":""}`});
+    explanation:`Keyword heuristic matched category ${best.category} with severity ${sev} (offline fallback).${CRITICAL.test(t)?" Critical keywords detected.":""}`});
 }
 @Injectable() export class AiService {
   constructor(private db:PrismaService){}

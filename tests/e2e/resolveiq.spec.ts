@@ -80,6 +80,39 @@ test("mobile navigation drawer opens, navigates and closes", async ({ page }) =>
   await expect(drawer).toHaveCount(0);
 });
 
+test("asset and risk registers work for a manager", async ({ page }) => {
+  await login(page, "manager");
+  await page.goto("/assets");
+  await expect(page.getByRole("heading", { name: /^assets$/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /\+ new/i })).toBeVisible();
+
+  await page.goto("/risks");
+  await expect(page.getByRole("heading", { name: /^risks$/i })).toBeVisible();
+  const title = "E2E risk " + Date.now();
+  await page.getByRole("button", { name: /\+ new/i }).click();
+  await page.getByLabel(/^title$/i).fill(title);
+  await page.getByLabel("Likelihood (1-5)", { exact: true }).fill("4");
+  await page.getByLabel("Impact (1-5)", { exact: true }).fill("4");
+  await page.getByRole("button", { name: /^save$/i }).click();
+  // Server-computed score: 4x4 = 16 -> CRITICAL band, rendered in the register.
+  await expect(page.getByRole("cell", { name: title })).toBeVisible();
+  await expect(page.getByText("16").first()).toBeVisible();
+});
+
+test("infrastructure status is available to a manager", async ({ page }) => {
+  await login(page, "manager");
+  await page.goto("/infrastructure");
+  await expect(page.getByText(/live platform status/i)).toBeVisible();
+  await expect(page.getByText(/operational counts/i)).toBeVisible();
+  await expect(page.getByText(/database/i).first()).toBeVisible();
+});
+
+test("predictive AI risk page loads for an employee", async ({ page }) => {
+  await login(page, "employee");
+  await page.goto("/ai-risk");
+  await expect(page.getByRole("heading", { name: /predictive incident risk/i })).toBeVisible();
+});
+
 test("unauthenticated user redirected to login", async ({ page }) => {
   await page.goto("/dashboard");
   await page.waitForURL("**/login**");
