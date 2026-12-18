@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "corepack pnpm --filter @apps/api dev:server",
     "dev:web": "corepack pnpm --filter @apps/web dev:app",
-    "build": "corepack pnpm --filter @apps/api build && corepack pnpm --filter @apps/web build",
+    "build": "corepack pnpm --filter @resolveiq/shared build && corepack pnpm --filter @apps/api build && corepack pnpm --filter @apps/web build",
     "lint": "corepack pnpm --filter @apps/api lint",
     "test": "corepack pnpm --filter @apps/api test",
     "db:migrate": "corepack pnpm --filter @apps/api db:migrate",

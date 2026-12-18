@@ -150,6 +150,12 @@ Nothing is committed until the owner approves the diff. `HEAD` and `v1.0.0` must
 - Assets: "Assigned user" and "Team" are selectors now; Teams admin: "Manager" is a selector; Changes: approver IDs replaced by a multi-select (the comma-separated UUID text field and its transform are gone).
 - E2E asserts the Assets dialog actually contains the seeded user and team options. Playwright **19/19** (CSP enforcing), web build green.
 
+### Stage 16 (2026-12-18) — shared contracts wired
+- `packages/shared` is now a real package with its own `tsc` build (`dist/index.js` + `.d.ts`), consumed by both apps via `workspace:*` (previously unused source).
+- API `common/constants.ts` re-exports `ROLES/INCIDENT_STATUSES/PRIORITIES/TRANSITIONS` from the shared package (single source of truth), and the web `lib/api.ts` uses the shared `Paged<T>`/`ApiError` types with a generic `api<T>()`.
+- Build order updated (root `build` builds shared first) and CI builds shared after install.
+- **Verified:** shared build, API build, 178/178 tests (coverage 88.2/72.3/73.1/93.2), web build, and an API booted from `dist` on :4003 resolving `@resolveiq/shared` at runtime (health `database: up`); port freed afterwards.
+
 ## Exact next task
 
-Gate B quality: reduce `any` usage and add shared contracts in `packages/shared`; then the service-catalog module from the external audit. External blockers remain: independent pen test, managed KMS/Redis/object storage, and multi-tenancy (design only in `docs/SAAS_ASSESSMENT.md`). CSP enforcement is now just the owner's `CSP_ENFORCE=true` decision.
+Gate B quality: reduce `any` usage; then the service-catalog module from the external audit. External blockers remain: independent pen test, managed KMS/Redis/object storage, and multi-tenancy (design only in `docs/SAAS_ASSESSMENT.md`). CSP enforcement is now just the owner's `CSP_ENFORCE=true` decision.

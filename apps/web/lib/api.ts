@@ -1,3 +1,6 @@
+import type { ApiError, Paged } from "@resolveiq/shared";
+export type { ApiError, Paged };
+
 export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
 // Endpoints where a 401 is a real answer (bad credentials / already signed out) and must not trigger a refresh loop.
@@ -22,7 +25,7 @@ function goToLogin() {
   if (typeof window !== "undefined" && !location.pathname.startsWith("/login")) location.href = "/login";
 }
 
-export async function api(path: string, opts: RequestInit = {}) {
+export async function api<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
   const send = () => fetch(API + path, {
     ...opts,
     credentials: "include",

@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @resolveiq/shared build
       # Exercise the real migration path (not db push) so migration drift fails CI.
       - run: pnpm --filter @apps/api db:generate && pnpm --filter @apps/api exec prisma migrate deploy --schema ../../prisma/schema.prisma && pnpm --filter @apps/api db:seed
       - run: pnpm --filter @apps/api test:coverage
@@ -47,6 +48,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @resolveiq/shared build
       - run: pnpm --filter @apps/api db:generate && pnpm --filter @apps/api exec prisma migrate deploy --schema ../../prisma/schema.prisma && pnpm --filter @apps/api db:seed
       # Run the API from the compiled output (nest DI needs emitDecoratorMetadata, which tsx/esbuild does not emit).
       - name: Build and start API + web

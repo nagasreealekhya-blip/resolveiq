@@ -1,1 +1,10 @@
-{"name":"@resolveiq/shared","version":"1.0.0","private":true,"main":"index.ts","types":"index.ts","dependencies":{"zod":"^3.23.8"}}
+{
+  "name": "@resolveiq/shared",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": { "build": "tsc -p tsconfig.json" },
+  "devDependencies": { "typescript": "^5.7.2" }
+}
