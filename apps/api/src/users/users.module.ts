@@ -5,6 +5,8 @@ import { PermsController } from "./permissions.controller";
 import { TeamsController } from "./teams.controller";
 import { RolePermissionsService } from "./role-permissions.service";
 import { UsersService } from "./users.service";
+import { TeamsService } from "./teams.service";
+import { RolesService } from "./roles.service";
 
-@Module({ controllers: [UsersController, RolesController, PermsController, TeamsController], providers: [RolePermissionsService, UsersService] })
+@Module({ controllers: [UsersController, RolesController, PermsController, TeamsController], providers: [RolePermissionsService, UsersService, TeamsService, RolesService] })
 export class UsersModule {}

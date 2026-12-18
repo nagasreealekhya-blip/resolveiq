@@ -58,6 +58,7 @@ function setup(over: any = {}) {
     team: { findMany: jest.fn(async () => []) },
     incidentHistory: { findMany: jest.fn(async () => []) },
     serviceScorecard: { findMany: jest.fn(async () => []), create: jest.fn(async ({ data }: any) => ({ id: "s1", ...data })) },
+    $transaction: jest.fn(async (ops: any) => Array.isArray(ops) ? Promise.all(ops) : ops()),
     ...over,
   };
   return { svc: new AnalyticsService(db), db };
@@ -232,5 +233,16 @@ describe("AnalyticsService.scorecards (grouped aggregate)", () => {
     expect(bob).toMatchObject({ userId: "agent2", ticketsResolved: 0, total: 0, workload: 0, slaCompliance: 100, reopenedRate: 0 });
     expect(bob.avgResponseMinutes).toBeUndefined();
     expect(db.incident.findMany).not.toHaveBeenCalled(); // no per-agent fetches remain
+  });
+
+  it("snapshot persists every card in a single transaction", async () => {
+    const { svc, db } = setup({
+      user: { findMany: jest.fn(async () => [{ id: "agent1", firstName: "Ada", lastName: "Agent", email: "ada@x.local" }]) },
+    });
+    const spy = jest.spyOn(svc, "scorecards");
+    await svc.snapshot({ days: 30 } as any, manager);
+    expect(spy.mock.calls[0][1]).toBe(manager);
+    expect(db.$transaction).toHaveBeenCalledTimes(1);
+    expect(db.serviceScorecard.create).toHaveBeenCalledTimes(1);
   });
 });

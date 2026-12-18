@@ -17,7 +17,7 @@ Criteria: every module is controller → service; one API envelope; OpenAPI arti
 - [x] Standardize list responses to `{data, meta}` across all endpoints (2026-12-18: permissions/roles/teams/categories/priorities/SLA policies+holidays/KB categories/AI predictions/auth sessions/incidents-related converted + web consumers updated)
 - [x] Publish generated `openapi.json` as a CI artifact (committed `docs/openapi.json`, CI regenerates + drift-checks + uploads; 95 paths)
 - [x] Remove `packages/config` (empty stub deleted 2026-12-18; Dockerfiles/lockfile updated)
-- [ ] ADR for each boundary decision
+- [x] ADR for each boundary decision (docs/adr/0001-0009: monorepo, stack, cookie auth, DB-reloaded permissions, single-org, service layer, AI advisory, concurrency/idempotency, observability)
 Evidence: controllers ≤150 lines, dependency diagram, ADRs.
 
 ## 2. Backend engineering
@@ -120,3 +120,4 @@ Evidence: links in README.
 - A second machine/instance for Redis failover and multi-replica tests.
 - Independent reviewer for pen test and manual accessibility audit.
 - Product decision: single-organization (document boundary) vs multi-tenant SaaS (separate project).
+

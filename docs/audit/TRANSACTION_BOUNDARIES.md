@@ -1,0 +1,27 @@
+# Transaction boundary audit
+
+Scope: every path that performs more than one write (business row + history/audit/notification/token).
+Reviewed 2026-12-18 against the code, not against the documentation.
+
+Legend: **OK** = single transaction or a documented, harmless non-atomicity; **FIXED** = changed in this pass; **OPEN** = known debt.
+
+| Path | Writes | Verdict |
+|---|---|---|
+| `AuthService.resetPassword` | claim reset token, password, revoke sessions | **OK** — one `$transaction`, conditional claim prevents double redemption |
+| `AuthService.rotate` | revoke old refresh token, create new one, set `replacedById` | **OK (accepted)** — the old token is revoked atomically first; a crash afterwards leaves an unused token and an unset back-link, never a replayable token |
+| `AuthService.issue` | create refresh token, set cookies | **OK (accepted)** — a lost response leaves an unused token row |
+| `UsersService.update` | user row, role rows, claims invalidation | **OK** — transactional |
+| `RolePermissionsService.apply` | delete + createMany role permissions, claims epoch bump | **OK** — transactional |
+| `ServiceRequestsService.recordDecision` | re-read, approval row, request status | **OK** — transactional |
+| `ChangesService.approve` | approval row, unanimous recompute, change status | **OK** — transactional |
+| `MfaService` enroll/activate | secret/recovery codes/state | **OK** — transactional |
+| `SlaScheduler.tick` | SLA event + notifications | **FIXED** — one `$transaction`; a notification failure no longer leaves an untold breach (which the exists-check would skip forever) |
+| `AnalyticsService.snapshot` | N scorecard rows | **FIXED** — one `$transaction`; a partial snapshot can no longer skew history |
+| `IdempotencyService.begin/complete/abandon` | reservation, stored response | **OK** — unique constraint arbitrates races; handler failure abandons the key so it can be retried |
+| `RetentionService` sweep | chunked deletes per table | **OK (accepted)** — each chunk is independent and idempotent; a crash simply resumes next run |
+| `IncidentsService.update/assign/changeStatus/escalate` | incident row, per-field history, notifications | **OPEN** — the guarded update commits before history/notification writes. A failure returns 500 although the update succeeded, and history can be lost. Fix = wrap update+history in one transaction (notifications after commit) and adapt the incident service tests |
+| `SlaScheduler` across instances | event creation after exists-check | **OPEN** — no unique constraint on `(incidentId, type)`, so two API instances can both record a breach. Fix = dedupe + unique index, or a distributed lock (also on the scalability roadmap) |
+| `AuditService.log` | audit row | **OK (accepted)** — deliberately after the business commit; a failure is logged with full recovery context, never failed back to the user |
+| `AuthService.changePassword` | password, audit | **OK (accepted)** — same audit-after-commit rule |
+
+New regression tests: `common/sla-scheduler.spec.ts` (event+notification in one transaction, no breach counted on failure, existing breach skipped) and the snapshot transaction test in `analytics/analytics.service.spec.ts`.

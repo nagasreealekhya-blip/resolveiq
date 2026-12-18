@@ -110,3 +110,10 @@ Incident lifecycle `OPEN → ASSIGNED → IN_PROGRESS → (PENDING) → RESOLVED
 - **AI as suggestion, never execution:** predictions are stored with accept/reject; nothing privileged runs automatically; every AI output is schema-validated, with a deterministic offline fallback.
 - **Shared state, no queues:** rate-limit counters and the permission-claims cache use `SharedState` — Redis when `REDIS_URL` is set (multi-instance safe), bounded in-memory otherwise. No job queue: at the ~100-user target, the in-process SLA scheduler + DB notifications are sufficient. The SLA scheduler is still per-process and would need coordination (e.g. a DB advisory lock) before running multiple API replicas.
 - Full decision log: `docs/DECISIONS.md`. Known debt: `docs/audit/TECHNICAL_DEBT.md`.
+
+## Layering and dependency rules (enforced)
+- `apps/api/src` is organized by feature module (`auth`, `incidents`, `ops`, `users`, `domain`, `misc`, `ai`, `analytics`, `mfa`) plus `common/` (global providers: Prisma, audit, notifications, metrics, tracing, shared state).
+- Direction: controller ? service ? Prisma. Services never import controllers, `common/` never imports a feature module, and only `*.module.ts` files wire controllers. These rules are enforced by `apps/api/src/architecture.spec.ts` (fails the suite on a violation) and explained in `docs/adr/0006-service-layer.md`.
+- `packages/shared` holds cross-app contracts and has no dependency on either app.
+- The web app talks to the API exclusively through the documented HTTP contract (`docs/openapi.json`); `scripts/web-contract.mjs` fails if a web call site uses an undocumented path.
+- Module graph: `AppModule` ? feature modules ? `CommonModule` (global) ? `PrismaService`. Feature modules do not depend on each other's providers; they share only what `CommonModule` exports.

@@ -38,11 +38,12 @@ export { TRANSITIONS } from "./constants";
 }
 @Injectable() export class NotificationService {
   constructor(private db:PrismaService, private email:EmailService){}
-  async create(userId:string,type:string,title:string,body?:string,link?:string,data?:any){
-    const pref=await this.db.notificationPreference.findUnique({where:{userId}}).catch(()=>null);
-    const created = (pref && pref.inApp===false) ? null : await this.db.notification.create({data:{userId,type,title,body,link,data}});
+  /** `client` lets a caller enlist the notification in its own transaction (defaults to the shared client). */
+  async create(userId:string,type:string,title:string,body?:string,link?:string,data?:any,client:any=this.db){
+    const pref=await client.notificationPreference.findUnique({where:{userId}}).catch(()=>null);
+    const created = (pref && pref.inApp===false) ? null : await client.notification.create({data:{userId,type,title,body,link,data}});
     if(pref?.email){
-      const u=await this.db.user.findUnique({where:{id:userId},select:{email:true}}).catch(()=>null);
+      const u=await client.user.findUnique({where:{id:userId},select:{email:true}}).catch(()=>null);
       if(u?.email){ const origin=process.env.WEB_ORIGIN||"http://localhost:3000";
         this.email.sendTemplate(u.email, Templates.generic(title, body||"")).catch(()=>{}); }
     }

@@ -37,6 +37,9 @@ jobs:
         run: |
           node scripts/gen-openapi.mjs
           git diff --exit-code docs/openapi.json
+      # Consumer side: every path the web client calls must be in the published contract.
+      - name: Web consumer contract
+        run: node scripts/web-contract.mjs
       # Compose must stay valid; the required secrets are supplied here (fail-fast is by design).
       - name: Validate compose configuration
         run: docker compose -f docker-compose.yml -f docker-compose.prod.yml config > /dev/null

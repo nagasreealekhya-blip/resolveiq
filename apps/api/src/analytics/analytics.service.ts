@@ -195,8 +195,8 @@ type Visibility = { all: boolean; reporterId?: string; agentId?: string; teamIds
 
   async snapshot(dto: SnapshotDto, u: JwtUser) {
     const s = await this.scorecards({ days: dto.days || 30 }, u);
-    const created: any[] = [];
-    for (const c of s.cards) created.push(await this.db.serviceScorecard.create({ data: { userId: c.userId, periodStart: new Date(Date.now() - 30 * 864e5), periodEnd: new Date(), ticketsResolved: c.ticketsResolved, avgResponseMinutes: c.avgResponseMinutes, avgResolutionMinutes: c.avgResolutionMinutes, slaCompliance: c.slaCompliance, reopenedRate: c.reopenedRate, workload: c.workload, snapshot: c } }));
+    // One transaction: a partial snapshot would silently skew historical comparisons.
+    const created = await this.db.$transaction(s.cards.map(c => this.db.serviceScorecard.create({ data: { userId: c.userId, periodStart: new Date(Date.now() - 30 * 864e5), periodEnd: new Date(), ticketsResolved: c.ticketsResolved, avgResponseMinutes: c.avgResponseMinutes, avgResolutionMinutes: c.avgResolutionMinutes, slaCompliance: c.slaCompliance, reopenedRate: c.reopenedRate, workload: c.workload, snapshot: c } })));
     return created;
   }
 }
