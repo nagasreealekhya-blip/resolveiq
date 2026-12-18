@@ -1,4 +1,4 @@
-import { Allow, ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min, Max, MinLength } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEmail, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, MaxLength, Min, Max, MinLength } from "class-validator";
 import { Transform, Type } from "class-transformer";
 
 import { INCIDENT_STATUSES, PRIORITIES } from "./constants";
@@ -6,7 +6,7 @@ import { INCIDENT_STATUSES, PRIORITIES } from "./constants";
 const emptyToUndef = ({ value }: any) => (value === "" ? undefined : value);
 
 // generic optional strings/ids
-export class OptIdDto { @IsOptional() @Transform(emptyToUndef) @IsString() id?: string; }
+export class OptIdDto { @IsOptional() @Transform(emptyToUndef) @IsUUID() id?: string; }
 
 // ---------- Incidents ----------
 export class CreateIncidentDto {
@@ -32,7 +32,7 @@ export class UpdateIncidentDto {
 }
 export class AssignIncidentDto {
   @IsOptional() @IsUUID() assigneeId?: string | null;
-  @IsOptional() @IsString() teamId?: string;
+  @IsOptional() @IsUUID() teamId?: string;
 }
 export class StatusIncidentDto { @IsIn(INCIDENT_STATUSES) status!: string; }
 export class CommentDto {
@@ -92,7 +92,7 @@ export class SetRolePermsDto {
 export class CreatePermissionDto {
   @IsString() @MinLength(1) @MaxLength(100) code!: string;
   @IsOptional() @IsString() @MaxLength(10000) description?: string;
-  @IsOptional() @IsString() resource?: string;
+  @IsOptional() @IsString() @MaxLength(100) resource?: string;
 }
 export class CreateTeamDto {
   @IsString() @MinLength(1) @MaxLength(200) name!: string;
@@ -106,7 +106,7 @@ export class UpdateTeamDto {
 }
 export class AddTeamMemberDto {
   @IsUUID() userId!: string;
-  @IsOptional() @IsString() roleInTeam?: string;
+  @IsOptional() @IsString() @MaxLength(64) roleInTeam?: string;
 }
 
 // ---------- Service requests / SLA / KB ----------
@@ -264,11 +264,13 @@ export class UpdateChangeDto {
 export class UpdateNotificationPrefsDto {
   @IsOptional() @IsBoolean() inApp?: boolean;
   @IsOptional() @IsBoolean() email?: boolean;
-  @Allow() preferences?: any;
+  @IsOptional() @IsObject() preferences?: Record<string, any>;
 }
 
 // ---------- Domain (assets/risks) ----------
 const ASSET_STATUSES = ["IN_USE", "IN_STOCK", "IN_REPAIR", "RETIRED", "LOST"];
+const RISK_STATUSES = ["OPEN", "MITIGATING", "ACCEPTED", "CLOSED"];
+const RISK_CATEGORIES = ["OPERATIONAL", "SECURITY", "COMPLIANCE", "FINANCIAL", "TECHNICAL"];
 export class CreateAssetDto {
   @IsString() @MinLength(1) @MaxLength(200) name!: string;
   @IsOptional() @IsString() @MaxLength(64) type?: string;
@@ -298,7 +300,7 @@ export class UpdateAssetDto {
 export class CreateRiskDto {
   @IsString() @MinLength(1) @MaxLength(200) title!: string;
   @IsOptional() @IsString() @MaxLength(10000) description?: string;
-  @IsOptional() @IsString() @MaxLength(64) category?: string;
+  @IsOptional() @IsIn(RISK_CATEGORIES) category?: string;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(1) @Max(5) likelihood?: number;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(1) @Max(5) impactScore?: number;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(1) @Max(5) residualLikelihood?: number;
@@ -306,13 +308,13 @@ export class CreateRiskDto {
   @IsOptional() @IsString() @MaxLength(5000) mitigationPlan?: string;
   @IsOptional() @IsString() @MaxLength(5000) contingencyPlan?: string;
   @IsOptional() @IsUUID() ownerId?: string;
-  @IsOptional() @IsString() status?: string;
+  @IsOptional() @IsIn(RISK_STATUSES) status?: string;
   @IsOptional() @IsDateString() reviewDate?: string;
 }
 export class UpdateRiskDto {
   @IsOptional() @IsString() @MaxLength(200) title?: string;
   @IsOptional() @IsString() @MaxLength(10000) description?: string;
-  @IsOptional() @IsString() @MaxLength(64) category?: string;
+  @IsOptional() @IsIn(RISK_CATEGORIES) category?: string;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(1) @Max(5) likelihood?: number;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(1) @Max(5) impactScore?: number;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(1) @Max(5) residualLikelihood?: number;
@@ -320,7 +322,7 @@ export class UpdateRiskDto {
   @IsOptional() @IsString() @MaxLength(5000) mitigationPlan?: string;
   @IsOptional() @IsString() @MaxLength(5000) contingencyPlan?: string;
   @IsOptional() @IsUUID() ownerId?: string | null;
-  @IsOptional() @IsString() status?: string;
+  @IsOptional() @IsIn(RISK_STATUSES) status?: string;
   @IsOptional() @IsDateString() reviewDate?: string;
 }
 

@@ -62,6 +62,30 @@ describe("DTO hardening: lengths, dates, ranges", () => {
   });
 });
 
+describe("DTO hardening: remaining enum/object/id gaps", () => {
+  it("risk status and category are enums, not free strings", async () => {
+    expect(await props(CreateRiskDto, { title: "t", status: "WHATEVER" })).toContain("status");
+    expect(await props(CreateRiskDto, { title: "t", category: "MADE_UP" })).toContain("category");
+    expect(await props(CreateRiskDto, { title: "t", status: "MITIGATING", category: "SECURITY" })).toEqual([]);
+    const { UpdateRiskDto } = await import("./dtos");
+    expect(await props(UpdateRiskDto, { status: "nope" })).toContain("status");
+  });
+  it("ids are UUIDs and short strings are length-capped", async () => {
+    const { AssignIncidentDto, AddTeamMemberDto, CreatePermissionDto, OptIdDto } = await import("./dtos");
+    expect(await props(AssignIncidentDto, { teamId: "team-1" })).toContain("teamId");
+    expect(await props(AssignIncidentDto, { teamId: UUID })).toEqual([]);
+    expect(await props(AddTeamMemberDto, { userId: UUID, roleInTeam: "x".repeat(65) })).toContain("roleInTeam");
+    expect(await props(CreatePermissionDto, { code: "x:y", resource: "x".repeat(101) })).toContain("resource");
+    expect(await props(OptIdDto, { id: "not-a-uuid" })).toContain("id");
+    expect(await props(OptIdDto, { id: UUID })).toEqual([]);
+  });
+  it("notification preferences must be an object when provided", async () => {
+    const { UpdateNotificationPrefsDto } = await import("./dtos");
+    expect(await props(UpdateNotificationPrefsDto, { preferences: { email: true } })).toEqual([]);
+    expect(await props(UpdateNotificationPrefsDto, { preferences: "not-an-object" })).toContain("preferences");
+  });
+});
+
 describe("DTO hardening: forbidNonWhitelisted", () => {
   it("rejects unknown properties (mass-assignment attempts)", async () => {
     const errors = await validateDto(CreateIncidentDto, { title: "t", description: "d", status: "CLOSED", reporterId: "victim", version: 99 });

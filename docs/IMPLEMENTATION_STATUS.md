@@ -229,6 +229,15 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Tests: 9 (`metrics.spec.ts`) for counter/gauge/histogram exposition, label sorting/escaping, per-series separation, `reset`, and the access rule.
 - Verified: API build OK; **338/338 tests (37 suites)**; coverage **89.27 / 77.54 / 79.27 / 93.02** (thresholds met, exit 0); OpenAPI regenerated (98 paths, drift-clean); live probes and metrics endpoint checked. **Not committed.**
 
+## DTO validation gap closure (2026-12-18, verified)
+- Audited every DTO for fields that were effectively unconstrained after `forbidNonWhitelisted`:
+  - `Risk.status` and `Risk.category` are now enums (`OPEN|MITIGATING|ACCEPTED|CLOSED`, `OPERATIONAL|SECURITY|COMPLIANCE|FINANCIAL|TECHNICAL`) matching the UI options, instead of free strings.
+  - `AssignIncidentDto.teamId` and `OptIdDto.id` are `@IsUUID()` (were generic strings).
+  - `AddTeamMemberDto.roleInTeam` (≤64) and `CreatePermissionDto.resource` (≤100) are length-capped.
+  - `UpdateNotificationPrefsDto.preferences` is `@IsObject()` instead of `@Allow()` (any value).
+- Tests: 3 new cases in `dtos.spec.ts` (enum rejection, UUID/length rejection, object preference).
+- Verified: API build OK; **341/341 tests (37 suites)**; coverage **89.28 / 77.54 / 79.27 / 93.03** (thresholds met, exit 0); Playwright **E2E 23/23** against the rebuilt stack. **Not committed.**
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
