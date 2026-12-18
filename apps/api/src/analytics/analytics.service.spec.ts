@@ -110,6 +110,34 @@ describe("AnalyticsService.overview (SQL aggregates)", () => {
   });
 });
 
+describe("AnalyticsService.overview (employee dashboard scoping)", () => {
+  it("scopes agent workload, team workload and recent activity to the employee's own incidents", async () => {
+    const { svc, db } = setup();
+    await svc.overview({}, employee);
+    // Every incident groupBy (open/resolved workload + team) carries the owner filter.
+    expect(db.incident.groupBy.mock.calls.length).toBeGreaterThanOrEqual(3);
+    for (const call of db.incident.groupBy.mock.calls) expect(call[0].where.reporterId).toBe("emp1");
+    expect(db.incidentHistory.findMany.mock.calls[0][0].where).toEqual({ incident: { reporterId: "emp1" } });
+    expect(db.team.findMany.mock.calls[0][0].where).toEqual({ id: { in: [] } });
+  });
+  it("does not scope staff dashboards", async () => {
+    const { svc, db } = setup();
+    await svc.overview({}, manager);
+    for (const call of db.incident.groupBy.mock.calls) expect(call[0].where.reporterId).toBeUndefined();
+    expect(db.incidentHistory.findMany.mock.calls[0][0].where).toEqual({});
+    expect(db.team.findMany.mock.calls[0][0].where).toBeUndefined();
+  });
+  it("hides agents with no incidents of the employee's own", async () => {
+    const dbOver = {
+      user: { findMany: jest.fn(async () => [{ id: "agent1", firstName: "Ada", lastName: "Agent" }, { id: "agent2", firstName: "Bob", lastName: "Idle" }]) },
+      incident: { groupBy: jest.fn(async ({ where }: any) => (where.status?.notIn ? [{ assigneeId: "agent1", _count: 2 }] : [])) },
+    };
+    const { svc } = setup(dbOver);
+    const out: any = await svc.overview({}, employee);
+    expect(out.agentWorkload).toEqual([{ agent: "Ada Agent", agentId: "agent1", assigned: 2, resolved: 0 }]);
+  });
+});
+
 describe("AnalyticsService.scorecards (grouped aggregate)", () => {
   it("one grouped query feeds every card; agents without incidents get zeroed cards", async () => {
     const dbOver = {

@@ -203,6 +203,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Updated the MFA E2E cleanup step to confirm through the dialog instead of a native dialog handler.
 - Verified: web `next build` OK; `next lint` clean; **Playwright E2E 23/23 PASS** against API :4000 + web :3000. Manual keyboard walkthrough and 3-breakpoint responsive checks remain open. **Not committed.**
 
+## Employee dashboard data-exposure fix (2026-12-18, verified)
+- External review found that `AnalyticsService.overview()` applied the employee self-scope only to the headline aggregate and groupBy charts: **agent workload, team workload and recent activity were queried globally**, so an employee with `incidents:read` could see other users' workload figures, every team's incident counts, and recent incident titles/actors.
+- Fix: `selfScoped(u)` is now the single source of the rule, and every dashboard query obeys it — workload groupBys filter `reporterId`, team workload is computed only from the employee's own incidents (teams with none are omitted), recent history is restricted to `incident: { reporterId }`, and agents with no incidents of theirs are hidden.
+- Regression tests added (3): all groupBy calls carry the owner filter, history/team queries are scoped, staff dashboards remain unscoped, and zero-count agents are hidden.
+- Verified: API build OK; **326/326 tests (36 suites)**; coverage **88.91 / 77.47 / 78.08 / 92.7** (thresholds met, exit 0). **Not committed.**
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

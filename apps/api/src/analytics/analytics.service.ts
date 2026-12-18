@@ -15,6 +15,11 @@ import { range } from "./analytics.utils";
 @Injectable() export class AnalyticsService {
   constructor(private db: PrismaService) {}
 
+  /** True for employees without a staff role: every dashboard query is scoped to their own reported incidents. */
+  private selfScoped(u: JwtUser) {
+    return !!u?.roles?.includes("EMPLOYEE") && !u.roles.includes("AGENT") && !u.roles.includes("MANAGER") && !u.roles.includes("SUPER_ADMIN");
+  }
+
   /** Shared WHERE for a range/team/priority/status filter (+ employee self-scope). */
   private baseWhere(q: any, u: JwtUser, from: Date, to: Date) {
     const conds = [
@@ -28,13 +33,12 @@ import { range } from "./analytics.utils";
     if (q.priority) conds.push(Prisma.sql`"priority" = ${q.priority}::"Priority"`);
     if (q.status) conds.push(Prisma.sql`"status" = ${q.status}::"IncidentStatus"`);
     // Employees see only their own reported incidents on dashboard metrics
-    if (u?.roles?.includes("EMPLOYEE") && !u.roles.includes("AGENT") && !u.roles.includes("MANAGER") && !u.roles.includes("SUPER_ADMIN"))
-      conds.push(Prisma.sql`"reporterId" = ${u.sub}`);
+    if (this.selfScoped(u)) conds.push(Prisma.sql`"reporterId" = ${u.sub}`);
     return Prisma.join(conds, " AND ");
   }
   private baseObject(q: any, u: JwtUser, from: Date, to: Date) {
     const base: any = { deletedAt: null, createdAt: { gte: from, lte: to }, ...(q.teamId ? { teamId: q.teamId } : {}), ...(q.priority ? { priority: q.priority } : {}), ...(q.status ? { status: q.status } : {}) };
-    if (u?.roles?.includes("EMPLOYEE") && !u.roles.includes("AGENT") && !u.roles.includes("MANAGER") && !u.roles.includes("SUPER_ADMIN")) base.reporterId = u.sub;
+    if (this.selfScoped(u)) base.reporterId = u.sub;
     return base;
   }
 
@@ -73,16 +77,28 @@ import { range } from "./analytics.utils";
     const cats = await this.db.incidentCategory.findMany();
     const byCategory = byCategoryRaw.map(r => ({ category: cats.find(c => c.id === r.categoryId)?.name || "Uncategorized", count: (r._count as any) }));
 
+    const self = this.selfScoped(u);
     const agentWork = await this.db.user.findMany({ where: { userRoles: { some: { role: { name: "AGENT" } } } }, select: { id: true, firstName: true, lastName: true } });
-    // Aggregated workload (2 groupBy queries instead of 2N counts)
+    // Aggregated workload (2 groupBy queries instead of 2N counts); employees only see their own incidents.
+    const ownScope = self ? { reporterId: u.sub } : {};
     const [openByAgent, resByAgent] = await Promise.all([
-      this.db.incident.groupBy({ by: ["assigneeId"], where: { deletedAt: null, status: { notIn: ["RESOLVED", "CLOSED"] }, assigneeId: { not: null } }, _count: true }),
-      this.db.incident.groupBy({ by: ["assigneeId"], where: { status: { in: ["RESOLVED", "CLOSED"] }, createdAt: { gte: from, lte: to }, assigneeId: { not: null } }, _count: true }),
+      this.db.incident.groupBy({ by: ["assigneeId"], where: { deletedAt: null, status: { notIn: ["RESOLVED", "CLOSED"] }, assigneeId: { not: null }, ...ownScope }, _count: true }),
+      this.db.incident.groupBy({ by: ["assigneeId"], where: { status: { in: ["RESOLVED", "CLOSED"] }, createdAt: { gte: from, lte: to }, assigneeId: { not: null }, ...ownScope }, _count: true }),
     ]);
     const openMap = new Map(openByAgent.map(r => [r.assigneeId, (r._count as any)])); const resMap = new Map(resByAgent.map(r => [r.assigneeId, (r._count as any)]));
-    const workload = agentWork.map(a2 => ({ agent: `${a2.firstName} ${a2.lastName}`, agentId: a2.id, assigned: openMap.get(a2.id) || 0, resolved: resMap.get(a2.id) || 0 }));
-    const teamWork = await this.db.team.findMany({ select: { id: true, name: true, _count: { select: { incidents: true } } } });
-    const recent = await this.db.incidentHistory.findMany({ orderBy: { createdAt: "desc" }, take: 10, include: { actor: { select: { firstName: true, lastName: true } }, incident: { select: { id: true, title: true } } } });
+    const workload = agentWork.map(a2 => ({ agent: `${a2.firstName} ${a2.lastName}`, agentId: a2.id, assigned: openMap.get(a2.id) || 0, resolved: resMap.get(a2.id) || 0 }))
+      .filter(w => !self || w.assigned > 0 || w.resolved > 0); // don't reveal which agents exist/work, only those on my incidents
+    let teamWork;
+    if (self) {
+      // Only teams of the employee's own incidents, with counts limited to those incidents.
+      const myTeamCounts = await this.db.incident.groupBy({ by: ["teamId"], where: { deletedAt: null, reporterId: u.sub, teamId: { not: null } }, _count: { _all: true } });
+      const countMap = new Map(myTeamCounts.map(r => [r.teamId, r._count._all]));
+      const teams = await this.db.team.findMany({ where: { id: { in: [...countMap.keys()] as string[] } }, select: { id: true, name: true } });
+      teamWork = teams.map(t => ({ id: t.id, name: t.name, _count: { incidents: countMap.get(t.id) || 0 } }));
+    } else {
+      teamWork = await this.db.team.findMany({ select: { id: true, name: true, _count: { select: { incidents: true } } } });
+    }
+    const recent = await this.db.incidentHistory.findMany({ where: self ? { incident: { reporterId: u.sub } } : {}, orderBy: { createdAt: "desc" }, take: 10, include: { actor: { select: { firstName: true, lastName: true } }, incident: { select: { id: true, title: true } } } });
     return {
       total, open: Number(a.open ?? 0), critical: Number(a.critical ?? 0), resolved, resolvedPlusClosed: resolved + closed, overdue: Number(a.overdue ?? 0),
       slaCompliance: withDue ? +(within / withDue * 100).toFixed(2) : 100,
