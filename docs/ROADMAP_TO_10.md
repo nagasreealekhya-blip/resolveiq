@@ -93,16 +93,16 @@ Evidence: pipeline runs, deploy record.
 Evidence: dashboard screenshots, staged alert firing.
 
 ## 12. Documentation
-- [ ] Current-state docs regenerated from code; historical reports marked as snapshots
-- [ ] Architecture, data-flow, deployment, security diagrams current
-- [ ] Fresh-machine setup verified
+- [x] Current-state docs regenerated from code; historical reports marked as snapshots (`docs/PROJECT_GUIDE.md` is the entry point; dated reports banner-marked)
+- [x] Architecture, data-flow, deployment, security diagrams current (`docs/architecture.md` Mermaid diagrams, `docs/observability.md`, `docs/security/THREAT_MODEL.md`)
+- [ ] Fresh-machine setup verified (walkthrough rewritten in `docs/installation.md`; an actual clean-machine run is still pending)
 Evidence: clean-clone walkthrough.
 
 ## 13. Portfolio and interview readiness
-- [ ] 30-second README pitch; screenshots per module
-- [ ] 3–5 minute demo video
-- [ ] Case study with trade-offs and honest limitations
-- [ ] Published AI and performance reports
+- [x] 30-second README pitch; screenshots per module (`docs/screenshots/`, embedded in README)
+- [ ] 3–5 minute demo video (script ready in `docs/DEMO_SCRIPT.md`; recording is a portfolio step)
+- [x] Case study with trade-offs and honest limitations (`docs/PORTFOLIO_CASE_STUDY.md`)
+- [x] Published AI and performance reports (`docs/performance/ai-eval-report.md`, `docs/performance/benchmark.md`)
 Evidence: links in README.
 
 ## Delivery order

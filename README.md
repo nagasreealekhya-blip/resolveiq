@@ -51,6 +51,14 @@ Playwright E2E in `tests/e2e` (Chromium installed; 27/27 passed, including the M
 ## API / Security / Deployment
 Swagger: http://localhost:4000/api/docs · Security checklist: `docs/security.md` · Deployment: `docs/deployment.md`
 
+## Documentation
+Start at [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md) — the authoritative current-state guide with a "where to read what" index.
+- Install: [`docs/installation.md`](docs/installation.md) · Deploy/operate: [`docs/deployment.md`](docs/deployment.md), [`docs/observability.md`](docs/observability.md)
+- Architecture & decisions: [`docs/architecture.md`](docs/architecture.md), [`docs/adr/`](docs/adr/README.md) · Data model: [`docs/database-design.md`](docs/database-design.md)
+- API: [`docs/api-documentation.md`](docs/api-documentation.md), [`docs/openapi.json`](docs/openapi.json) · AI quality: [`docs/performance/ai-eval-report.md`](docs/performance/ai-eval-report.md)
+- Security: [`docs/security.md`](docs/security.md), [`docs/audit/SECURITY_VALIDATION.md`](docs/audit/SECURITY_VALIDATION.md) · Performance: [`docs/performance/benchmark.md`](docs/performance/benchmark.md)
+- Demo script: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) · Phase history: [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md)
+
 ## Screenshots
 Captured from the running app with Playwright (`node scripts/screenshots.mjs`):
 

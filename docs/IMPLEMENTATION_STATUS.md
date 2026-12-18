@@ -305,6 +305,15 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Backup/restore:** pg_dump custom format → pg_restore into a scratch DB → 80 incidents and 41 users match the source; scratch DB dropped.
 - Not done: Redis *failover* (needs a replica/second host) and explicit DB pool-size tuning (the load ladder exercised the default pool with zero errors).
 
+## Documentation and portfolio workstream (2026-12-18)
+- **One authoritative entry point:** `docs/PROJECT_GUIDE.md` (stack, layout, "where to read what" index, verified state, 5-command run, known boundaries). The README now has a Documentation section linking it and the key docs.
+- **Fresh-machine walkthrough:** `docs/installation.md` rewritten (Node 20+ requirement corrected for Nest 11, pnpm via corepack, DB creation, `.env` in both locations incl. `MFA_ENCRYPTION_KEY`, schema/seed, verification commands, Docker path, Ollama, troubleshooting table).
+- **API reference:** `docs/api-documentation.md` expanded with the cross-cutting conventions (cookie/bearer auth, CSRF, error shape, `{data,meta}`, validation, 409 concurrency, idempotency, rate limiting, probes/metrics) and an endpoint-group table; Swagger at `/api/docs` and the committed `docs/openapi.json` remain the generated sources.
+- **Database documentation:** `docs/database-design.md` expanded with the storage conventions and a Mermaid ER diagram plus key-entity attributes verified against `schema.prisma`, a 40-model inventory by domain, and migration/backup notes.
+- **Demo asset:** `docs/DEMO_SCRIPT.md` (timed 3–5 minute walkthrough + recording checklist). The video itself is not recorded here.
+- Existing portfolio assets verified in place: 11 screenshots embedded in the README, case study, AI evaluation report, performance benchmark, security validation report, threat model.
+- Verified: every local Markdown link in the guide/README/API/DB/demo docs resolves (script check); docs-only change after the last green runs (unit 401/401, E2E 27/27).
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
