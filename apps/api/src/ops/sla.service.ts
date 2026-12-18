@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma.service";
 import { JwtUser } from "../common/auth";
-import { pagination, paged, AuditService, slaDeadlines, upcomingHolidayKeys } from "../common/helpers";
+import { pagination, paged, AuditService, slaDeadlines, upcomingHolidayKeys, versionWhere, conflictOrThrow } from "../common/helpers";
 import { CreateHolidayDto, CreateSlaPolicyDto, UpdateHolidayDto, UpdateSlaPolicyDto } from "../common/dtos";
 
 /**
@@ -51,6 +51,7 @@ export class SlaService {
     const inc = await this.db.incident.findUnique({ where: { id } }); if (!inc) throw new NotFoundException();
     const policy = inc.slaPolicyId ? await this.db.sLAPolicy.findUnique({ where: { id: inc.slaPolicyId } }) : null;
     if (!policy) throw new BadRequestException("No SLA policy on incident");
-    return this.db.incident.update({ where: { id }, data: slaDeadlines(policy, inc.createdAt, await upcomingHolidayKeys(this.db, inc.createdAt)) });
+    try { return await this.db.incident.update({ where: { id, ...versionWhere(inc) }, data: { ...slaDeadlines(policy, inc.createdAt, await upcomingHolidayKeys(this.db, inc.createdAt)), version: { increment: 1 } } }); }
+    catch (e) { conflictOrThrow(e); }
   }
 }

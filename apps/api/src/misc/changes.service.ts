@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma.service";
 import { JwtUser, isAdmin } from "../common/auth";
-import { pagination, paged, AuditService } from "../common/helpers";
+import { pagination, paged, AuditService, versionWhere, conflictOrThrow } from "../common/helpers";
 import { ApproveDto, CreateChangeDto, UpdateChangeDto } from "../common/dtos";
 
 /**
@@ -67,7 +67,10 @@ export class ChangesService {
     for (const k of ["title", "description", "category", "risk", "justification", "implementationPlan", "rollbackPlan", "status"]) if ((dto as any)[k] !== undefined) d[k] = (dto as any)[k];
     if (dto.plannedStart) d.plannedStart = new Date(dto.plannedStart);
     if (dto.plannedEnd) d.plannedEnd = new Date(dto.plannedEnd);
-    return this.db.changeRequest.update({ where: { id }, data: d, include: this.inc });
+    const cur = await this.db.changeRequest.findUnique({ where: { id } });
+    if (!cur) throw new NotFoundException();
+    try { return await this.db.changeRequest.update({ where: { id, ...versionWhere(cur) }, data: { ...d, version: { increment: 1 } }, include: this.inc }); }
+    catch (e) { conflictOrThrow(e); }
   }
 
   async approve(id: string, dto: ApproveDto, u: JwtUser, req: any) {
@@ -79,14 +82,17 @@ export class ChangesService {
     if (!["DRAFT", "PENDING_APPROVAL"].includes(c.status)) throw new BadRequestException(`Change in ${c.status} cannot be approved`);
     const status = dto.action === "reject" ? "REJECTED" : "APPROVED";
     // Approval record + unanimous-status recompute atomically in one transaction.
-    const upd = await this.db.$transaction(async (tx) => {
+    let upd;
+    try {
+    upd = await this.db.$transaction(async (tx) => {
       const mine = await tx.changeApproval.findFirst({ where: { changeId: id, approverId: u.sub, status: "PENDING" } });
       if (!mine && !isAdmin(u)) throw new ForbiddenException("Only a designated pending approver can decide this change");
       if (mine) await tx.changeApproval.update({ where: { id: mine.id }, data: { status, comment: dto.comment, decidedAt: new Date() } });
       const approvals = await tx.changeApproval.findMany({ where: { changeId: id } });
       const next = approvals.some((a) => a.status === "REJECTED") ? "REJECTED" : approvals.length && approvals.every((a) => a.status === "APPROVED") ? "APPROVED" : (isAdmin(u) && !mine ? status as any : "PENDING_APPROVAL");
-      return tx.changeRequest.update({ where: { id }, data: { status: next as any }, include: this.inc });
+      return tx.changeRequest.update({ where: { id, ...versionWhere(c) }, data: { status: next as any, version: { increment: 1 } }, include: this.inc });
     });
+    } catch (e) { conflictOrThrow(e); }
     // Audited only after the transaction commits: a rollback leaves no misleading record.
     await this.audit.log(u.sub, status === "APPROVED" ? "CHANGE_APPROVED" : "CHANGE_REJECTED", "ChangeRequest", id, { comment: dto.comment }, req);
     return upd;

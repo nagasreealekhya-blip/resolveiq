@@ -4,7 +4,7 @@ import { ServiceRequestsService } from "./service-requests.service";
 function setup(opts: { approver?: any; pending?: number } = {}) {
   const tx = {
     serviceRequestApproval: { updateMany: jest.fn(async () => ({ count: opts.pending ?? 1 })) },
-    serviceRequest: { update: jest.fn(async ({ where, data }: any) => ({ id: where.id, ...data })) },
+    serviceRequest: { update: jest.fn(async ({ where, data }: any) => ({ id: where.id, ...data })), findUnique: jest.fn(async () => ({ id: "sr1", version: 2 })) },
   };
   const db: any = {
     user: { findFirst: jest.fn(async () => opts.approver ?? null) },
@@ -40,6 +40,9 @@ describe("ServiceRequestsService", () => {
       const { svc, tx } = setup({ pending: 1 });
       await expect(svc.recordDecision("sr1", "APPROVED", "ok", "m1", false)).resolves.toMatchObject({ id: "sr1", status: "APPROVED" });
       expect(tx.serviceRequestApproval.updateMany).toHaveBeenCalledWith({ where: { serviceRequestId: "sr1", approverId: "m1", status: "PENDING" }, data: { status: "APPROVED", comment: "ok", decidedAt: expect.any(Date) } });
+      // Optimistic concurrency: status flip is version-guarded and bumps the counter.
+      expect(tx.serviceRequest.update.mock.calls[0][0].where).toEqual({ id: "sr1", version: 2 });
+      expect(tx.serviceRequest.update.mock.calls[0][0].data.version).toEqual({ increment: 1 });
     });
     it("rejects a non-admin with no pending approval and does not update the request", async () => {
       const { svc, tx } = setup({ pending: 0 });

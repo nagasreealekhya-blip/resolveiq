@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma.service";
 import { JwtUser } from "../common/auth";
-import { pagination, paged, AuditService } from "../common/helpers";
+import { pagination, paged, AuditService, versionWhere, conflictOrThrow } from "../common/helpers";
 import { CreateAssetDto, UpdateAssetDto } from "../common/dtos";
 
 /**
@@ -62,9 +62,11 @@ export class AssetsService {
   }
   async update(id: string, dto: UpdateAssetDto, u: JwtUser, req: any) {
     this.assertStatus(dto.status);
+    const cur = await this.db.asset.findUnique({ where: { id } });
+    if (!cur) throw new NotFoundException("Asset not found");
     let a;
-    try { a = await this.db.asset.update({ where: { id }, data: this.data(dto), include: this.include }); }
-    catch (e: any) { this.mapUnique(e); }
+    try { a = await this.db.asset.update({ where: { id, ...versionWhere(cur) }, data: { ...this.data(dto), version: { increment: 1 } }, include: this.include }); }
+    catch (e: any) { if (e?.code === "P2025") conflictOrThrow(e); this.mapUnique(e); }
     await this.audit.log(u.sub, "ASSET_UPDATED", "Asset", id, { status: a!.status }, req);
     return a;
   }

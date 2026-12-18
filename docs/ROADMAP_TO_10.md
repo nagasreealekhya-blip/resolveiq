@@ -22,7 +22,7 @@ Evidence: controllers ≤150 lines, dependency diagram, ADRs.
 
 ## 2. Backend engineering
 Criteria: transactions on every multi-write path; no lost updates; idempotent sensitive POSTs.
-- [ ] Optimistic concurrency on incident/request updates (version guard)
+- [x] Optimistic concurrency on incident/request/change/asset/risk updates (version guard + 409; DB probe + P2025 unit tests, 2026-12-18)
 - [ ] Idempotency keys for approve/create-request
 - [ ] Concurrency and rollback integration tests
 Evidence: tests that fail on a deliberately broken guard.

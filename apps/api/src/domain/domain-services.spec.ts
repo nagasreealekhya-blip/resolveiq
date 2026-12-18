@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import { AssetsService } from "./assets.service";
 import { RisksService } from "./risks.service";
 
@@ -101,5 +101,30 @@ describe("RisksService", () => {
     await s2.remove("r1", u, req);
     expect(a2.log.mock.calls[0][1]).toBe("RISK_DELETED");
     expect(audit.log).not.toHaveBeenCalled();
+  });
+});
+
+describe("optimistic concurrency (assets/risks)", () => {
+  it("asset update guards on the loaded version, increments, and 409s on conflict", async () => {
+    const { svc, db } = assetSetup({ findUnique: jest.fn(async () => ({ id: "a1", version: 4 })) });
+    await svc.update("a1", { name: "New" } as any, u, req);
+    expect(db.asset.update.mock.calls[0][0].where).toEqual({ id: "a1", version: 4 });
+    expect(db.asset.update.mock.calls[0][0].data.version).toEqual({ increment: 1 });
+
+    const { svc: s2 } = assetSetup({
+      findUnique: jest.fn(async () => ({ id: "a1", version: 4 })),
+      update: jest.fn(async () => { throw { code: "P2025" }; }),
+    });
+    await expect(s2.update("a1", { name: "New" } as any, u, req)).rejects.toBeInstanceOf(ConflictException);
+  });
+  it("asset update 404s (not 500) on a missing asset", async () => {
+    const { svc } = assetSetup({ findUnique: jest.fn(async () => null) });
+    await expect(svc.update("nope", { name: "x" } as any, u, req)).rejects.toBeInstanceOf(NotFoundException);
+  });
+  it("risk update guards on the stored version and increments", async () => {
+    const { svc, db } = riskSetup({ findUnique: jest.fn(async () => ({ id: "r1", title: "t", likelihood: 2, impactScore: 2, version: 5 })) });
+    await svc.update("r1", { title: "t2" } as any, u, req);
+    expect(db.risk.update.mock.calls[0][0].where).toEqual({ id: "r1", version: 5 });
+    expect(db.risk.update.mock.calls[0][0].data.version).toEqual({ increment: 1 });
   });
 });

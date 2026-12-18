@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma.service";
 import { JwtUser } from "../common/auth";
-import { pagination, paged, AuditService } from "../common/helpers";
+import { pagination, paged, AuditService, versionWhere, conflictOrThrow } from "../common/helpers";
 import { CreateRiskDto, UpdateRiskDto } from "../common/dtos";
 import { riskData } from "./risk-scoring";
 
@@ -43,7 +43,9 @@ export class RisksService {
   async update(id: string, dto: UpdateRiskDto, u: JwtUser, req: any) {
     const cur = await this.db.risk.findUnique({ where: { id } });
     if (!cur) throw new NotFoundException("Risk not found");
-    const r = await this.db.risk.update({ where: { id }, data: riskData(dto, cur) as any, include: this.include });
+    let r;
+    try { r = await this.db.risk.update({ where: { id, ...versionWhere(cur) }, data: { ...(riskData(dto, cur) as any), version: { increment: 1 } }, include: this.include }); }
+    catch (e) { conflictOrThrow(e); }
     await this.audit.log(u.sub, "RISK_UPDATED", "Risk", id, { riskLevel: r.riskLevel, status: r.status }, req);
     return r;
   }

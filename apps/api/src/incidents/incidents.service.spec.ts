@@ -1,7 +1,7 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { IncidentsService } from "./incidents.service";
 
 /**
@@ -160,7 +160,7 @@ describe("update / assign", () => {
     const { svc, db } = setup();
     await svc.update("inc1", { title: "New", status: "CLOSED", deletedAt: "2026-01-01", reporterId: "victim" } as any, manager, req);
     const data = db.incident.update.mock.calls[0][0].data;
-    expect(data).toEqual({ title: "New" });
+    expect(data).toEqual({ title: "New", version: { increment: 1 } }); // + version bump; nothing else client-controlled survives
   });
   it("update writes history only for changed fields", async () => {
     const { svc, db } = setup();
@@ -278,5 +278,32 @@ describe("attachments and delete", () => {
     await svc.remove("inc1", manager, req);
     expect(db.incident.update.mock.calls[0][0].data.deletedAt).toBeInstanceOf(Date);
     expect(audit.log.mock.calls[0][1]).toBe("INCIDENT_DELETED");
+  });
+});
+
+// ---------- Slice 7: optimistic concurrency ----------
+
+describe("optimistic concurrency", () => {
+  it("update guards on the read version and increments it", async () => {
+    const { svc, db } = setup({ incident: { findFirst: jest.fn(async () => baseIncident({ version: 3 })) } });
+    db.incident.update = jest.fn(async ({ where, data }: any) => ({ ...baseIncident(), ...data, version: (where.version ?? 0) + 1 }));
+    await svc.update("inc1", { title: "New" } as any, manager, req);
+    expect(db.incident.update.mock.calls[0][0].where).toEqual({ id: "inc1", version: 3 });
+    expect(db.incident.update.mock.calls[0][0].data.version).toEqual({ increment: 1 });
+  });
+  it("a lost race (P2025) becomes 409 with no history/audit side effects", async () => {
+    const { svc, db, audit } = setup({ incident: { findFirst: jest.fn(async () => baseIncident({ version: 3 })) } });
+    db.incident.update = jest.fn(async () => { throw { code: "P2025" }; });
+    db.incidentHistory = { create: jest.fn(async () => ({})), findMany: jest.fn(async () => []) };
+    await expect(svc.update("inc1", { title: "New" } as any, manager, req)).rejects.toBeInstanceOf(ConflictException);
+    expect(db.incidentHistory.create).not.toHaveBeenCalled();
+    expect(audit.log).not.toHaveBeenCalled();
+  });
+  it("status transitions are guarded too", async () => {
+    const { svc, db } = setup({ incident: { findFirst: jest.fn(async () => baseIncident({ version: 7 })) } });
+    db.incident.update = jest.fn(async ({ data }: any) => ({ ...baseIncident(), ...data }));
+    await svc.setStatus("inc1", { status: "ASSIGNED" } as any, manager, req);
+    expect(db.incident.update.mock.calls[0][0].where).toEqual({ id: "inc1", version: 7 });
+    expect(db.incident.update.mock.calls[0][0].data.version).toEqual({ increment: 1 });
   });
 });

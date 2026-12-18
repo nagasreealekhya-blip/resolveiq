@@ -2,7 +2,7 @@ import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, BadReque
 import { ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "../prisma.service";
 import { Permissions, CurrentUser, JwtUser, isManager, isAdmin } from "../common/auth";
-import { pagination, paged, AuditService, NotificationService } from "../common/helpers";
+import { pagination, paged, AuditService, NotificationService, versionWhere, conflictOrThrow } from "../common/helpers";
 import { ApproveDto, CreateServiceRequestDto, UpdateServiceRequestDto } from "../common/dtos";
 import { srInclude } from "./sr-include";
 import { ServiceRequestsService } from "./service-requests.service";
@@ -55,7 +55,8 @@ import { ServiceRequestsService } from "./service-requests.service";
     if(["APPROVED","REJECTED","PENDING_APPROVAL"].includes(data.status)) throw new ForbiddenException("Approval status can only change via POST /service-requests/:id/approve");
     if(data.approverId&&data.approverId!==sr.approverId) await this.svc.assertValidApprover(data.approverId,sr.requesterId);
     if(data.status==="FULFILLED") data.fulfilledAt=new Date();
-    return this.db.serviceRequest.update({where:{id},data,include:srInclude});
+    try { return await this.db.serviceRequest.update({where:{id,...versionWhere(sr)},data:{...data,version:{increment:1}},include:srInclude}); }
+    catch(e){ conflictOrThrow(e); }
   }
   @Post(":id/approve") @Permissions("requests:approve")
   async approve(@Param("id") id:string,@Body() dto:ApproveDto,@CurrentUser() u:JwtUser,@Req() req:any){

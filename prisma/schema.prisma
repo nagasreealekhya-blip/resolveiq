@@ -253,6 +253,7 @@ model Incident {
  resolvedAt DateTime?
  closedAt DateTime?
   reopenedCount Int @default(0)
+  version Int @default(1)
  source String @default("MANUAL")
   deletedAt DateTime?
   comments IncidentComment[]
@@ -330,6 +331,7 @@ model ServiceRequest {
   fulfillmentNotes String?
  fulfilledAt DateTime?
  dueAt DateTime?
+ version Int @default(1)
   catalogItemId String?
   catalogItem ServiceCatalogItem? @relation(fields:[catalogItemId],references:[id],onDelete:SetNull)
  approvals ServiceRequestApproval[]
@@ -509,6 +511,7 @@ model ChangeRequest {
  rollbackPlan String?
   plannedStart DateTime?
  plannedEnd DateTime?
+  version Int @default(1)
   requesterId String
  requester User @relation(fields:[requesterId],references:[id])
   approvals ChangeApproval[]
@@ -612,6 +615,7 @@ model Asset {
   team Team? @relation(fields:[teamId],references:[id],onDelete:SetNull)
   purchaseDate DateTime?
   warrantyUntil DateTime?
+  version Int @default(1)
   notes String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -637,6 +641,7 @@ model Risk {
   ownerId String?
   owner User? @relation("RiskOwner",fields:[ownerId],references:[id],onDelete:SetNull)
   status String @default("OPEN")
+  version Int @default(1)
   reviewDate DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -3,7 +3,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { PrismaService } from "../prisma.service";
 import { JwtUser, isManager, isAgent } from "../common/auth";
-import { pagination, paged, TRANSITIONS, slaDeadlines, AuditService, NotificationService, upcomingHolidayKeys } from "../common/helpers";
+import { pagination, paged, TRANSITIONS, slaDeadlines, AuditService, NotificationService, upcomingHolidayKeys, versionWhere, conflictOrThrow } from "../common/helpers";
 import { INCIDENT_STATUSES, PRIORITIES } from "../common/constants";
 import { AssignIncidentDto, CommentDto, CreateIncidentDto, StatusIncidentDto, UpdateIncidentDto } from "../common/dtos";
 import { assertAccess, history, myTeamIds, scrubInternalComments } from "./incident-access";
@@ -93,14 +93,18 @@ export class IncidentsService {
     const allowed = ["title", "description", "categoryId", "priority", "urgency", "impact", "teamId", "problemId"];
     this.enumOr400("priority", dto.priority, PRIORITIES); this.enumOr400("urgency", dto.urgency, PRIORITIES); this.enumOr400("impact", dto.impact, PRIORITIES);
     const data: any = {}; for (const k of allowed) if ((dto as any)[k] !== undefined) data[k] = (dto as any)[k];
-    const upd = await this.db.incident.update({ where: { id }, data, include: this.incInclude });
+    let upd;
+    try { upd = await this.db.incident.update({ where: { id, ...versionWhere(inc) }, data: { ...data, version: { increment: 1 } }, include: this.incInclude }); }
+    catch (e) { conflictOrThrow(e); }
     for (const k of Object.keys(data)) if (String((inc as any)[k]) !== String(data[k])) await history(this.db, id, u.sub, "UPDATED", k, String((inc as any)[k] ?? ""), String(data[k]));
     await this.audit.log(u.sub, "INCIDENT_UPDATED", "Incident", id, data, req); return scrubInternalComments(upd, u);
   }
 
   async assign(id: string, dto: AssignIncidentDto, u: JwtUser, req: any) {
     const inc = await assertAccess(this.db, u, id);
-    const upd = await this.db.incident.update({ where: { id }, data: { assigneeId: dto.assigneeId, teamId: dto.teamId || inc.teamId, status: inc.status === "OPEN" ? "ASSIGNED" : inc.status }, include: this.incInclude });
+    let upd;
+    try { upd = await this.db.incident.update({ where: { id, ...versionWhere(inc) }, data: { assigneeId: dto.assigneeId, teamId: dto.teamId || inc.teamId, status: inc.status === "OPEN" ? "ASSIGNED" : inc.status, version: { increment: 1 } }, include: this.incInclude }); }
+    catch (e) { conflictOrThrow(e); }
     await history(this.db, id, u.sub, "ASSIGNED", "assigneeId", inc.assigneeId || "", dto.assigneeId || "");
     if (dto.assigneeId) await this.notify.create(dto.assigneeId, "INCIDENT_ASSIGNED", `Assigned: ${inc.title}`, "You were assigned an incident", "/incidents/" + id);
     await this.audit.log(u.sub, "INCIDENT_ASSIGNED", "Incident", id, { assigneeId: dto.assigneeId }, req); return scrubInternalComments(upd, u);
@@ -114,7 +118,10 @@ export class IncidentsService {
     if (dto.status === "RESOLVED" || dto.status === "CLOSED") { data.resolvedAt = inc.resolvedAt || new Date(); if (dto.status === "CLOSED") data.closedAt = new Date(); }
     if (dto.status === "REOPENED") { data.reopenedCount = { increment: 1 }; data.resolvedAt = null; data.closedAt = null; }
     if (dto.status === "IN_PROGRESS" && !inc.respondedAt) data.respondedAt = new Date();
-    const upd = await this.db.incident.update({ where: { id }, data, include: this.incInclude });
+    data.version = { increment: 1 };
+    let upd;
+    try { upd = await this.db.incident.update({ where: { id, ...versionWhere(inc) }, data, include: this.incInclude }); }
+    catch (e) { conflictOrThrow(e); }
     await history(this.db, id, u.sub, "STATUS_CHANGED", "status", inc.status, dto.status);
     const targets = [inc.reporterId, inc.assigneeId].filter(x => x && x !== u.sub);
     for (const t of [...new Set(targets)]) await this.notify.create(t!, "INCIDENT_STATUS", `${inc.title} → ${dto.status}`, "Status changed", "/incidents/" + id);
@@ -125,7 +132,9 @@ export class IncidentsService {
     const inc = await assertAccess(this.db, u, id);
     const order = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]; const idx = order.indexOf(inc.priority);
     const next = order[Math.min(3, idx + 1)];
-    const upd = await this.db.incident.update({ where: { id }, data: { priority: next as any }, include: this.incInclude });
+    let upd;
+    try { upd = await this.db.incident.update({ where: { id, ...versionWhere(inc) }, data: { priority: next as any, version: { increment: 1 } }, include: this.incInclude }); }
+    catch (e) { conflictOrThrow(e); }
     await history(this.db, id, u.sub, "ESCALATED", "priority", inc.priority, next); return scrubInternalComments(upd, u);
   }
 
@@ -165,8 +174,9 @@ export class IncidentsService {
   }
 
   async remove(id: string, u: JwtUser, req: any) {
-    await assertAccess(this.db, u, id);
-    await this.db.incident.update({ where: { id }, data: { deletedAt: new Date() } });
+    const inc = await assertAccess(this.db, u, id);
+    try { await this.db.incident.update({ where: { id, ...versionWhere(inc) }, data: { deletedAt: new Date(), version: { increment: 1 } } }); }
+    catch (e) { conflictOrThrow(e); }
     await this.audit.log(u.sub, "INCIDENT_DELETED", "Incident", id, null, req); return { success: true };
   }
 }
