@@ -36,7 +36,7 @@ deployment. Method: STRIDE over documented trust boundaries, checked against the
 | T6 | Privilege escalation via mass assignment | DTO whitelists, allowlists, approval endpoints only | Implemented, probed |
 | T7 | Stale privileges after demotion | Claims reloaded from DB (15s cache), epoch invalidation | Implemented, tested |
 | T8 | CSRF | SameSite=lax cookies + Origin check on mutations | Implemented, probed |
-| T9 | XSS | React escaping, CSP (report-only by default, enforce switch) | Implemented, CSP E2E |
+| T9 | XSS | React escaping, CSP (enforced in production, report-only in development) | Implemented, CSP E2E under enforcement |
 | T10 | Malicious upload | MIME allow-list, 10 MB limit, random names, authorized download | Implemented; fuzzing pending |
 | T11 | SQL injection | Prisma parameterization; raw full-text query parameterized | Implemented, probed |
 | T12 | Prompt injection via incident text | Zod validation of output; AI never executes privileged operations | Partial: injection tests pending |

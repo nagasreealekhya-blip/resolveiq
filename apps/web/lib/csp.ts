@@ -15,7 +15,7 @@ export function apiOrigin(apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://lo
 }
 
 /**
- * Report-only CSP.
+ * Content-Security-Policy (enforced in production, report-only in development).
  * - script-src uses a per-request nonce + strict-dynamic: Next.js reads the nonce from the CSP
  *   request header and applies it to the scripts it renders.
  * - style-src keeps 'unsafe-inline' because Next/React emit inline style handling; this is scoped to

@@ -12,9 +12,10 @@ export function middleware(req: NextRequest) {
   requestHeaders.set("Content-Security-Policy", csp);
 
   const res = NextResponse.next({ request: { headers: requestHeaders } });
-  // Report-only by default; CSP_ENFORCE=true switches to an enforcing header once the
-  // remaining reports are attributed (see docs/TRANSFORMATION_PLAN.md).
-  const enforce = process.env.CSP_ENFORCE === "true";
+  // Enforced in production by default (verified by the full E2E suite under enforcement).
+  // CSP_ENFORCE=false opts back into report-only while attributing a new violation; development
+  // stays report-only because the Next dev overlay relies on inline/eval scripts.
+  const enforce = process.env.CSP_ENFORCE ? process.env.CSP_ENFORCE === "true" : process.env.NODE_ENV === "production";
   res.headers.set(enforce ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only", csp);
   return res;
 }

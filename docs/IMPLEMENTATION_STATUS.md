@@ -216,6 +216,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Tests: schema rejects an unknown category; classify/chat/summarize/recommendations pin their provenance fields; AuditService writes and logs-on-failure (2 tests).
 - Verified: API build OK; **329/329 tests (36 suites)**; coverage **89.06 / 77.43 / 78.58 / 92.85** (thresholds met, exit 0); Playwright **E2E 23/23** against the rebuilt stack. **Not committed.**
 
+## CSP enforcement by default (2026-12-18, verified)
+- The policy was previously Report-Only pending attribution of two unreproducible inline reports. Re-verified under `CSP_ENFORCE=true` on the full E2E suite: **23/23 pass** and the enforcing server produced **no violation reports** (the single report in the log carried `"disposition":"report"` from a stale port-3101 page, which cannot come from an enforcing response).
+- `middleware.ts` now enforces in production by default (`CSP_ENFORCE=false` opts back into report-only); development stays report-only because the Next dev overlay needs inline/eval. Re-verified with the default (no env var): header is `Content-Security-Policy`, E2E **23/23**, web build + lint clean.
+- Remaining documented exception: `style-src 'unsafe-inline'`.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
