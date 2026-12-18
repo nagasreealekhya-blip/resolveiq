@@ -144,6 +144,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - New `domain/domain-services.spec.ts` (9 tests): pagination/filter pass-through, name/status/title validation, duplicate-serial 400 vs propagated errors, client-supplied scores ignored (4×4→16 CRITICAL), update recompute from stored base (stored impact 3 × new likelihood 5 = 15), 404s, audit action order.
 - Verified: API build OK; **235/235 tests (27 suites)**; coverage **88.96 / 75.24 / 74.82 / 92.98** (thresholds met, exit 0); live boot on :4499 — security-checks **22/22 ALL PASS** + permission-matrix **PASS** (assets/risks rows included). Behaviour/API contract unchanged. **Committed on the upgrade branch.**
 
+## 10/10 program — Phase 2 (part 2): Users service extraction (2026-12-18, verified)
+- All user-administration logic moved from `UsersController` into `users/users.service.ts` (list/get, no-default-password create with role validation, allowlisted transactional update with claims-cache invalidation, self-deactivation ban, admin MFA reset with session revocation). Controller is now a 20-line HTTP delegate (step-up annotation preserved); `UsersModule` registers `UsersService`.
+- New `users/users.service.spec.ts` (8 tests): identity/password requirements, duplicate-email + unknown-role rejection, EMPLOYEE default role, bcrypt hashing, mass-assignment allowlist (deletedAt/id/passwordHash dropped), email-clash detection, transactional role replacement, self-deactivation ban, MFA-reset wipe + audit, 404s.
+- Verified: API build OK; **243/243 tests (28 suites)**; coverage **88.87 / 75.83 / 75.51 / 92.65** (thresholds met, exit 0); live boot — security-checks **22/22**, permission-matrix **PASS**. README count updated. **Committed on the upgrade branch.**
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
