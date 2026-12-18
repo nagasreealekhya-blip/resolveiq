@@ -26,6 +26,11 @@ RUN pnpm --filter @resolveiq/shared build && pnpm --filter @apps/web build
 
 FROM base AS runner
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
+# Runtime hygiene: OS security patches, and no package managers in a production image.
+RUN apk upgrade --no-cache \
+ && (corepack disable || true) \
+ && rm -rf /usr/local/lib/node_modules/corepack /usr/local/lib/node_modules/npm \
+ && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/pnpm /usr/local/bin/pnpx
 # Next standalone mirrors the workspace layout and ships only the traced runtime files.
 COPY --from=build /repo/apps/web/.next/standalone ./
 COPY --from=build /repo/apps/web/.next/static ./apps/web/.next/static

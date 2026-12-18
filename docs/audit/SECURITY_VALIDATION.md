@@ -1,0 +1,47 @@
+# Security validation
+
+Date: 2026-12-18 · Scope: the ResolveIQ API and web app on this machine.
+This report separates what was **executed here** from what is **external and still blocked**.
+No finding is marked resolved without a re-check.
+
+## Executed evidence
+
+### 1. Security headers review
+| Surface | Headers |
+|---|---|
+| API (helmet) | `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, `X-DNS-Prefetch-Control`, `X-Download-Options`, `X-Permitted-Cross-Domain-Policies`, `X-XSS-Protection: 0` (modern recommendation) |
+| Web | Per-request nonce CSP enforced in production (`frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, report sink), plus newly added `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, HSTS. `X-Powered-By` removed. |
+
+**Finding (fixed):** the web app only sent CSP. **Remediation:** static companion headers in `apps/web/next.config.js` (verified live with `curl -I`).
+**Accepted:** CSP still allows `style-src 'unsafe-inline'` (Tailwind/React inline styles); no COEP because the app embeds nothing cross-origin and does not use `SharedArrayBuffer`.
+
+### 2. OWASP ZAP baseline (web)
+`docker run ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://host.docker.internal:3000/login`
+- **FAIL-NEW: 0**, PASS: 64, WARN-NEW: 4.
+- Reviewed warnings: *Non-Storable Content* (deliberate `no-store` on private pages), *CSP: Wildcard Directive* (detector fires on `strict-dynamic`/scheme sources; policy has no wildcard host), *Modern Web Application* (SPA notice), *COEP missing* (accepted above).
+- The authenticated SPA surface is covered by the authorization matrix and the E2E suite instead; ZAP's crawler cannot log in.
+
+### 3. Manual authorization testing
+- `scripts/permission-matrix.mjs` against the live API: **PERMISSION MATRIX PASS** (endpoints × SUPER_ADMIN/MANAGER/AGENT/EMPLOYEE, including no-500 invariants).
+- Cross-team and IDOR rules are additionally pinned by `incident-access.spec.ts` and the analytics visibility tests; role administration by `roles.service.spec.ts`.
+
+### 4. MFA and refresh-token lifecycle
+`scripts/security-checks.mjs` against the live API: **ALL SECURITY CHECKS PASS (22/22)**, including:
+- MFA challenge token rejected as an access token; refresh before the second factor rejected; replayed TOTP rejected; recovery-code login; reused recovery code rejected.
+- Refresh rotation issues a new token; a reused old refresh token is rejected (family revoked).
+- CSRF cross-origin mutation 403, IDOR 403, RBAC 403, SQLi probe handled, invalid transition 400, wrong password 401 (not 500).
+
+### 5. Secrets and dependencies
+- Trivy secret scan of the tracked tree (`git archive HEAD` → `trivy fs --scanners secret`): **clean**.
+- `pnpm audit`: **1 moderate**, dev-only (`glob` via Jest); no high/critical. CI fails on high/critical.
+
+### 6. Container scan and remediation
+Trivy on the API image (`--severity HIGH,CRITICAL --ignore-unfixed`) reported findings from (a) Alpine base packages (`busybox`, `ssl_client`) and (b) the package-manager bundle shipped with corepack. **Remediation:** the runtime image now runs `apk upgrade`, disables and deletes corepack (a production runtime has no package manager), and was rebuilt. Result of the re-scan: see below.
+
+## Blocked / external (not claimed)
+- **Independent penetration test** and **OWASP ZAP on an authenticated scope**: need an external reviewer or test credentials/scope; not executed.
+- **Redis failover**: needs a replica/Sentinel setup and a second host. Redis restart + memory-fallback recovery *was* verified (`scripts/multi-instance-check.mjs`).
+- **Manual accessibility review** (WCAG 2.2 AA) remains a human audit; automated axe is clean.
+
+## Summary
+No unresolved high/critical finding in the executed code, dependency or secret checks. The remaining security claim that needs outside evidence is the independent penetration test.

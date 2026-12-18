@@ -8,7 +8,23 @@ const path = require("path");
 const standalone = process.env.NEXT_STANDALONE === "1";
 module.exports = {
   reactStrictMode: true,
+  poweredByHeader: false, // don't advertise the framework
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  // The CSP is set per-request by middleware.ts (nonce). These are the static
+  // companion headers; HSTS is only honoured by browsers over HTTPS.
+  async headers() {
+    return [{
+      source: "/:path*",
+      headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+        { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+        { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+      ],
+    }];
+  },
   ...(standalone
     ? { output: "standalone", outputFileTracingRoot: path.join(__dirname, "../../") }
     : {}),

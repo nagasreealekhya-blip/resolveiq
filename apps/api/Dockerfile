@@ -31,6 +31,12 @@ RUN pnpm --filter @apps/api deploy --prod /out
 
 FROM base AS runner
 ENV NODE_ENV=production
+# Runtime hygiene: OS security patches, and no package managers in a production image
+# (corepack + npm bundles are unnecessary here and a CVE surface).
+RUN apk upgrade --no-cache \
+ && (corepack disable || true) \
+ && rm -rf /usr/local/lib/node_modules/corepack /usr/local/lib/node_modules/npm \
+ && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/pnpm /usr/local/bin/pnpx
 COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /out/package.json ./package.json
 COPY --from=build /repo/apps/api/dist ./dist
