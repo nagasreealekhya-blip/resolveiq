@@ -5,7 +5,7 @@
 #   runner  -> prod node_modules + dist only, non-root, healthcheck
 # Schema migrations are a separate controlled deployment step; the container never runs them.
 
-FROM node:22-alpine AS base
+FROM node:25-alpine AS base
 WORKDIR /repo
 # Prisma engines require OpenSSL on Alpine (runtime + generate-time detection).
 RUN apk add --no-cache openssl && corepack enable
