@@ -21,7 +21,7 @@ Nothing is committed until the owner approves the diff. `HEAD` and `v1.0.0` must
 |---|---|---|
 | A | Baseline preservation | **Done** (2026-12-17) — snapshot saved, `HEAD=f744c1b`, `v1.0.0=69e5132` |
 | B | Architecture + code quality | **In progress** — all API modules split: `domain`, `misc`, `analytics`, `incidents`, `users`, `ops`, `ai`, `auth`. Services extracted: `RolePermissionsService`, `AnalyticsService`, `ServiceRequestsService`, `AuthService`. Domain enumerations (roles/statuses/priorities/transitions) consolidated into `common/constants.ts`. Remaining: reduce `any`, lint/format rules, wire `packages/shared` contracts |
-| C | Testing + CI | **Done for automated coverage** — 149 tests / 22 suites; E2E 15/15 and security-checks 22/22 verified against an isolated stack; `e2e` job added to CI (migrate deploy, seed, API from dist, web build, security-checks, Playwright). Remaining: coverage of rare branches, external pen test |
+| C | Testing + CI | **Done for automated coverage** — 175 tests / 22 suites, coverage 88.1/71.8/72.9/93.2 (thresholds 86/69/70/91); E2E 16/16 and security-checks 22/22 verified against an isolated stack; CI `build` + `e2e` jobs green. Remaining: rare-branch coverage, external pen test |
 | D | Security | **Implemented; CSP enforceable** — MFA (TOTP, recovery codes, challenge login, step-up) fully implemented and regression-tested; CSP verified clean **under enforcement** (16/16 E2E, 0 violations), now a config switch (`CSP_ENFORCE=true`), default remains report-only pending an owner decision. Shared-store limiter and dependency/container scanning remain deployment items |
 | E | Functional workflows | Not started |
 | F | Performance + infrastructure | Not started — single-tenant appliance decided; SaaS is a future migration |
@@ -133,6 +133,11 @@ Nothing is committed until the owner approves the diff. `HEAD` and `v1.0.0` must
 - **CI:** `build` job is green again. The `e2e` job reached the Playwright step and failed because `npx playwright` resolved outside the workspace; it now uses `pnpm --filter @apps/web exec playwright …` with the root config, and the servers are launched detached with logs. **Run 50106477035 (98cf8ed): both jobs green** — the first fully successful CI run including E2E and security checks.
 - **Dependencies:** `pnpm audit --prod` shows 87 advisories (4 critical / 31 high, mostly transitive). Next.js upgraded **14.2.20 → 14.2.35**; full E2E **16/16 re-verified locally (CSP enforcing)** on the upgraded build. Remaining upgrades documented in `docs/security.md` as a deployment blocker.
 - Nothing committed by the reviewer; these fixes were applied and pushed from the local repo.
+
+### Stage 13 (2026-12-18) — authorization and AI error-path tests, coverage ratchet
+- `roles.controller.spec.ts`: behavioural tests for role listing, blank-name rejection, create + permission application, 404s, assigned-role delete conflict, concurrent P2003 → 409 mapping, and audit calls.
+- `ai.service.spec.ts`: classify via Ollama (enum-case normalization), schema-invalid output → heuristic fallback, provider-unreachable fallback; summarize, recommendations persistence, similar-incident scoring/exclusion, route team mapping + least-loaded agent + honest no-match reason, chat JSON unwrapping and offline fallback.
+- **Result: 175/175 tests; coverage 79.6→88.1 statements, 61.5→71.8 branches, 60.6→72.9 functions, 86.1→93.2 lines.** Thresholds ratcheted to 86/69/70/91 (not lowered). API build green.
 
 ## Exact next task
 
