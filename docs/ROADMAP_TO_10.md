@@ -51,7 +51,7 @@ Criteria: threat model, per-role authorization matrix, zero high/critical adviso
 - [x] Authorization matrix in CI (`scripts/permission-matrix.mjs`, 20 endpoints × 4 roles + invariants)
 - [x] Nest 11 upgrade (clears the `@nestjs/core` + `file-type` advisories; verified 2026-12-18: build + 205/205 tests + live security-checks 22/22 + health/Swagger 200)
 - [ ] Live Redis failover test
-- [ ] Prompt-injection and upload-fuzz tests
+- [x] Prompt-injection and upload-fuzz tests (`ai-injection.spec.ts`: schema-validity, no payload echo, provider distrust, chat write-surface; `incident-upload.spec.ts`: mime/ext spoofing, traversal stored-names — 2026-12-18)
 - [ ] External validation: OWASP ZAP baseline + reviewer pen test (BLOCKED: external)
 Evidence: matrix output, ZAP report, remediation log.
 

@@ -8,7 +8,7 @@ import { pagination, paged, TRANSITIONS, slaDeadlines, AuditService, Notificatio
 import { INCIDENT_STATUSES, PRIORITIES } from "../common/constants";
 import { AssignIncidentDto, CommentDto, CreateIncidentDto, StatusIncidentDto, UpdateIncidentDto } from "../common/dtos";
 import { assertAccess, history, myTeamIds, scrubInternalComments } from "./incident-access";
-import { uploadRootDir } from "./incident-upload";
+import { uploadRootDir, validateUploadFile, storedNameFor } from "./incident-upload";
 import { findPolicy } from "./sla-policy";
 
 const incInclude={category:true,reporter:{select:{id:true,firstName:true,lastName:true,email:true}},assignee:{select:{id:true,firstName:true,lastName:true,email:true}},team:true,problem:true,slaPolicy:true,comments:{include:{author:{select:{id:true,firstName:true,lastName:true}}}} ,attachments:true,_count:{select:{comments:true,attachments:true}}};
@@ -132,14 +132,9 @@ function enumOr400(field:string,value:any,allowed:readonly string[]){ if(value!=
   @UseInterceptors(FileInterceptor("file",{limits:{fileSize:10*1024*1024}}))
   async upload(@Param("id") id:string,@UploadedFile() file:any,@CurrentUser() u:JwtUser){
     await assertAccess(this.db,u,id);
-    if(!file) throw new BadRequestException("file required");
-    const allowed=["image/png","image/jpeg","image/gif","application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","text/csv","application/x-zip-compressed"];
-    if(!allowed.includes(file.mimetype)) throw new BadRequestException("File type not allowed");
-    const ext=path.extname(file.originalname).toLowerCase();
-    const extOk:Record<string,string[]>={ "image/png":[".png"],"image/jpeg":[".jpg",".jpeg"],"image/gif":[".gif"],"application/pdf":[".pdf"],"text/plain":[".txt"],"text/csv":[".csv"],"application/msword":[".doc"],"application/vnd.openxmlformats-officedocument.wordprocessingml.document":[".docx"],"application/x-zip-compressed":[".zip"] };
-    if(extOk[file.mimetype] && !extOk[file.mimetype].includes(ext)) throw new BadRequestException("File extension does not match content type");
+    validateUploadFile(file);
     const uploadRoot=uploadRootDir(); fs.mkdirSync(uploadRoot,{recursive:true});
-    const stored=crypto.randomBytes(16).toString("hex")+"-"+file.originalname.replace(/[^\w.\-]/g,"_");
+    const stored=storedNameFor(file.originalname);
     fs.writeFileSync(path.join(uploadRoot,stored),file.buffer);
     return this.db.incidentAttachment.create({data:{incidentId:id,uploadedById:u.sub,fileName:file.originalname,storedName:stored,mimeType:file.mimetype,sizeBytes:file.size}});
   }

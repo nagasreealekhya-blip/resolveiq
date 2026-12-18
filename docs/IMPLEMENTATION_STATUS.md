@@ -133,6 +133,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Verified on the Nest 11 build: `tsc` build OK; unit **205/205** (24 suites); `prisma validate` OK; live boot on :4499 — `/api/v1/health` 200 `database:up`, `/api/docs` 200; `scripts/security-checks.mjs` **22/22 ALL PASS** (incl. all MFA bypass probes). Scratch server stopped; :3000/:4000 untouched.
 - Docs updated: README/architecture/PORTFOLIO stack version, DECISIONS, `docs/security.md` dependency section, ROADMAP checkbox. **Committed on the upgrade branch.**
 
+## 10/10 program — Phase 1 (part 2): prompt-injection + upload-fuzz suites; upload extraction (2026-12-18, verified)
+- New `src/ai/ai-injection.spec.ts` (12 tests): 6 injection payloads stay schema-valid with no payload echo in explanations; instruction suffix cannot downgrade a CRITICAL outage; schema-violating/non-JSON provider output falls back to heuristic (nothing raw stored); chat performs no writes beyond its two conversation rows; summarize returns exactly the input sentences.
+- New `src/incidents/incident-upload.spec.ts` (9 tests): missing file, disallowed mimes (exe/php/html/svg…), extension↔mime spoofing, all allow-listed pairings, traversal stored-names cannot escape `UPLOAD_DIR`, allow-list/extension-map sync.
+- Extraction (Phase 2 pattern): validation moved from `IncidentsController.upload` into `validateUploadFile`/`storedNameFor`/`ALLOWED_UPLOAD_MIMES`/`UPLOAD_EXTENSIONS` in `incident-upload.ts`; controller delegates — behaviour and error messages unchanged. (First attempt imported the controller in tests, dragging uncovered lines into global coverage below CI thresholds; extraction restored coverage *and* is the architectural fix.)
+- Verified: API build OK; **226/226 tests (26 suites)**; coverage **89.53 / 76.66 / 73.76 / 93.44** (thresholds 86/69/70/91, exit 0); live boot + security-checks **22/22 ALL PASS** on the rebuilt dist. **Committed on the upgrade branch.**
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
