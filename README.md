@@ -6,7 +6,7 @@ Enterprise ITSM platform (single-organization deployment): incidents, service re
 All modules in the master spec: cookie auth + refresh rotation (reuse revokes all sessions) with DB-reloaded permissions (no stale JWT authorization), **TOTP MFA** (AES-GCM-encrypted secrets, one-time recovery codes, replay protection, step-up re-auth for sensitive admin actions), RBAC (SUPER_ADMIN/MANAGER/AGENT/EMPLOYEE server-enforced, designated-approver rules), users/teams, incidents (transitions/comments/internal-notes/attachments/history/escalation/related), service requests w/ approvals and a **service catalog** (prefill + approval routing), SLA policies+breach scheduler+holidays, KB (publish/tags/feedback/full-text), AI classify/recommend/summarize/similar/route/trends/chat/**predictive risk** (Ollama when reachable, Zod-validated heuristic fallback, accept/reject), problems, changes w/ unanimous approvals, **assets**, **risks** (server-computed inherent/residual scores), **infrastructure status monitoring** (`infrastructure:read`), in-app notifications + preferences, real-data dashboard/analytics, scorecards (+snapshots), audit logs, secure file uploads, class-validator DTOs on all write endpoints, correlation IDs + structured request logs.
 
 ## Stack
-Next.js 15 + React 19 + TS + Tailwind + TanStack Query | NestJS 11 + TS + Swagger | PostgreSQL + Prisma 5.22 (migrations in `prisma/migrations/`) | Ollama optional (`qwen2.5:3b` live-verified locally; heuristic fallback otherwise) | pnpm workspaces, Docker Compose, GitHub Actions.
+Next.js 15 + React 19 + TS + Tailwind + TanStack Query | NestJS 11 + TS + Swagger | PostgreSQL + Prisma 5.22 (migrations in `prisma/migrations/`) | Ollama optional (`qwen2.5:3b` live-verified locally; heuristic fallback otherwise) | OpenTelemetry tracing (opt-in) + Prometheus metrics | pnpm workspaces, Docker Compose, GitHub Actions.
 
 ## Architecture & structure
 See `docs/architecture.md`, `docs/database-design.md`, `prisma/schema.prisma`. Monorepo: `apps/web`, `apps/api`, `packages/shared`, `prisma/`, `docs/`, `scripts/`, `tests/e2e`.
@@ -38,7 +38,7 @@ Docker alternative: `docker compose up -d db` then same commands. Full stack (db
 
 ## Testing
 ```powershell
-corepack pnpm --filter @apps/api test     # unit + AI evaluation: SLA, AI schema/fallback, email, risk, MFA, catalog, shared state (365/365, 38 suites)
+corepack pnpm --filter @apps/api test     # unit + AI evaluation: SLA, AI schema/fallback, email, risk, MFA, catalog, shared state (378/378, 42 suites)
 corepack pnpm --filter @apps/api ai:eval  # reproducible AI report (304 labeled cases) → docs/performance/ai-eval-report.md
 corepack pnpm --filter @apps/api build    # tsc
 corepack pnpm --filter @apps/web build    # next build

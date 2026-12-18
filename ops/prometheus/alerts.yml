@@ -1,0 +1,48 @@
+# Alert rules for the ResolveIQ API metrics exposed at /api/v1/metrics.
+# Validate with: promtool check rules ops/prometheus/alerts.yml
+groups:
+  - name: resolveiq-api
+    rules:
+      - alert: ResolveIQApiDown
+        expr: up{job="resolveiq-api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "ResolveIQ API is not scrapeable"
+          description: "The API has been unreachable for 2 minutes. Check the container/process and /api/v1/health/live."
+          runbook: "docs/deployment.md"
+
+      - alert: ResolveIQDatabaseDown
+        expr: resolveiq_database_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "ResolveIQ database is down"
+          description: "/health/ready is reporting database:down (the readiness probe also returns 503, so traffic should drain)."
+          runbook: "docs/deployment.md"
+
+      - alert: ResolveIQHighErrorRate
+        expr: |
+          sum(rate(http_server_errors_total[5m]))
+            /
+          clamp_min(sum(rate(http_requests_total[5m])), 0.001) > 0.05
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "ResolveIQ 5xx ratio above 5%"
+          description: "More than 5% of requests have failed for 10 minutes. Inspect structured HTTP logs (requestId/traceId) for the failing route."
+
+      - alert: ResolveIQSlowRequests
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_ms_bucket[5m]))) > 2000
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "ResolveIQ p95 latency above 2s"
+          description: "Sustained p95 over 2000ms. Check db_query_duration_ms by model and the analytics routes."
+
+      - alert: ResolveIQSlaBreaches
+        expr: increase(sla_breaches_total[1h]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "SLA breach events recorded"
+          description: "The SLA scheduler recorded at least one resolution breach in the last hour."

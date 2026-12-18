@@ -1,0 +1,18 @@
+# Prometheus scrape config for ResolveIQ.
+# In production METRICS_TOKEN is required; mount it as /etc/prometheus/metrics_token.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: resolveiq-api
+    metrics_path: /api/v1/metrics
+    static_configs:
+      - targets: ["api:4000"]
+    # Production: set METRICS_TOKEN and mount it as /etc/prometheus/metrics_token, then add:
+    # authorization:
+    #   type: Bearer
+    #   credentials_file: /etc/prometheus/metrics_token

@@ -51,4 +51,24 @@ services:
     image: redis:7-alpine
     profiles: ["optional"]
     ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
-volumes: { pgdata: {} }
+  # Observability stack: docker compose --profile observability up -d prometheus grafana
+  prometheus:
+    image: prom/prometheus:latest
+    profiles: ["observability"]
+    volumes:
+      - ./ops/prometheus:/etc/prometheus:ro
+      - promdata:/prometheus
+    ports: ["127.0.0.1:${PROM_PORT:-9090}:9090"]
+    depends_on: [api]
+  grafana:
+    image: grafana/grafana:latest
+    profiles: ["observability"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3001}:3000"]
+volumes: { pgdata: {}, promdata: {}, grafanadata: {} }

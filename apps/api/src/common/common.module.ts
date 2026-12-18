@@ -5,6 +5,7 @@ import { AuditService, NotificationService } from "./helpers";
 import { EmailService } from "./email.service";
 import { IdempotencyService } from "./idempotency.service";
 import { RetentionService } from "./retention.service";
+import { metrics } from "./metrics";
 
 @Injectable() export class SlaScheduler {
   private timer:any; private readonly logger=new Logger("SLA");
@@ -18,6 +19,7 @@ import { RetentionService } from "./retention.service";
       const exists=await this.db.sLAEvent.findFirst({where:{incidentId:inc.id,type:"RESOLUTION_BREACH"}});
       if(!exists){
         await this.db.sLAEvent.create({data:{incidentId:inc.id,policyId:inc.slaPolicyId,type:"RESOLUTION_BREACH",dueAt:inc.resolutionDueAt,breachedAt:now}});
+        metrics.counter("sla_breaches_total","SLA breach events recorded",{type:"RESOLUTION"});
         const targets=inc.assigneeId?[inc.assigneeId]:[];
         for(const t of targets) await this.notify.create(t,"SLA_BREACH",`SLA breached: ${inc.title}`,"Resolution deadline passed","/incidents/"+inc.id);
         this.logger.warn(`SLA breach ${inc.id}`);

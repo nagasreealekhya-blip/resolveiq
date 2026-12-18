@@ -22,6 +22,15 @@
     "@nestjs/core": "^11.2.14",
     "@nestjs/platform-express": "^11.2.14",
     "@nestjs/swagger": "^11.4.8",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
+    "@opentelemetry/instrumentation": "^0.303.0",
+    "@opentelemetry/instrumentation-express": "^0.75.0",
+    "@opentelemetry/instrumentation-http": "^0.303.0",
+    "@opentelemetry/resources": "^3.2.0",
+    "@opentelemetry/sdk-trace-base": "^2.12.0",
+    "@opentelemetry/sdk-trace-node": "^2.12.0",
+    "@opentelemetry/semantic-conventions": "^1.45.0",
     "@prisma/client": "^5.22.0",
     "@resolveiq/shared": "workspace:*",
     "bcryptjs": "^2.4.3",
@@ -68,7 +77,9 @@
     },
     "testEnvironment": "node",
     "coverageDirectory": "<rootDir>/../coverage",
-    "coveragePathIgnorePatterns": ["integration-db\\.spec\\.ts$"],
+    "coveragePathIgnorePatterns": [
+      "integration-db\\.spec\\.ts$"
+    ],
     "coverageThreshold": {
       "global": {
         "statements": 86,

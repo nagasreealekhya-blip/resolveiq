@@ -1,6 +1,7 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from "@nestjs/common";
+import { traceIds } from "../tracing";
 
-/** Consistent error shape + server-side logging for 5xx. Response: {statusCode,message,timestamp,requestId,path}. */
+/** Consistent error shape + structured server-side logging for 5xx. Response: {statusCode,message,timestamp,requestId,path}. */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger("HTTP");
@@ -18,7 +19,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message = process.env.NODE_ENV === "production" ? "Internal server error" : exception.message;
     }
     const requestId = req?.requestId || req?.headers?.["x-request-id"] || null;
-    if (status >= 500) this.logger.error(`requestId=${requestId} ${req?.method} ${req?.originalUrl || req?.url} ${status}`, (exception as Error)?.stack);
+    if (status >= 500) this.logger.error(JSON.stringify({
+      level: "error", requestId, ...traceIds(), method: req?.method, path: req?.originalUrl || req?.url, status,
+      error: (exception as Error)?.name, message: process.env.NODE_ENV === "production" ? undefined : (exception as Error)?.message,
+    }), (exception as Error)?.stack);
     res.status(status).json({
       statusCode: status,
       message: Array.isArray(message) ? message.join(", ") : message,

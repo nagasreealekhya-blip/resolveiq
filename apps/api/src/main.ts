@@ -1,3 +1,4 @@
+import "./tracing-bootstrap";
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { ValidationPipe, Logger } from "@nestjs/common";
@@ -10,13 +11,10 @@ import { AppModule } from "./app.module";
 import { AllExceptionsFilter } from "./common/http";
 import { FixedWindowRateLimiter } from "./common/rate-limit";
 import { metrics } from "./common/metrics";
+import { traceIds } from "./tracing";
 
 async function bootstrap(){
-  // Load root .env + apps/api/.env (dotenv-free: rely on shell env / prisma). Simple loader:
-  require("fs"); 
-  for(const p of [require("path").resolve(__dirname,"../../.env"), require("path").resolve(__dirname,"../../../.env"), require("path").resolve(process.cwd(),".env"), require("path").resolve(process.cwd(),"../../.env")]){
-    try{ const txt=require("fs").readFileSync(p,"utf8"); for(const line of txt.split(/\r?\n/)){ const m=line.match(/^([^#=]+)=(.*)$/); if(m&&process.env[m[1].trim()]===undefined) process.env[m[1].trim()]=m[2].trim().replace(/^"|"$/g,""); } }catch{}
-  }
+  // .env is already loaded by the tracing bootstrap (first import); keep the checks here.
   if(!process.env.JWT_SECRET) throw new Error("JWT_SECRET is required (set in .env)");
   if(process.env.NODE_ENV==="production" && process.env.JWT_SECRET.length<32) throw new Error("JWT_SECRET must be >=32 chars in production");
   // MFA is optional; without a valid key enrollment fails closed at request time. Warn early instead of at first use.
@@ -30,13 +28,19 @@ async function bootstrap(){
   app.use(cookieParser());
   // Correlation IDs + structured request logging + Prometheus HTTP metrics (observability)
   const httpLog=new Logger("HTTP");
+  let inFlight=0;
   app.use((req:any,res:any,next:any)=>{
     req.requestId = req.headers["x-request-id"] || crypto.randomUUID();
     res.setHeader("x-request-id", req.requestId);
+    // Correlation headers must be set before the response is sent (the finish handler is too late).
+    const reqIds = traceIds();
+    if (reqIds.traceId) res.setHeader("x-trace-id", reqIds.traceId);
+    inFlight++; metrics.gauge("http_requests_in_flight","Requests currently being served",inFlight);
     const start=Date.now();
     res.on("finish",()=>{
       const durationMs=Date.now()-start;
-      httpLog.log(JSON.stringify({requestId:req.requestId,method:req.method,path:req.originalUrl||req.url,status:res.statusCode,durationMs}));
+      httpLog.log(JSON.stringify({requestId:req.requestId,...reqIds,method:req.method,path:req.originalUrl||req.url,status:res.statusCode,durationMs}));
+      inFlight--; metrics.gauge("http_requests_in_flight","Requests currently being served",inFlight);
       // Label by route TEMPLATE (bounded cardinality), never the concrete URL.
       const route = req.route?.path ? `${req.baseUrl||""}${req.route.path}` : "unmatched";
       metrics.counter("http_requests_total","HTTP requests by method, route template and status",{method:req.method,route,status:res.statusCode});
