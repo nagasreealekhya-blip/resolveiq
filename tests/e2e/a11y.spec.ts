@@ -50,7 +50,8 @@ test("a11y: authenticated core pages (admin)", async ({ page }) => {
   await login(page);
   // /dashboard renders widgets asynchronously; wait for the heading/data region.
   await page.getByText(/total incidents/i).first().waitFor();
-  const paths = ["/dashboard", "/incidents", "/analytics", "/admin/users", "/knowledge-base", "/service-catalog"];
+  const paths = ["/dashboard", "/incidents", "/analytics", "/admin/users", "/knowledge-base", "/service-catalog",
+    "/service-requests", "/changes", "/problems", "/assets", "/risks", "/notifications", "/profile", "/settings"];
   const failures: string[] = [];
   for (const path of paths) {
     await page.goto(path);

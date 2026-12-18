@@ -12,7 +12,7 @@ export default function SRs(){
   return <div>
     <div className="mb-4 flex flex-wrap justify-between gap-3"><h1 className="text-2xl font-bold">Service Requests</h1>
     <div className="flex gap-2"><input placeholder="Search…" className="w-52" value={search} onChange={e=>setSearch(e.target.value)}/>
-    <select value={status} onChange={e=>setStatus(e.target.value)} className="w-44"><option value="">All statuses</option>{["OPEN","PENDING_APPROVAL","APPROVED","REJECTED","IN_PROGRESS","FULFILLED","CLOSED"].map(s=><option key={s}>{s}</option>)}</select>
+    <select aria-label="Filter by status" value={status} onChange={e=>setStatus(e.target.value)} className="w-44"><option value="">All statuses</option>{["OPEN","PENDING_APPROVAL","APPROVED","REJECTED","IN_PROGRESS","FULFILLED","CLOSED"].map(s=><option key={s}>{s}</option>)}</select>
     <Button onClick={()=>setOpen(true)}>+ New Request</Button></div></div>
     <ErrorBox msg={err}/>
     {q.isLoading?<Spinner/>:rows.length===0?<Card><Empty/></Card>:<Card className="p-0 overflow-x-auto"><table className="w-full text-sm">

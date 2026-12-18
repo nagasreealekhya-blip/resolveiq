@@ -17,10 +17,10 @@ export default function Dashboard({title="Dashboard"}:any){
   const cats=(d.byStatus||[]).map((r:any)=>({name:r.status,count:r._count}));
   return <div>
     <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><h1 className="text-2xl font-bold">{title}</h1>
-      <div className="flex gap-2">
-        <select aria-label="Date range" value={days} onChange={e=>setDays(e.target.value)} className="w-36"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
-        <select aria-label="Priority filter" value={priority} onChange={e=>setPriority(e.target.value)} className="w-36"><option value="">All priorities</option>{["CRITICAL","HIGH","MEDIUM","LOW"].map(p=><option key={p}>{p}</option>)}</select>
-        <select aria-label="Team filter" value={teamId} onChange={e=>setTeamId(e.target.value)} className="w-44"><option value="">All teams</option>{(teams.data?.data||[]).map((t:any)=><option key={t.id} value={t.id}>{t.name}</option>)}</select>
+      <div className="flex flex-wrap gap-2">
+        <select aria-label="Date range" value={days} onChange={e=>setDays(e.target.value)} className="w-36 max-w-full"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
+        <select aria-label="Priority filter" value={priority} onChange={e=>setPriority(e.target.value)} className="w-36 max-w-full"><option value="">All priorities</option>{["CRITICAL","HIGH","MEDIUM","LOW"].map(p=><option key={p}>{p}</option>)}</select>
+        <select aria-label="Team filter" value={teamId} onChange={e=>setTeamId(e.target.value)} className="w-44 max-w-full"><option value="">All teams</option>{(teams.data?.data||[]).map((t:any)=><option key={t.id} value={t.id}>{t.name}</option>)}</select>
       </div></div>
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
       <Stat label="Total incidents" value={d.total}/><Stat label="Open / active" value={d.open}/><Stat label="Critical incidents" value={d.critical}/><Stat label="Resolved (+closed)" value={d.resolvedPlusClosed}/>

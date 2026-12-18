@@ -46,7 +46,7 @@ node scripts/security-checks.mjs          # security regression vs running API (
 node scripts/load-test-auth.mjs 100 300   # authenticated load @100 concurrency (0 errors measured)
 node scripts/backup-db.mjs                # pg_dump backup (restore verified)
 ```
-Playwright E2E in `tests/e2e` (Chromium installed; 23/23 passed, including the MFA, CSP, accessibility (axe), mobile-navigation, asset/risk/infrastructure/AI-risk and service-catalog specs — see `docs/testing.md` and `docs/IMPLEMENTATION_STATUS.md`).
+Playwright E2E in `tests/e2e` (Chromium installed; 27/27 passed, including the MFA, CSP, accessibility (axe), keyboard-only, responsive, mobile-navigation, asset/risk/infrastructure/AI-risk and service-catalog specs — see `docs/testing.md` and `docs/IMPLEMENTATION_STATUS.md`).
 
 ## API / Security / Deployment
 Swagger: http://localhost:4000/api/docs · Security checklist: `docs/security.md` · Deployment: `docs/deployment.md`

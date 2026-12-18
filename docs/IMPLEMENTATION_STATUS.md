@@ -270,6 +270,16 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Runbook:** image builds, compose stack, required deploy secrets, and the forward-only migration/rollback procedure are documented in `docs/deployment.md`.
 - Evidence from the isolated `riqphase2` stack: fresh DB → 7 migrations → production seed guard → api+web healthy → web `/login` 200; rollback drill PASS; security-checks 22/22 against the containerized API. Not verified locally: Trivy scan and the deploy workflow.
 
+## Frontend UX and accessibility workstream (2026-12-18, verified)
+- **Dialog focus management was missing despite the comment claiming it.** `Modal` now: is labelled by its title (`aria-labelledby`), moves focus in (first form control, or the previous `autoFocus`), traps Tab/Shift+Tab, closes on Escape and backdrop click, restores focus to the trigger, and keeps a ref to `onClose` so re-renders while typing cannot steal focus. `ConfirmDialog` focuses Cancel first.
+- **Form labelling:** `Field` binds one `label` to the control (`htmlFor`/`id`), announces errors with `aria-describedby` + `role="alert"`, and renders the required marker outside the label so the accessible name stays exactly "Title". `LookupInput` forwards `id`/`aria-*` to its select. `ErrorBox` is `role="alert"`, the search input has an `aria-label`, and `Sidebar` navigation is named.
+- **List states:** `CrudPage` now distinguishes loading (skeleton), error (message + Retry) and empty, instead of showing "empty" on a failed request.
+- **Responsive fixes (real overflow found at 375px):** the dashboard filter row was 121px too wide and the KB search row 122px too wide; both now wrap (`flex-wrap` + `max-w-full`).
+- **Contrast/name fixes from the expanded axe run:** `service-requests` status select got an accessible name; secondary text on `notifications` and `settings` was darkened to pass 4.5:1.
+- **Tests:** new `tests/e2e/ux.spec.ts` (5): keyboard-only sign-in → sidebar link → incident search; dialog focus-in/trap/Escape/restore; responsive checks at 375/768/1280 with horizontal-overflow assertions and drawer-vs-sidebar behaviour. The axe spec now covers 14 authenticated routes (was 6) plus the public auth pages.
+- Verified: web build OK, `next lint` clean, full Playwright suite **27/27 PASS**.
+- Remaining (not claimed): a manual keyboard/screen-reader walkthrough and screenshots per breakpoint; many admin pages still use the generic config-driven `CrudPage` form rather than bespoke domain forms.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

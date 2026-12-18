@@ -1,0 +1,136 @@
+import { test, expect } from "@playwright/test";
+
+/**
+ * Keyboard-only and responsive evidence for the UX workstream.
+ * - keyboard: login, sidebar navigation and incident search with no mouse,
+ *   plus dialog focus trap / Escape / focus restore.
+ * - responsive: no horizontal overflow at mobile/tablet/desktop on core routes,
+ *   drawer only below the md breakpoint.
+ */
+
+const CREDS = { email: "admin@resolveiq.local", password: "Admin@12345" };
+
+async function login(page: any) {
+  await page.goto("/login");
+  await page.getByLabel(/email/i).fill(CREDS.email);
+  await page.getByLabel(/password/i).fill(CREDS.password);
+  await page.getByRole("button", { name: /sign in/i }).click();
+  await page.waitForURL("**/dashboard");
+}
+
+/** Press Tab until the focused element's accessible text/placeholder contains `needle`. */
+async function tabUntil(page: any, needle: string, max = 120) {
+  const target = needle.toLowerCase();
+  for (let i = 0; i < max; i++) {
+    await page.keyboard.press("Tab");
+    const hit = await page.evaluate((n: string) => {
+      const el = document.activeElement as HTMLElement | null;
+      const text = [el?.getAttribute("aria-label"), el?.getAttribute("placeholder"), el?.textContent].filter(Boolean).join(" ").toLowerCase();
+      return text.includes(n);
+    }, target);
+    if (hit) return true;
+  }
+  return false;
+}
+
+/** Tab until a LINK whose exact text is `name` is focused (avoids matching "My Incidents" or a search box). */
+async function tabToLink(page: any, name: string, max = 120) {
+  const want = name.toLowerCase();
+  for (let i = 0; i < max; i++) {
+    await page.keyboard.press("Tab");
+    if (await page.evaluate((w: string) => {
+      const el = document.activeElement as HTMLElement | null;
+      return !!el && el.tagName === "A" && (el.textContent || "").trim().toLowerCase() === w;
+    }, want)) return true;
+  }
+  return false;
+}
+
+/** Tab until an INPUT with the given placeholder fragment is focused. */
+async function tabToInput(page: any, placeholder: string, max = 160) {
+  const want = placeholder.toLowerCase();
+  for (let i = 0; i < max; i++) {
+    await page.keyboard.press("Tab");
+    if (await page.evaluate((w: string) => {
+      const el = document.activeElement as HTMLElement | null;
+      return !!el && el.tagName === "INPUT" && (el.getAttribute("placeholder") || "").toLowerCase().includes(w);
+    }, want)) return true;
+  }
+  return false;
+}
+
+test("keyboard only: sign in, navigate to incidents and search", async ({ page }) => {
+  await page.goto("/login");
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel(/email/i)).toBeFocused();
+  await page.keyboard.type(CREDS.email);
+  await page.keyboard.press("Tab");
+  await page.keyboard.type(CREDS.password);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: /sign in/i })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.waitForURL("**/dashboard");
+
+  expect(await tabToLink(page, "Incidents")).toBe(true);
+  await page.keyboard.press("Enter");
+  await page.waitForURL("**/incidents");
+
+  expect(await tabToInput(page, "search incidents")).toBe(true);
+  await page.keyboard.type("printer");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/search=printer/);
+});
+
+test("dialog: focus moves in, Tab is trapped, Escape closes and restores focus", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/categories");
+  await expect(page.getByRole("heading", { name: /incident categories/i })).toBeVisible();
+
+  expect(await tabUntil(page, "+ new")).toBe(true);
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  // The first form control receives focus, not the close button.
+  const focusedTag = await page.evaluate(() => document.activeElement?.tagName);
+  expect(["INPUT", "SELECT", "TEXTAREA"]).toContain(focusedTag);
+
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  // Focus returns to the trigger.
+  expect(await page.evaluate(() => document.activeElement?.textContent?.toLowerCase().includes("+ new"))).toBe(true);
+});
+
+const VIEWPORTS = [
+  { name: "mobile", width: 375, height: 812 },
+  { name: "tablet", width: 768, height: 1024 },
+  { name: "desktop", width: 1280, height: 800 },
+];
+
+for (const vp of VIEWPORTS) {
+  test(`responsive: ${vp.name} (${vp.width}px) has no horizontal overflow and the right navigation`, async ({ page }) => {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await login(page);
+    for (const path of ["/dashboard", "/incidents", "/knowledge-base"]) {
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `${path} overflows at ${vp.width}px`).toBeLessThanOrEqual(1);
+    }
+    const openMenu = page.getByRole("button", { name: /open menu/i });
+    const sidebarNav = page.getByRole("navigation", { name: /main navigation/i }).first();
+    if (vp.width < 768) {
+      await expect(openMenu).toBeVisible();
+      await openMenu.click();
+      await expect(page.getByRole("dialog", { name: /navigation/i })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog", { name: /navigation/i })).toHaveCount(0);
+    } else {
+      await expect(openMenu).toBeHidden();
+      await expect(sidebarNav).toBeVisible();
+    }
+  });
+}

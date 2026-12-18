@@ -16,6 +16,6 @@ export default function Settings(){
     <Button className="mt-2" disabled={saving} onClick={async()=>{ setSaving(true); await patch("/notifications/preferences",form); toast("Preferences saved"); setSaving(false); }}>Save preferences</Button></Card>
   <MfaSettings/>
   <Card><h3 className="font-semibold mb-2">AI provider</h3><p className="text-sm text-slate-500">Ollama: {ai.data?.ollama?"online":"offline (heuristic fallback active)"} · Model: {ai.data?.model}</p>
-  <p className="text-xs text-slate-400 mt-1">Configure OLLAMA_URL / OLLAMA_MODEL in .env. Never expose local Ollama publicly.</p></Card>
+  <p className="text-xs text-slate-600 mt-1">Configure OLLAMA_URL / OLLAMA_MODEL in .env. Never expose local Ollama publicly.</p></Card>
   </div>;
 }

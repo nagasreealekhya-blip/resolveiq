@@ -6,7 +6,7 @@ import { Button, Card, Modal, Skeleton, Empty, ErrorBox, Badge, useToast, Field,
 
 /** Relationship selector: loads candidates from an API collection instead of asking for a UUID.
   If the lookup fails it shows an inline error with a Retry action (no raw-ID fallback). */
-function LookupInput({ endpoint, value, onChange, multiple, placeholder }: any) {
+function LookupInput({ endpoint, value, onChange, multiple, placeholder, id, "aria-invalid": ariaInvalid, "aria-describedby": describedBy }: any) {
   const q = useQuery({ queryKey: ["lookup", endpoint], queryFn: () => api(`${endpoint}?limit=100`) });
   const rows: any[] = Array.isArray(q.data) ? q.data : (q.data?.data || []);
   const labelOf = (r: any) => {
@@ -20,10 +20,10 @@ function LookupInput({ endpoint, value, onChange, multiple, placeholder }: any) 
     <div>Could not load options.</div>
     <button type="button" className="mt-1 font-medium underline disabled:opacity-50" disabled={q.isFetching} onClick={() => q.refetch()}>{q.isFetching ? "Retrying…" : "Retry"}</button>
   </div>;
-  if (multiple) return <select multiple size={6} value={Array.isArray(value) ? value : []} onChange={e => onChange([...e.target.selectedOptions].map(o => o.value))}>
+  if (multiple) return <select id={id} aria-invalid={ariaInvalid} aria-describedby={describedBy} multiple size={6} value={Array.isArray(value) ? value : []} onChange={e => onChange([...e.target.selectedOptions].map(o => o.value))}>
     {rows.map(r => <option key={r.id} value={r.id}>{labelOf(r)}</option>)}
   </select>;
-  return <select value={value || ""} onChange={e => onChange(e.target.value || null)}>
+  return <select id={id} aria-invalid={ariaInvalid} aria-describedby={describedBy} value={value || ""} onChange={e => onChange(e.target.value || null)}>
     <option value="">{placeholder || "Select…"}</option>
     {rows.map(r => <option key={r.id} value={r.id}>{labelOf(r)}</option>)}
   </select>;
@@ -52,11 +52,14 @@ export function CrudPage({title,endpoint,fields,columns,transform,onCreateExtra,
   return <div>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-bold">{title}</h1>
-      <div className="flex gap-2"><input placeholder="Search…" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}} className="w-56"/><Button onClick={openCreate}>+ New</Button></div>
+      <div className="flex gap-2"><input aria-label="Search records" placeholder="Search…" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}} className="w-56"/><Button onClick={openCreate}>+ New</Button></div>
     </div>
     <ErrorBox msg={error}/>
     <Card className="p-0 overflow-x-auto">
-      {q.isLoading?<Skeleton/>:rows.length===0?<Empty/>:
+      {q.isLoading?<Skeleton/>:q.isError?<div className="p-4">
+        <ErrorBox msg={`Could not load ${title}: ${(q.error as any)?.message || "request failed"}`}/>
+        <Button variant="secondary" onClick={()=>q.refetch()}>Retry</Button>
+      </div>:rows.length===0?<Empty/>:
       <table className="w-full text-sm"><thead><tr className="border-b dark:border-slate-800 text-left text-slate-500">{columns.map((c:any)=><th key={c.key||c.label} className="px-4 py-3">{c.label}</th>)}<th className="px-4 py-3">Actions</th></tr></thead>
       <tbody>{rows.map((r:any,i:number)=><tr key={r.id||i} className="border-b dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
         {columns.map((c:any)=><td key={c.key||c.label} className="px-4 py-3">{c.render?c.render(r):(typeof r[c.key]==="boolean"?String(r[c.key]):String(r[c.key]??"—"))}</td>)}
@@ -66,7 +69,7 @@ export function CrudPage({title,endpoint,fields,columns,transform,onCreateExtra,
     <div className="mt-3 flex items-center gap-3 text-sm"><Button variant="secondary" disabled={page<=1} onClick={()=>setPage(page-1)}>Prev</Button><span>Page {page} / {totalPages} ({total} records)</span><Button variant="secondary" disabled={page>=totalPages} onClick={()=>setPage(page+1)}>Next</Button></div>
     <Modal open={open} onClose={()=>setOpen(false)} title={editing?`Edit ${title}`:`New ${title}`}>
       <form onSubmit={submit} className="space-y-3">
-        {fields.map((fd:any)=><Field key={fd.name} label={fd.label||fd.name}>
+        {fields.map((fd:any)=><Field key={fd.name} label={fd.label||fd.name} required={fd.required}>
           {fd.type==="select"?<select value={form[fd.name]||""} onChange={e=>setForm({...form,[fd.name]:e.target.value})}><option value="">Select…</option>{fd.options.map((o:any)=><option key={o.value||o} value={o.value||o}>{o.label||o}</option>)}</select>
           :fd.type==="lookup"||fd.type==="lookup-multi"?<LookupInput endpoint={fd.lookup} multiple={fd.type==="lookup-multi"} placeholder={fd.placeholder} value={form[fd.name]} onChange={(v:any)=>setForm({...form,[fd.name]:v})}/>
           :fd.type==="textarea"?<textarea rows={3} value={form[fd.name]||""} onChange={e=>setForm({...form,[fd.name]:e.target.value})} required={fd.required}/>
