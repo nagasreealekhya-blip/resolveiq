@@ -3,7 +3,7 @@
 Enterprise ITSM platform (single-organization deployment): incidents, service requests, SLA, knowledge base, problems, changes, assets, risks, infrastructure monitoring, notifications, analytics, scorecards, audit — with AI classification/troubleshooting via local Ollama (graceful offline fallback). Multi-tenancy is **not** implemented; see `docs/SAAS_ASSESSMENT.md` for the assessed design required before serving multiple organizations.
 
 ## Features
-All modules in the master spec: cookie auth + refresh rotation (reuse revokes all sessions) with DB-reloaded permissions (no stale JWT authorization), **TOTP MFA** (AES-GCM-encrypted secrets, one-time recovery codes, replay protection, step-up re-auth for sensitive admin actions), RBAC (SUPER_ADMIN/MANAGER/AGENT/EMPLOYEE server-enforced, designated-approver rules), users/teams, incidents (transitions/comments/internal-notes/attachments/history/escalation/related), service requests w/ approvals, SLA policies+breach scheduler+holidays, KB (publish/tags/feedback/full-text), AI classify/recommend/summarize/similar/route/trends/chat/**predictive risk** (Ollama when reachable, Zod-validated heuristic fallback, accept/reject), problems, changes w/ unanimous approvals, **assets**, **risks** (server-computed inherent/residual scores), **infrastructure status monitoring** (`infrastructure:read`), in-app notifications + preferences, real-data dashboard/analytics, scorecards (+snapshots), audit logs, secure file uploads, class-validator DTOs on all write endpoints, correlation IDs + structured request logs.
+All modules in the master spec: cookie auth + refresh rotation (reuse revokes all sessions) with DB-reloaded permissions (no stale JWT authorization), **TOTP MFA** (AES-GCM-encrypted secrets, one-time recovery codes, replay protection, step-up re-auth for sensitive admin actions), RBAC (SUPER_ADMIN/MANAGER/AGENT/EMPLOYEE server-enforced, designated-approver rules), users/teams, incidents (transitions/comments/internal-notes/attachments/history/escalation/related), service requests w/ approvals and a **service catalog** (prefill + approval routing), SLA policies+breach scheduler+holidays, KB (publish/tags/feedback/full-text), AI classify/recommend/summarize/similar/route/trends/chat/**predictive risk** (Ollama when reachable, Zod-validated heuristic fallback, accept/reject), problems, changes w/ unanimous approvals, **assets**, **risks** (server-computed inherent/residual scores), **infrastructure status monitoring** (`infrastructure:read`), in-app notifications + preferences, real-data dashboard/analytics, scorecards (+snapshots), audit logs, secure file uploads, class-validator DTOs on all write endpoints, correlation IDs + structured request logs.
 
 ## Stack
 Next.js 14 + React + TS + Tailwind + TanStack Query | NestJS 10 + TS + Swagger | PostgreSQL + Prisma 5.22 (migrations in `prisma/migrations/`) | Ollama optional (`qwen2.5:3b` live-verified locally; heuristic fallback otherwise) | pnpm workspaces, Docker Compose, GitHub Actions.
@@ -38,14 +38,14 @@ Docker alternative: `docker compose up -d db` then same commands. Full stack (db
 
 ## Testing
 ```powershell
-corepack pnpm --filter @apps/api test     # unit + AI evaluation: SLA, AI schema/fallback, email, risk scoring, MFA/TOTP/step-up (178/178, 23 suites)
+corepack pnpm --filter @apps/api test     # unit + AI evaluation: SLA, AI schema/fallback, email, risk scoring, MFA/TOTP/step-up, catalog (188/188, 24 suites)
 corepack pnpm --filter @apps/api build    # tsc
 corepack pnpm --filter @apps/web build    # next build
 node scripts/security-checks.mjs          # security regression vs running API (22/22, includes MFA bypasses)
 node scripts/load-test-auth.mjs 100 300   # authenticated load @100 concurrency (0 errors measured)
 node scripts/backup-db.mjs                # pg_dump backup (restore verified)
 ```
-Playwright E2E in `tests/e2e` (Chromium installed; 19/19 passed with CSP enforcing, including the MFA, CSP, mobile-navigation and asset/risk/infrastructure/AI-risk specs — see `docs/testing.md` and `docs/IMPLEMENTATION_STATUS.md`).
+Playwright E2E in `tests/e2e` (Chromium installed; 21/21 passed with CSP enforcing, including the MFA, CSP, mobile-navigation, asset/risk/infrastructure/AI-risk and service-catalog specs — see `docs/testing.md` and `docs/IMPLEMENTATION_STATUS.md`).
 
 ## API / Security / Deployment
 Swagger: http://localhost:4000/api/docs · Security checklist: `docs/security.md` · Deployment: `docs/deployment.md`

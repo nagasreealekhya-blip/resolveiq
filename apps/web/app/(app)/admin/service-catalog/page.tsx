@@ -1,0 +1,5 @@
+"use client";
+import { CrudPage } from "../../../../components/Crud";
+export default function P(){ return <CrudPage title="Service Catalog" endpoint="/service-catalog"
+  fields={[{name:"name",label:"Name",required:true},{name:"description",label:"Description",type:"textarea"},{name:"category",label:"Category"},{name:"defaultPriority",label:"Default priority",type:"select",options:["CRITICAL","HIGH","MEDIUM","LOW"]},{name:"requiresApproval",label:"Requires approval",type:"checkbox"},{name:"fulfillmentTeamId",label:"Fulfillment team",type:"lookup",lookup:"/teams",placeholder:"No team"},{name:"estimatedDays",label:"Estimated days",type:"number"},{name:"eligibility",label:"Eligibility"},{name:"isActive",label:"Active",type:"checkbox"}]}
+  columns={[{key:"name",label:"Service"},{key:"category",label:"Category"},{key:"defaultPriority",label:"Priority"},{key:"requiresApproval",label:"Approval"},{key:"fulfillmentTeam",label:"Team",render:(r:any)=>r.fulfillmentTeam?.name||"—"},{key:"requests",label:"Requests",render:(r:any)=>String(r._count?.requests??0)},{key:"isActive",label:"Active"}]} />; }

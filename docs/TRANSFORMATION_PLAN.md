@@ -156,6 +156,13 @@ Nothing is committed until the owner approves the diff. `HEAD` and `v1.0.0` must
 - Build order updated (root `build` builds shared first) and CI builds shared after install.
 - **Verified:** shared build, API build, 178/178 tests (coverage 88.2/72.3/73.1/93.2), web build, and an API booted from `dist` on :4003 resolving `@resolveiq/shared` at runtime (health `database: up`); port freed afterwards.
 
+### Stage 17 (2026-12-18) — service catalog
+- **Schema:** `ServiceCatalogItem` (name, description, category, default priority, requires approval, fulfillment team, estimated days, eligibility, active) + `ServiceRequest.catalogItemId` (SetNull). Additive migration `20261218000000_add_service_catalog` generated with `migrate diff` and applied via `migrate deploy`.
+- **API:** `service-catalog` controller (list/detail for `catalog:read`, create/update/retire for `catalog:manage`, soft delete, allowlisted fields, team validation, duplicate-name guard, audit events). Service-request creation accepts `catalogItemId`: it prefills category/priority/team and, when the item requires approval without an explicit approver, routes to the fulfillment (or requester's) team manager and validates that approver.
+- **Permissions/seed:** `catalog:read` for all roles, `catalog:manage` for MANAGER/SUPER_ADMIN; six seeded catalog offerings.
+- **Web:** employee catalog page (`/service-catalog`) with a request dialog, and an admin CRUD page (`/admin/service-catalog`) with lookup fields; sidebar entries.
+- **Verified:** unit **188/188** (new catalog controller spec), coverage 88.8/74.0/74.0/93.6; Playwright **21/21** on the isolated stack (new catalog browse/request and catalog admin tests), API+web builds green, migration applied to the dev DB.
+
 ## Exact next task
 
-Gate B quality: reduce `any` usage; then the service-catalog module from the external audit. External blockers remain: independent pen test, managed KMS/Redis/object storage, and multi-tenancy (design only in `docs/SAAS_ASSESSMENT.md`). CSP enforcement is now just the owner's `CSP_ENFORCE=true` decision.
+Gate B quality: reduce `any` usage; then frontend workflow polish (global search, incident timeline) from the external audit. External blockers remain: independent pen test, managed KMS/Redis/object storage, and multi-tenancy (design only in `docs/SAAS_ASSESSMENT.md`). CSP enforcement is now just the owner's `CSP_ENFORCE=true` decision.

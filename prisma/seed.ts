@@ -3,9 +3,9 @@ import * as bcrypt from "bcryptjs";
 const db = new PrismaClient();
 const PERMS: Record<string,string[]> = {
   SUPER_ADMIN: ["*"],
-  MANAGER: ["incidents:read","incidents:update","incidents:assign","teams:read","analytics:read","scorecards:read","kb:read","kb:create","kb:edit","ai:use","problems:read","problems:manage","changes:read","changes:manage","changes:approve","requests:read","requests:approve","sla:read","notifications:read","users:read","assets:read","assets:manage","risks:read","risks:manage","infrastructure:read"],
-  AGENT: ["incidents:read","incidents:update","incidents:comment","kb:read","kb:create","kb:edit","ai:use","problems:read","changes:read","requests:read","notifications:read","assets:read","risks:read"],
-  EMPLOYEE: ["incidents:create","incidents:read","kb:read","ai:use","requests:create","requests:read","notifications:read","incidents:comment"],
+  MANAGER: ["incidents:read","incidents:update","incidents:assign","teams:read","analytics:read","scorecards:read","kb:read","kb:create","kb:edit","ai:use","problems:read","problems:manage","changes:read","changes:manage","changes:approve","requests:read","requests:approve","sla:read","notifications:read","users:read","assets:read","assets:manage","risks:read","risks:manage","infrastructure:read","catalog:read","catalog:manage"],
+  AGENT: ["incidents:read","incidents:update","incidents:comment","kb:read","kb:create","kb:edit","ai:use","problems:read","changes:read","requests:read","notifications:read","assets:read","risks:read","catalog:read"],
+  EMPLOYEE: ["incidents:create","incidents:read","kb:read","ai:use","requests:create","requests:read","notifications:read","incidents:comment","catalog:read"],
 };
 const ALL = [...new Set(Object.values(PERMS).flat())];
 async function ensureUser(email:string, pw:string, first:string, last:string, role:string){
@@ -82,6 +82,16 @@ async function main(){
     await db.changeRequest.create({data:{title:"Upgrade VPN gateway firmware",description:"Apply vendor firmware fixing MTU bug",justification:"Resolve recurring disconnects",implementationPlan:"Maintenance window 22:00-23:00",rollbackPlan:"Restore previous firmware image",risk:"MEDIUM",requesterId:manager.id,plannedStart:new Date(Date.now()+86400e3),plannedEnd:new Date(Date.now()+86400e3+3600e3)}});
   if(!(await db.serviceRequest.findFirst({where:{title:"New employee IT access - onboarding"}})))
     await db.serviceRequest.create({data:{title:"New employee IT access - onboarding",description:"Laptop, accounts, VPN for new hire",category:"New employee IT access",requesterId:emp.id,approverId:manager.id}});
+  const catalog:[string,string,string,string,boolean,number,string|null][]=[
+    ["Laptop request","Standard corporate laptop with imaging","Hardware","MEDIUM",true,14,"Any employee with manager approval"],
+    ["Software installation","Install approved software on a managed device","Software","LOW",false,2,null],
+    ["VPN access","Remote-access VPN account","Access","MEDIUM",true,1,"Employees with an approved remote-work setup"],
+    ["New employee IT onboarding","Laptop, accounts and access for a new hire","Access","HIGH",true,5,null],
+    ["Email account","Create or restore an email account","Email","MEDIUM",false,1,null],
+    ["Password reset","Account recovery for a locked-out user","Access","HIGH",false,1,null],
+  ];
+  for(const [name,description,category,prio,approval,days,eligibility] of catalog)
+    await db.serviceCatalogItem.upsert({where:{name},update:{},create:{name,description,category,defaultPriority:prio as any,requiresApproval:approval,fulfillmentTeamId:team.id,estimatedDays:days,eligibility}});
   const holidays:[string,string][]=[["2026-12-25","Christmas"],["2027-01-01","New Year's Day"],["2027-01-26","Republic Day (IN)"],["2027-08-15","Independence Day (IN)"],["2027-10-02","Gandhi Jayanti (IN)"]];
   for(const [d,name] of holidays) await db.holiday.upsert({where:{date_region:{date:new Date(d),region:"IN"}},update:{},create:{date:new Date(d),name,region:"IN"}});
   console.log("Seed complete. Admin:", admin.email);

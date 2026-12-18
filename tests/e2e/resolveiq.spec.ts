@@ -118,6 +118,24 @@ test("predictive AI risk page loads for an employee", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /predictive incident risk/i })).toBeVisible();
 });
 
+test("employee can browse the service catalog and submit a request", async ({ page }) => {
+  await login(page, "employee");
+  await page.goto("/service-catalog");
+  await expect(page.getByRole("heading", { name: /service catalog/i })).toBeVisible();
+  const card = page.locator("div.rounded-xl", { hasText: "Password reset" }).first();
+  await card.getByRole("button", { name: /^request$/i }).click();
+  await page.getByLabel(/details/i).fill("E2E catalog request " + Date.now());
+  await page.getByRole("button", { name: /submit request/i }).click();
+  await expect(page.getByText(/request submitted/i)).toBeVisible();
+});
+
+test("manager can manage the service catalog", async ({ page }) => {
+  await login(page, "manager");
+  await page.goto("/admin/service-catalog");
+  await expect(page.getByRole("heading", { name: /service catalog/i })).toBeVisible();
+  await expect(page.getByText("Laptop request")).toBeVisible();
+});
+
 test("unauthenticated user redirected to login", async ({ page }) => {
   await page.goto("/dashboard");
   await page.waitForURL("**/login**");

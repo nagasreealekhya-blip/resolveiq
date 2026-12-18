@@ -119,7 +119,30 @@ export class CreateServiceRequestDto {
   @IsOptional() @IsString() approverId?: string | null;
   @IsOptional() @IsString() assigneeId?: string | null;
   @IsOptional() @IsString() teamId?: string | null;
+  @IsOptional() @IsString() catalogItemId?: string;
   @IsOptional() @IsString() dueAt?: string;
+}
+export class CreateCatalogItemDto {
+  @IsString() @MinLength(1) name!: string;
+  @IsOptional() @IsString() description?: string;
+  @IsOptional() @IsString() category?: string;
+  @IsOptional() @IsIn(PRIORITIES) defaultPriority?: string;
+  @IsOptional() @IsBoolean() requiresApproval?: boolean;
+  @IsOptional() @IsString() fulfillmentTeamId?: string | null;
+  @IsOptional() @Type(() => Number) @IsInt() estimatedDays?: number;
+  @IsOptional() @IsString() eligibility?: string;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+}
+export class UpdateCatalogItemDto {
+  @IsOptional() @IsString() name?: string;
+  @IsOptional() @IsString() description?: string;
+  @IsOptional() @IsString() category?: string;
+  @IsOptional() @IsIn(PRIORITIES) defaultPriority?: string;
+  @IsOptional() @IsBoolean() requiresApproval?: boolean;
+  @IsOptional() @IsString() fulfillmentTeamId?: string | null;
+  @IsOptional() @Type(() => Number) @IsInt() estimatedDays?: number;
+  @IsOptional() @IsString() eligibility?: string;
+  @IsOptional() @IsBoolean() isActive?: boolean;
 }
 export class UpdateServiceRequestDto {
   @IsOptional() @IsString() title?: string;

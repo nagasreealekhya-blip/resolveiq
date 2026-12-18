@@ -194,6 +194,7 @@ model Team {
  serviceRequests ServiceRequest[]
  scorecards ServiceScorecard[]
  assets Asset[]
+ catalogItems ServiceCatalogItem[] @relation("CatalogFulfillmentTeam")
   createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
 }
@@ -329,7 +330,9 @@ model ServiceRequest {
   fulfillmentNotes String?
  fulfilledAt DateTime?
  dueAt DateTime?
-  approvals ServiceRequestApproval[]
+  catalogItemId String?
+  catalogItem ServiceCatalogItem? @relation(fields:[catalogItemId],references:[id],onDelete:SetNull)
+ approvals ServiceRequestApproval[]
   createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
   @@index([status])
@@ -640,4 +643,23 @@ model Risk {
   @@index([status])
   @@index([riskLevel])
   @@index([ownerId])
+}
+/// Reusable service-catalog offering: prefills and (optionally) routes/approves a service request.
+model ServiceCatalogItem {
+  id String @id @default(uuid())
+  name String @unique
+  description String?
+  category String @default("General")
+  defaultPriority Priority @default(MEDIUM)
+  requiresApproval Boolean @default(false)
+  fulfillmentTeamId String?
+  fulfillmentTeam Team? @relation("CatalogFulfillmentTeam", fields:[fulfillmentTeamId], references:[id], onDelete:SetNull)
+  estimatedDays Int?
+  eligibility String?
+  isActive Boolean @default(true)
+  requests ServiceRequest[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([category])
+  @@index([isActive])
 }

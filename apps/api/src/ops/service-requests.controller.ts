@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, NotFoundException, ForbiddenException } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, BadRequestException, NotFoundException, ForbiddenException } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "../prisma.service";
 import { Permissions, CurrentUser, JwtUser, isManager, isAdmin } from "../common/auth";
@@ -20,10 +20,21 @@ import { ServiceRequestsService } from "./service-requests.service";
   }
   @Post() @Permissions("requests:create")
   async create(@Body() dto:CreateServiceRequestDto,@CurrentUser() u:JwtUser,@Req() req:any){
-    if(dto.approverId) await this.svc.assertValidApprover(dto.approverId,u.sub);
-    const sr=await this.db.serviceRequest.create({data:{title:dto.title,description:dto.description,category:dto.category||"General",priority:(dto.priority||"MEDIUM") as any,requesterId:u.sub,approverId:dto.approverId,assigneeId:dto.assigneeId,teamId:dto.teamId,dueAt:dto.dueAt?new Date(dto.dueAt):null,status:dto.approverId?"PENDING_APPROVAL":"OPEN"},include:srInclude});
-    if(dto.approverId){ await this.db.serviceRequestApproval.create({data:{serviceRequestId:sr.id,approverId:dto.approverId}}); await this.notify.create(dto.approverId,"SR_APPROVAL",`Approval needed: ${sr.title}`,"Service request awaiting approval","/service-requests"); }
-    await this.audit.log(u.sub,"SERVICE_REQUEST_CREATED","ServiceRequest",sr.id,{title:sr.title},req); return sr;
+    // A catalog item prefills category/priority/team and can require an approval route.
+    const catalog=dto.catalogItemId?await this.db.serviceCatalogItem.findFirst({where:{id:dto.catalogItemId,isActive:true}}):null;
+    if(dto.catalogItemId&&!catalog) throw new BadRequestException("catalogItemId does not exist or is inactive");
+    const teamId=dto.teamId||catalog?.fulfillmentTeamId||null;
+    let approverId=dto.approverId||null;
+    if(catalog?.requiresApproval&&!approverId){
+      // Auto-route to the fulfillment team manager, else the requester's own team manager.
+      const team=teamId?await this.db.team.findUnique({where:{id:teamId}}):(await this.db.teamMember.findFirst({where:{userId:u.sub},include:{team:true}}))?.team;
+      approverId=team?.managerId||null;
+      if(!approverId) throw new BadRequestException("This catalog service requires an approver, but no team manager is configured");
+    }
+    if(approverId) await this.svc.assertValidApprover(approverId,u.sub);
+    const sr=await this.db.serviceRequest.create({data:{title:dto.title,description:dto.description,category:dto.category||catalog?.category||"General",priority:(dto.priority||catalog?.defaultPriority||"MEDIUM") as any,requesterId:u.sub,approverId,assigneeId:dto.assigneeId,teamId,catalogItemId:catalog?.id,dueAt:dto.dueAt?new Date(dto.dueAt):null,status:approverId?"PENDING_APPROVAL":"OPEN"},include:srInclude});
+    if(approverId){ await this.db.serviceRequestApproval.create({data:{serviceRequestId:sr.id,approverId}}); await this.notify.create(approverId,"SR_APPROVAL",`Approval needed: ${sr.title}`,"Service request awaiting approval","/service-requests"); }
+    await this.audit.log(u.sub,"SERVICE_REQUEST_CREATED","ServiceRequest",sr.id,{title:sr.title,catalogItemId:catalog?.id},req); return sr;
   }
   @Get(":id") @Permissions("requests:read","requests:create")
   async get(@Param("id") id:string,@CurrentUser() u:JwtUser){
