@@ -145,6 +145,11 @@ Nothing is committed until the owner approves the diff. `HEAD` and `v1.0.0` must
 - **CI reproducibility:** `pnpm install --frozen-lockfile` in both jobs (verified locally).
 - **Verified:** 178/178 unit tests, 23 suites, coverage 88.2/72.3/73.0/93.2; API build; web build; E2E 19/19. Scratch stack removed; ports 3000/4000 untouched.
 
+### Stage 15 (2026-12-18) — relationship selectors instead of raw UUIDs
+- `Crud.tsx`: new `lookup` / `lookup-multi` field types that load candidates from an API collection (users, teams) with readable labels, a loading state, and an ID-input fallback if the lookup fails.
+- Assets: "Assigned user" and "Team" are selectors now; Teams admin: "Manager" is a selector; Changes: approver IDs replaced by a multi-select (the comma-separated UUID text field and its transform are gone).
+- E2E asserts the Assets dialog actually contains the seeded user and team options. Playwright **19/19** (CSP enforcing), web build green.
+
 ## Exact next task
 
-Gate B quality: reduce `any` usage and add shared contracts in `packages/shared`; then the service-catalog and frontend relationship-selector work from the external audit. External blockers remain: independent pen test, managed KMS/Redis/object storage, and multi-tenancy (design only in `docs/SAAS_ASSESSMENT.md`). CSP enforcement is now just the owner's `CSP_ENFORCE=true` decision.
+Gate B quality: reduce `any` usage and add shared contracts in `packages/shared`; then the service-catalog module from the external audit. External blockers remain: independent pen test, managed KMS/Redis/object storage, and multi-tenancy (design only in `docs/SAAS_ASSESSMENT.md`). CSP enforcement is now just the owner's `CSP_ENFORCE=true` decision.

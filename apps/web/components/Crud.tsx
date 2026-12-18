@@ -4,8 +4,31 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, post, patch, del } from "../lib/api";
 import { Button, Card, Modal, Spinner, Empty, ErrorBox, Badge, useToast, Field } from "./ui";
 
+/** Relationship selector: loads candidates from an API collection instead of asking for a UUID.
+  Falls back to a plain ID input if the lookup fails, so the form stays usable. */
+function LookupInput({ endpoint, value, onChange, multiple, placeholder }: any) {
+  const q = useQuery({ queryKey: ["lookup", endpoint], queryFn: () => api(`${endpoint}?limit=100`) });
+  const rows: any[] = Array.isArray(q.data) ? q.data : (q.data?.data || []);
+  const labelOf = (r: any) => {
+    if (r.name) return r.name;
+    const name = `${r.firstName || ""} ${r.lastName || ""}`.trim();
+    const roles = r.userRoles?.map((x: any) => x.role.name).join(",");
+    return (name || r.email || r.id) + (roles ? ` (${roles})` : "");
+  };
+  if (q.isLoading) return <select disabled><option>Loading…</option></select>;
+  if (q.error) return <input value={value || ""} placeholder={placeholder || "ID (lookup unavailable)"} onChange={e => onChange(e.target.value)} />;
+  if (multiple) return <select multiple size={6} value={Array.isArray(value) ? value : []} onChange={e => onChange([...e.target.selectedOptions].map(o => o.value))}>
+    {rows.map(r => <option key={r.id} value={r.id}>{labelOf(r)}</option>)}
+  </select>;
+  return <select value={value || ""} onChange={e => onChange(e.target.value || null)}>
+    <option value="">{placeholder || "Select…"}</option>
+    {rows.map(r => <option key={r.id} value={r.id}>{labelOf(r)}</option>)}
+  </select>;
+}
+
 /** Config-driven CRUD page: list table + search + create/edit dialog + delete.
- undefined endpoint fields auto-render as inputs; type:select uses options. */
+ undefined endpoint fields auto-render as inputs; type:select uses options; type:lookup
+ loads relationship candidates from fd.lookup (type:lookup-multi for arrays). */
 export function CrudPage({title,endpoint,fields,columns,transform,onCreateExtra,rowActions}:any){
   const qc=useQueryClient(); const toast=useToast();
   const [search,setSearch]=useState(""); const [open,setOpen]=useState(false);
@@ -41,6 +64,7 @@ export function CrudPage({title,endpoint,fields,columns,transform,onCreateExtra,
       <form onSubmit={submit} className="space-y-3">
         {fields.map((fd:any)=><Field key={fd.name} label={fd.label||fd.name}>
           {fd.type==="select"?<select value={form[fd.name]||""} onChange={e=>setForm({...form,[fd.name]:e.target.value})}><option value="">Select…</option>{fd.options.map((o:any)=><option key={o.value||o} value={o.value||o}>{o.label||o}</option>)}</select>
+          :fd.type==="lookup"||fd.type==="lookup-multi"?<LookupInput endpoint={fd.lookup} multiple={fd.type==="lookup-multi"} placeholder={fd.placeholder} value={form[fd.name]} onChange={(v:any)=>setForm({...form,[fd.name]:v})}/>
           :fd.type==="textarea"?<textarea rows={3} value={form[fd.name]||""} onChange={e=>setForm({...form,[fd.name]:e.target.value})} required={fd.required}/>
           :fd.type==="checkbox"?<input type="checkbox" checked={!!form[fd.name]} onChange={e=>setForm({...form,[fd.name]:e.target.checked})} className="w-4 h-4"/>
           :<input type={fd.type||"text"} value={form[fd.name]??""} onChange={e=>setForm({...form,[fd.name]:e.target.value})} required={fd.required} placeholder={fd.placeholder||""}/>}

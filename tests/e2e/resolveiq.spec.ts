@@ -85,6 +85,11 @@ test("asset and risk registers work for a manager", async ({ page }) => {
   await page.goto("/assets");
   await expect(page.getByRole("heading", { name: /^assets$/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /\+ new/i })).toBeVisible();
+  // Relationship selectors load real candidates instead of asking for a UUID.
+  await page.getByRole("button", { name: /\+ new/i }).click();
+  await expect(page.getByLabel("Assigned user").locator("option", { hasText: /system admin/i })).toHaveCount(1);
+  await expect(page.getByLabel("Team").locator("option", { hasText: /service desk/i })).toHaveCount(1);
+  await page.getByRole("button", { name: /^cancel$/i }).click();
 
   await page.goto("/risks");
   await expect(page.getByRole("heading", { name: /^risks$/i })).toBeVisible();
