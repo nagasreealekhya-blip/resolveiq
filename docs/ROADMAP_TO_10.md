@@ -24,7 +24,7 @@ Evidence: controllers ≤150 lines, dependency diagram, ADRs.
 Criteria: transactions on every multi-write path; no lost updates; idempotent sensitive POSTs.
 - [x] Optimistic concurrency on incident/request/change/asset/risk updates (version guard + 409; DB probe + P2025 unit tests, 2026-12-18)
 - [x] Idempotency keys for approve/create-request (DB-backed store + `@Idempotent()` interceptor on SR create/approve + Change create/approve; live probe PASS, 2026-12-18)
-- [ ] Concurrency and rollback integration tests
+- [x] Concurrency and rollback integration tests (`integration-db.spec.ts` against real Postgres: version-race, P2025→409, rollback, idempotency race; CI step added, 2026-12-18)
 Evidence: tests that fail on a deliberately broken guard.
 
 ## 3. Frontend and UX
@@ -68,7 +68,7 @@ Criteria: per-class precision/recall/F1, provider comparison, injection suite, h
 Evidence: `pnpm ai:eval` report committed under `docs/performance/`.
 
 ## 8. Testing and QA
-- [ ] Integration tests against real Postgres in CI
+- [x] Integration tests against real Postgres in CI (build job runs `integration-db.spec.ts` after migrate+seed, 2026-12-18)
 - [ ] Cross-browser E2E (Chromium + WebKit)
 - [ ] Nightly load test with p50/p95/p99 budgets
 Evidence: CI badges, coverage ratchet, load report.

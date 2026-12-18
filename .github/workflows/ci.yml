@@ -25,6 +25,10 @@ jobs:
       - run: pnpm --filter @resolveiq/shared build
       # Exercise the real migration path (not db push) so migration drift fails CI.
       - run: pnpm --filter @apps/api db:generate && pnpm --filter @apps/api exec prisma migrate deploy --schema ../../prisma/schema.prisma && pnpm --filter @apps/api db:seed
+      # Real-Postgres integration tests (concurrency guards, rollback, idempotency race).
+      - name: Postgres integration tests
+        run: pnpm --filter @apps/api exec jest src/common/integration-db --runInBand
+        env: { INTEGRATION_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/resolveiq?schema=public" }
       - run: pnpm --filter @apps/api test:coverage
       - run: pnpm --filter @apps/api build
       - run: pnpm --filter @apps/web build

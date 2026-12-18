@@ -67,6 +67,7 @@
     },
     "testEnvironment": "node",
     "coverageDirectory": "<rootDir>/../coverage",
+    "coveragePathIgnorePatterns": ["integration-db\\.spec\\.ts$"],
     "coverageThreshold": {
       "global": {
         "statements": 86,

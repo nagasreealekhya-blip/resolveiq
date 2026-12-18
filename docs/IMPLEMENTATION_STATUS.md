@@ -238,6 +238,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Tests: 3 new cases in `dtos.spec.ts` (enum rejection, UUID/length rejection, object preference).
 - Verified: API build OK; **341/341 tests (37 suites)**; coverage **89.28 / 77.54 / 79.27 / 93.03** (thresholds met, exit 0); Playwright **E2E 23/23** against the rebuilt stack. **Not committed.**
 
+## Real-Postgres integration tests: concurrency + rollback (2026-12-18, verified)
+- New opt-in `integration-db.spec.ts`: runs against a real Postgres (skipped by default), refusing any DB whose name has no `integration` segment unless `CI=true` (so the dev DB can never be touched locally).
+- Cases (4, all PASS on a migrated `resolveiq_integration`): two concurrent updates at the same `version` → exactly one wins and the loser is P2025 mapped to 409 by `conflictOrThrow`; a stale version can never overwrite a newer write; a transaction that throws leaves **no partial writes** (both rows absent); concurrent idempotency-key inserts → one wins, the loser gets P2002.
+- CI: the build job runs it after `migrate deploy` + seed against the throwaway service DB.
+- Verified: API build OK; integration **4/4 PASS**; default suite **341 passed / 4 skipped**; coverage unchanged **89.28 / 77.54 / 79.27 / 93.03** (thresholds met, exit 0). **Not committed.**
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
