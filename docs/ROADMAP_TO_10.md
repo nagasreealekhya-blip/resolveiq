@@ -1,0 +1,119 @@
+# ResolveIQ → 10/10: Upgrade Program
+
+Status: **active** · Branch: `upgrade/program-10-10` · Started 2026-12-18
+
+A 10/10 is not "more code": it is the acceptance criteria below, met with reproducible
+evidence. Status values: `DONE`, `IN PROGRESS`, `BLOCKED` (needs an external input),
+`ACCEPTED` (limit documented and deliberately accepted).
+
+## Evidence rules
+- Every claim cites a command, CI run or report that another person can reproduce.
+- Tests must actually run; "implemented but unverified" is never `DONE`.
+- Verification order follows dependencies (security → backend → data → frontend/AI → ops).
+
+## 1. Architecture and design
+Criteria: every module is controller → service; one API envelope; OpenAPI artifact published.
+- [ ] Extract services for remaining modules (incidents, SLA, service requests, KB, assets/risks, analytics, users)
+- [ ] Standardize list responses to `{data, meta}` across all endpoints
+- [ ] Publish generated `openapi.json` as a CI artifact
+- [ ] Remove or populate `packages/config`; ADR for each boundary decision
+Evidence: controllers ≤150 lines, dependency diagram, ADRs.
+
+## 2. Backend engineering
+Criteria: transactions on every multi-write path; no lost updates; idempotent sensitive POSTs.
+- [ ] Optimistic concurrency on incident/request updates (version guard)
+- [ ] Idempotency keys for approve/create-request
+- [ ] Concurrency and rollback integration tests
+Evidence: tests that fail on a deliberately broken guard.
+
+## 3. Frontend and UX
+Criteria: domain-specific forms, consistent loading/empty/error states, manual a11y review.
+- [ ] Relationship selector retry state instead of raw-ID fallback
+- [ ] Skeletons/empty states standardized; destructive-action confirmation
+- [ ] Keyboard-only walkthrough; responsive checks at 3 breakpoints
+Evidence: notes + screenshots per breakpoint, E2E per workflow.
+
+## 4. Database
+Criteria: indexes justified by query plans; no N+1 in hot paths; migration rollback drill.
+- [ ] `EXPLAIN ANALYZE` review on a generated 100k-incident dataset
+- [ ] SQL aggregation for analytics; groupBy for workload/scorecards
+- [ ] Migration upgrade + rollback drill; retention policy documented
+Evidence: before/after plan excerpts, dataset generator script.
+
+## 5. Auth and security
+Criteria: threat model, per-role authorization matrix, zero high/critical advisories.
+- [x] Atomic password-reset redemption
+- [x] Atomic refresh rotation
+- [x] Per-account failed-login throttling
+- [x] Explicit any-of permission semantics
+- [x] Threat model (`docs/security/THREAT_MODEL.md`)
+- [x] Authorization matrix in CI (`scripts/permission-matrix.mjs`, 20 endpoints × 4 roles + invariants)
+- [ ] Nest 11 upgrade (clears the `@nestjs/core` advisory)
+- [ ] Live Redis failover test
+- [ ] Prompt-injection and upload-fuzz tests
+- [ ] External validation: OWASP ZAP baseline + reviewer pen test (BLOCKED: external)
+Evidence: matrix output, ZAP report, remediation log.
+
+## 6. API design and documentation
+- [ ] UUID/date/length constraints on all DTOs
+- [ ] OpenAPI spec artifact + contract tests
+
+## 7. AI engineering
+Criteria: per-class precision/recall/F1, provider comparison, injection suite, human approval.
+- [ ] 300–500 labeled cases incl. ambiguous ones; confusion matrix
+- [ ] Heuristic vs Ollama comparison with latency/fallback recorded
+- [ ] KB-grounded recommendations (authorized content only)
+- [ ] Prompt-injection tests
+Evidence: `pnpm ai:eval` report committed under `docs/performance/`.
+
+## 8. Testing and QA
+- [ ] Integration tests against real Postgres in CI
+- [ ] Cross-browser E2E (Chromium + WebKit)
+- [ ] Nightly load test with p50/p95/p99 budgets
+Evidence: CI badges, coverage ratchet, load report.
+
+## 9. Performance and scalability
+- [ ] S3-compatible object storage (MinIO in Compose)
+- [ ] Distributed-safe SLA scheduler (advisory lock or queue)
+- [ ] Published benchmark on a stated dataset/hardware
+Evidence: multi-instance test, load report.
+
+## 10. DevOps and CI/CD
+- [ ] Docker image build verified in CI; Trivy scan
+- [ ] Staging environment + deploy workflow with rollback
+- [ ] Full Docker stack re-verified locally (BLOCKED: no Docker engine on this host)
+Evidence: pipeline runs, deploy record.
+
+## 11. Observability and reliability
+- [ ] Prometheus metrics, OpenTelemetry traces, readiness/liveness probes
+- [ ] Alert rules; graceful shutdown
+Evidence: dashboard screenshots, staged alert firing.
+
+## 12. Documentation
+- [ ] Current-state docs regenerated from code; historical reports marked as snapshots
+- [ ] Architecture, data-flow, deployment, security diagrams current
+- [ ] Fresh-machine setup verified
+Evidence: clean-clone walkthrough.
+
+## 13. Portfolio and interview readiness
+- [ ] 30-second README pitch; screenshots per module
+- [ ] 3–5 minute demo video
+- [ ] Case study with trade-offs and honest limitations
+- [ ] Published AI and performance reports
+Evidence: links in README.
+
+## Delivery order
+1. Security correctness + evidence (current)
+2. Backend extraction + concurrency
+3. Data/performance on a large dataset
+4. Frontend UX + manual a11y
+5. AI evaluation depth
+6. Ops: storage, scheduler, observability, Docker/staging
+7. Portfolio assets + external validation
+
+## Blockers requiring external input
+- Docker engine on this host (image build/stack verification).
+- SMTP provider credentials (real delivery).
+- A second machine/instance for Redis failover and multi-replica tests.
+- Independent reviewer for pen test and manual accessibility audit.
+- Product decision: single-organization (document boundary) vs multi-tenant SaaS (separate project).
