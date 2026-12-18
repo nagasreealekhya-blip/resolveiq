@@ -36,7 +36,7 @@ No finding is marked resolved without a re-check.
 - `pnpm audit`: **1 moderate**, dev-only (`glob` via Jest); no high/critical. CI fails on high/critical.
 
 ### 6. Container scan and remediation
-Trivy on the API image (`--severity HIGH,CRITICAL --ignore-unfixed`) reported findings from (a) Alpine base packages (`busybox`, `ssl_client`) and (b) the package-manager bundle shipped with corepack. **Remediation:** the runtime image now runs `apk upgrade`, disables and deletes corepack (a production runtime has no package manager), and was rebuilt. Result of the re-scan: see below.
+Trivy on the API image (`--severity HIGH,CRITICAL --ignore-unfixed`) reported findings from (a) Alpine base packages (`busybox`, `ssl_client`) and (b) the package managers bundled with the Node base image (corepack and npm; the application's own lockfile was already patched). **Remediation:** the runtime image now runs `apk upgrade`, and deletes corepack and npm (a production runtime needs no package manager). Rebuilt and re-scanned: **0 HIGH/CRITICAL findings** (was 38). The hardened container was re-run: `/api/v1/health` 200 and Docker healthcheck `healthy`. The web image receives the same runtime hardening; CI scans both images.
 
 ## Blocked / external (not claimed)
 - **Independent penetration test** and **OWASP ZAP on an authenticated scope**: need an external reviewer or test credentials/scope; not executed.
