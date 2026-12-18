@@ -1,15 +1,36 @@
-FROM node:22-alpine
+# syntax=docker/dockerfile:1
+# Multi-stage production image for the web app.
+#   deps   -> full workspace install (build tooling)
+#   build  -> shared build + Next production build (standalone output)
+#   runner -> the standalone server and its minimal node_modules, non-root, healthcheck
+# NEXT_PUBLIC_API_URL is baked into the browser bundle at build time and must be
+# reachable from the user's browser (not just from inside the container network).
+
+FROM node:22-alpine AS base
 WORKDIR /repo
 RUN corepack enable
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* ./
+
+FROM base AS deps
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY packages/shared/package.json packages/shared/
+RUN pnpm install --frozen-lockfile
+
+FROM deps AS build
 COPY packages/shared packages/shared
-RUN pnpm install --no-frozen-lockfile
 COPY apps/web apps/web
-# Browser-facing API base URL is baked in at build time (must be reachable from the user's browser)
 ARG NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL NEXT_STANDALONE=1
 RUN pnpm --filter @resolveiq/shared build && pnpm --filter @apps/web build
+
+FROM base AS runner
+ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
+# Next standalone mirrors the workspace layout and ships only the traced runtime files.
+COPY --from=build /repo/apps/web/.next/standalone ./
+COPY --from=build /repo/apps/web/.next/static ./apps/web/.next/static
+RUN chown -R node:node /repo
+USER node
 EXPOSE 3000
-CMD ["pnpm","--filter","@apps/web","start"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD wget -qO- http://127.0.0.1:3000/login || exit 1
+CMD ["node","apps/web/server.js"]

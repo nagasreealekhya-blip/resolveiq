@@ -17,3 +17,47 @@ Docker Desktop is installed per-user at `%LOCALAPPDATA%\Programs\DockerDesktop` 
 Verification outcome (2026-12-16, this host): **BLOCKED — WSL2 not installed.** Docker Desktop (per-user install) was started; backend processes ran but the engine never responded to the CLI (repeated `docker ps`/`docker info` hangs >45–120s). Root cause confirmed: `wsl --status` → "The Windows Subsystem for Linux is not installed". Fix (admin PowerShell, then reboot): `wsl --install` → restart → launch Docker Desktop → `docker ps`. Container/migration/seed verification must be re-run after that.
 
 Docker verification outcome — retry (2026-12-16, this host): **VERIFIED.** With WSL2 now available the engine responds (Docker Server 29.10.1). Ran the full committed compose stack on alternate host ports (DB 55433, API 4400, WEB 3300) so the native local services on 5432/4000/3000 were untouched: `docker compose config` valid (db/api/web); `docker compose build api web` OK (API tsc + Next build 39 routes inside images); `docker compose up -d db` healthy; one-off api container `pnpm --filter @apps/api db:push` + `db:seed` with `SEED_ADMIN_PASSWORD` (production guard active) OK; `docker compose up -d api web` → `GET /api/v1/health` **200** `{"status":"ok","database":"up"}`, `POST /api/v1/auth/login` **201**, web `/login` **200**; stack torn down with `docker compose down -v`. Fixes that made it work: `openssl` added to the api image (Prisma engines on Alpine), compose `db` healthcheck/env parameterised, api/web services added, api no longer auto-runs `db:push` at startup, `NEXT_PUBLIC_API_URL` build-arg for web, `.dockerignore` files for root/api/web. Local native PostgreSQL path (used for all other tests) is unaffected.
+
+## Production images (multi-stage, 2026-12-18)
+Both Dockerfiles are multi-stage and produce runtime-only images:
+- `deps` installs the workspace from the committed lockfile (`--frozen-lockfile`).
+- `build` builds `packages/shared`, generates the Prisma client, compiles the app and produces a self-contained production install with `pnpm deploy --prod` (the API runtime layer is ~136 MB of dependencies instead of the whole workspace).
+- `runner` starts from the same Alpine base, copies only production dependencies plus build artifacts, replaces the Prisma postinstall stub with the generated client, runs as the non-root `node` user and declares a `HEALTHCHECK` (`/api/v1/health/live` for the API, `/login` for the web app).
+
+Build:
+```powershell
+docker build -f apps/api/Dockerfile -t resolveiq-api:local .
+docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1 -t resolveiq-web:local .
+```
+
+## Production compose stack
+`docker-compose.yml` is the base; `docker-compose.prod.yml` adds restart policies, API/web healthchecks, web-waits-for-healthy-API, and one-off `migrate`/`seed` tools:
+
+```powershell
+$env:POSTGRES_PASSWORD='...'; $env:JWT_SECRET='...'; $env:MFA_ENCRYPTION_KEY='...'
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d db
+docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm migrate
+docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm seed   # needs the four SEED_*_PASSWORD vars
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d api web
+```
+
+`API_IMAGE`/`WEB_IMAGE` select the images (defaults `resolveiq-api:latest` / `resolveiq-web:latest`). The API container never runs migrations at startup; `migrate` uses the Dockerfile's `build` stage because the production image intentionally carries no Prisma CLI.
+
+## CI/CD
+- `ci.yml` builds both production images on every run and scans them with Trivy (`HIGH,CRITICAL`, fixable only, fails the job), validates the merged compose configuration, and keeps the existing build/test/E2E jobs.
+- `deploy.yml` (manual dispatch or `v*` tag) pushes `api`, `web` and `migrate` images to GHCR, applies `prisma migrate deploy`, deploys over SSH, verifies `/api/v1/health/ready` and re-deploys the previous tag when verification fails. It is gated by the `DEPLOY_ENABLED` repository variable.
+- Required environment secrets: `DEPLOY_DATABASE_URL`, `DEPLOY_SSH_KEY`, `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_DIR`, `DEPLOY_URL`; optional variable `PUBLIC_API_URL` for the web bundle. The deploy job has never run here (no staging host): it is implemented and reviewed, not claimed as verified.
+
+## Migration and rollback runbook
+1. Back up first: `node scripts/backup-db.mjs` (custom-format `pg_dump`; restore with `pg_restore -d <db> <file>`).
+2. Apply forward-only migrations: `pnpm --filter @apps/api exec prisma migrate deploy --schema ../../prisma/schema.prisma` (never `migrate dev` against production).
+3. Verify: `/api/v1/health/ready` returns 200 and the application login succeeds.
+4. Rollback: Prisma migrations are forward-only. Either restore the backup from step 1, or rehearse/apply the reverse DDL with `node scripts/rollback-drill.mjs` against a scratch database (it refuses non-scratch names) before touching production. Re-deploy the previous application image tag; the deploy workflow does this automatically on a failed health check.
+
+## Verification (2026-12-18, this host, Docker engine 29.10.1)
+- **API image** (`resolveiq-api:dev`, multi-stage): container started against the local Postgres and reported `GET /api/v1/health` 200, `GET /api/v1/health/ready` 200, Docker `HEALTHCHECK` **healthy**, and `POST /api/v1/auth/login` **201** for the production-seeded admin. Image size 624 MB (the previous workspace-wide runtime install was 2.16 GB).
+- **Web image** (`resolveiq-web:dev`, Next standalone): `/login` **200**, Docker healthcheck **healthy**, image 474 MB (the non-standalone deploy was 2.2 GB).
+- **Fresh compose stack** (isolated project `riqphase2`, new volume, alternate ports 55433/4400/3300): `db` healthy ? `migrate` applied all **7 migrations** ? `seed` with production guard (demo password rejected **401**, `SEED_*` password accepted **201**) ? `api` and `web` both **healthy**, `web /login` 200. Stack and volume torn down afterwards.
+- **Rollback drill** on the fresh containerized DB (`resolveiq_rollback`): **PASS** (40 tables / 7 migrations ? all DOWNs ? re-deploy ? 40 / 7).
+- **Security regression** against the containerized API: `scripts/security-checks.mjs` **22/22 ALL PASS**.
+- **Not verified locally:** Trivy image scan (tool not installed here; wired into CI), the `deploy.yml` deployment (no staging host/secrets), and the CI Docker job itself. These are implemented and statically reviewed, not claimed as executed.

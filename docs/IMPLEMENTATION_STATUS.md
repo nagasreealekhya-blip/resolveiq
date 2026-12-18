@@ -262,6 +262,14 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Safety:** existing injection suite plus new tests for timeout→fallback (abort after `AI_TIMEOUT_MS`), malformed/non-JSON/schema-invalid provider output, and the no-automatic-execution disclaimer.
 - Verified: API build OK; full suite **365/365 (38 suites)**, 4 opt-in DB tests skipped.
 
+## DevOps and deployment workstream (2026-12-18, verified locally)
+- **Multi-stage production images.** Both Dockerfiles split into `deps` → `build` → `runner` with `--frozen-lockfile`, `pnpm deploy --prod` for a self-contained runtime (API 624 MB vs 2.16 GB), non-root `node` user, and `HEALTHCHECK`s. The web image uses Next `standalone` output (474 MB vs 2.2 GB), enabled only in Docker (`NEXT_STANDALONE=1`) because standalone symlinks fail on Windows without symlink privileges.
+- **Prisma in the runtime image:** the generated client is pinned in the build stage and copied over the production postinstall stub (the prod image carries no Prisma CLI).
+- **Production compose** (`docker-compose.prod.yml`): restart policies, API/web healthchecks, web waits for a healthy API, and one-off `migrate`/`seed` tools that use the Dockerfile build stage. `SEED_*` passwords are not demanded by ordinary compose commands; the seed script enforces them in production.
+- **CI/CD:** CI now builds both images, scans them with Trivy (HIGH/CRITICAL, fixable), and validates the merged compose config. New `deploy.yml` publishes `api`/`web`/`migrate` images to GHCR, runs `prisma migrate deploy`, deploys over SSH, verifies readiness and rolls back to the previous tag on failure (gated by `DEPLOY_ENABLED`; never run here — no staging host).
+- **Runbook:** image builds, compose stack, required deploy secrets, and the forward-only migration/rollback procedure are documented in `docs/deployment.md`.
+- Evidence from the isolated `riqphase2` stack: fresh DB → 7 migrations → production seed guard → api+web healthy → web `/login` 200; rollback drill PASS; security-checks 22/22 against the containerized API. Not verified locally: Trivy scan and the deploy workflow.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

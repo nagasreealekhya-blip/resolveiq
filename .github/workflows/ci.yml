@@ -37,8 +37,32 @@ jobs:
         run: |
           node scripts/gen-openapi.mjs
           git diff --exit-code docs/openapi.json
+      # Compose must stay valid; the required secrets are supplied here (fail-fast is by design).
+      - name: Validate compose configuration
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml config > /dev/null
+        env:
+          POSTGRES_PASSWORD: ci-postgres-password
+          JWT_SECRET: ci-test-secret-at-least-32-characters-long
       - uses: actions/upload-artifact@v4
         with: { name: openapi, path: docs/openapi.json }
+
+  # Production images are built and scanned on every run (previously only built by hand).
+  docker:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build API image
+        run: docker build -f apps/api/Dockerfile -t resolveiq-api:ci .
+      - name: Build web image
+        run: docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1 -t resolveiq-web:ci .
+      - name: Trivy scan (API)
+        uses: aquasecurity/trivy-action@0.28.0
+        with: { image-ref: "resolveiq-api:ci", format: table, exit-code: "1", severity: "HIGH,CRITICAL", ignore-unfixed: true }
+      - name: Trivy scan (web)
+        uses: aquasecurity/trivy-action@0.28.0
+        with: { image-ref: "resolveiq-web:ci", format: table, exit-code: "1", severity: "HIGH,CRITICAL", ignore-unfixed: true }
 
   e2e:
     runs-on: ubuntu-latest
