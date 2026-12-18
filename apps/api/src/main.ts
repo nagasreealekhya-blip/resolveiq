@@ -9,6 +9,7 @@ import * as crypto from "crypto";
 import { AppModule } from "./app.module";
 import { AllExceptionsFilter } from "./common/http";
 import { FixedWindowRateLimiter } from "./common/rate-limit";
+import { metrics } from "./common/metrics";
 
 async function bootstrap(){
   // Load root .env + apps/api/.env (dotenv-free: rely on shell env / prisma). Simple loader:
@@ -27,13 +28,21 @@ async function bootstrap(){
   app.useGlobalFilters(new AllExceptionsFilter());
   app.use(helmet({contentSecurityPolicy:false}));
   app.use(cookieParser());
-  // Correlation IDs + structured request logging (observability)
+  // Correlation IDs + structured request logging + Prometheus HTTP metrics (observability)
   const httpLog=new Logger("HTTP");
   app.use((req:any,res:any,next:any)=>{
     req.requestId = req.headers["x-request-id"] || crypto.randomUUID();
     res.setHeader("x-request-id", req.requestId);
     const start=Date.now();
-    res.on("finish",()=>{ httpLog.log(JSON.stringify({requestId:req.requestId,method:req.method,path:req.originalUrl||req.url,status:res.statusCode,durationMs:Date.now()-start})); });
+    res.on("finish",()=>{
+      const durationMs=Date.now()-start;
+      httpLog.log(JSON.stringify({requestId:req.requestId,method:req.method,path:req.originalUrl||req.url,status:res.statusCode,durationMs}));
+      // Label by route TEMPLATE (bounded cardinality), never the concrete URL.
+      const route = req.route?.path ? `${req.baseUrl||""}${req.route.path}` : "unmatched";
+      metrics.counter("http_requests_total","HTTP requests by method, route template and status",{method:req.method,route,status:res.statusCode});
+      metrics.observe("http_request_duration_ms","HTTP request duration in milliseconds",durationMs,{method:req.method,route});
+      if(res.statusCode>=500) metrics.counter("http_server_errors_total","5xx responses",{route});
+    });
     next();
   });
   // CSRF defense-in-depth: cookie-authenticated mutating requests with a cross-origin Origin header are rejected.
@@ -64,6 +73,8 @@ async function bootstrap(){
   const doc=openApiDocument(app);
   SwaggerModule.setup("api/docs",app,doc);
   const port=parseInt(process.env.PORT||"4000");
+  // SIGTERM/SIGINT run onModuleDestroy (Prisma disconnect, scheduler/retention timers) before exit.
+  app.enableShutdownHooks();
   await app.listen(port);
   new Logger("ResolveIQ").log(`API http://localhost:${port}/api/v1  Docs http://localhost:${port}/api/docs`);
 }

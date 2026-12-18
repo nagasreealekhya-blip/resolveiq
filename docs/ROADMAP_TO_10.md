@@ -86,8 +86,10 @@ Evidence: multi-instance test, load report.
 Evidence: pipeline runs, deploy record.
 
 ## 11. Observability and reliability
-- [ ] Prometheus metrics, OpenTelemetry traces, readiness/liveness probes
-- [ ] Alert rules; graceful shutdown
+- [x] Prometheus metrics + readiness/liveness probes (dependency-free registry, `/api/v1/metrics` token-gated, `/health/live` + `/health/ready`, 2026-12-18)
+- [ ] OpenTelemetry traces
+- [ ] Alert rules
+- [x] Graceful shutdown (`enableShutdownHooks` → Prisma disconnect + scheduler/retention timers cleared, 2026-12-18)
 Evidence: dashboard screenshots, staged alert firing.
 
 ## 12. Documentation

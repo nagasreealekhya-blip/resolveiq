@@ -221,6 +221,14 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - `middleware.ts` now enforces in production by default (`CSP_ENFORCE=false` opts back into report-only); development stays report-only because the Next dev overlay needs inline/eval. Re-verified with the default (no env var): header is `Content-Security-Policy`, E2E **23/23**, web build + lint clean.
 - Remaining documented exception: `style-src 'unsafe-inline'`.
 
+## Observability: metrics, probes, graceful shutdown (2026-12-18, verified)
+- **Metrics:** dependency-free `MetricsRegistry` (`common/metrics.ts`) exposing Prometheus text format 0.0.4 at `GET /api/v1/metrics`: `http_requests_total{method,route,status}`, `http_request_duration_ms` histogram, `http_server_errors_total`, `resolveiq_database_up`, `process_uptime_seconds`, `process_resident_memory_bytes`, `nodejs_heap_used_bytes`. HTTP labels use the Express route **template** (bounded cardinality), never the concrete URL.
+- **Access rule** (`metricsAuthorized`): with `METRICS_TOKEN` set the caller must present it (Bearer or `?token=`); without a token the endpoint is open in development and **404 in production**. Verified live: no token → 404, `Bearer probe-token` → 200.
+- **Probes:** `GET /health` (backwards compatible), `GET /health/live` (process only), `GET /health/ready` (database check, **503** when unavailable so a load balancer stops routing).
+- **Graceful shutdown:** `app.enableShutdownHooks()` → SIGTERM/SIGINT run module teardown (Prisma disconnect, SLA/retention timers cleared).
+- Tests: 9 (`metrics.spec.ts`) for counter/gauge/histogram exposition, label sorting/escaping, per-series separation, `reset`, and the access rule.
+- Verified: API build OK; **338/338 tests (37 suites)**; coverage **89.27 / 77.54 / 79.27 / 93.02** (thresholds met, exit 0); OpenAPI regenerated (98 paths, drift-clean); live probes and metrics endpoint checked. **Not committed.**
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
