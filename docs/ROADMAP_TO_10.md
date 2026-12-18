@@ -29,8 +29,8 @@ Evidence: tests that fail on a deliberately broken guard.
 
 ## 3. Frontend and UX
 Criteria: domain-specific forms, consistent loading/empty/error states, manual a11y review.
-- [ ] Relationship selector retry state instead of raw-ID fallback
-- [ ] Skeletons/empty states standardized; destructive-action confirmation
+- [x] Relationship selector retry state instead of raw-ID fallback (`LookupInput` shows an inline error + Retry, 2026-12-18)
+- [x] Skeletons/empty states standardized; destructive-action confirmation (`Skeleton` in CrudPage + incident list; `ConfirmDialog` replaces `window.confirm`, names the record, 2026-12-18)
 - [ ] Keyboard-only walkthrough; responsive checks at 3 breakpoints
 Evidence: notes + screenshots per breakpoint, E2E per workflow.
 

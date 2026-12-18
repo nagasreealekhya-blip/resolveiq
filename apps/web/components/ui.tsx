@@ -8,6 +8,7 @@ export const Card=({children,className=""}:any)=><div className={`rounded-xl bg-
 const badgeColors:Record<string,string>={CRITICAL:"bg-red-100 text-red-800",HIGH:"bg-orange-100 text-orange-800",MEDIUM:"bg-yellow-100 text-yellow-800",LOW:"bg-green-100 text-green-800",OPEN:"bg-blue-100 text-blue-800",ASSIGNED:"bg-indigo-100 text-indigo-800",IN_PROGRESS:"bg-purple-100 text-purple-800",PENDING:"bg-yellow-100 text-yellow-800",RESOLVED:"bg-green-100 text-green-800",CLOSED:"bg-slate-200 text-slate-700",REOPENED:"bg-red-100 text-red-800",PUBLISHED:"bg-green-100 text-green-800",DRAFT:"bg-slate-200 text-slate-700"};
 export function Badge({value}:any){ return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${badgeColors[value]||"bg-slate-100 text-slate-700"}`}>{value}</span>; }
 export function Spinner(){ return <div className="py-10 text-center text-sm text-slate-500">Loading…</div>; }
+export function Skeleton({rows=6}:any){ return <div className="p-4 space-y-3" aria-hidden="true">{Array.from({length:rows}).map((_,i)=><div key={i} className="h-4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" style={{width:`${90-(i%3)*12}%`}}/>)}</div>; }
 export function Empty({msg="No records found"}:any){ return <div className="py-10 text-center text-sm text-slate-500">{msg}</div>; }
 export function ErrorBox({msg}:any){ return msg?<div className="mb-4 rounded-md bg-red-50 border border-red-200 text-red-700 px-3 py-2 text-sm">{msg}</div>:null; }
 export function Modal({open,onClose,title,children}:any){
@@ -17,6 +18,17 @@ export function Modal({open,onClose,title,children}:any){
       <div className="mb-4 flex items-center justify-between"><h3 className="text-lg font-semibold">{title}</h3><button onClick={onClose} aria-label="Close" className="text-xl leading-none">×</button></div>
       {children}
     </div></div>;
+}
+/** Destructive-action confirmation. Replaces window.confirm so the dialog is
+  styled, focus-managed by Modal, and names the record being removed. */
+export function ConfirmDialog({open,title="Are you sure?",message,confirmLabel="Delete",busy,onConfirm,onCancel}:any){
+  return <Modal open={open} onClose={onCancel} title={title}>
+    <p className="text-sm text-slate-600 dark:text-slate-300">{message}</p>
+    <div className="flex justify-end gap-2 pt-4">
+      <Button variant="secondary" onClick={onCancel} disabled={busy}>Cancel</Button>
+      <Button variant="danger" onClick={onConfirm} disabled={busy}>{busy?"Working…":confirmLabel}</Button>
+    </div>
+  </Modal>;
 }
 const ToastCtx=createContext<(m:string)=>void>(()=>{});
 export const useToast=()=>useContext(ToastCtx);

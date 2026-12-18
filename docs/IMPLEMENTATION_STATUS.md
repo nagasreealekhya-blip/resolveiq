@@ -197,6 +197,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Rollback drill:** `scripts/rollback-drill.mjs` refuses non-scratch DBs (`^resolveiq_(rollback|perf)`), applies reviewed reverse DDL for all 7 migrations newest-first, asserts an empty schema, then `prisma migrate deploy` and asserts table/migration-history counts match. Run on `resolveiq_rollback`: **ROLLBACK DRILL PASS** (40 tables / 7 migrations → 0 → 40 / 7).
 - Verified: full monorepo build OK (shared + API + web, all routes); **323/323 tests (36 suites)**; coverage **88.85 / 77.04 / 77.86 / 92.66** (thresholds met, exit 0). **Not committed.**
 
+## 10/10 program — Phase 4: frontend UX hardening (2026-12-18, verified)
+- `LookupInput` (relationship selector in the config-driven CRUD pages) no longer degrades to a raw-ID text box when its lookup fails: it renders an inline error with a **Retry** button (`q.refetch`, disabled while retrying), so users can never silently submit a guessed UUID.
+- New shared `Skeleton` (animated placeholder rows) and `ConfirmDialog` components in `components/ui.tsx`; list loading now shows skeletons in `CrudPage` and the incident list, and the CRUD delete action opens a styled confirmation that names the record and shows a busy state (replacing the native `window.confirm`).
+- Updated the MFA E2E cleanup step to confirm through the dialog instead of a native dialog handler.
+- Verified: web `next build` OK; `next lint` clean; **Playwright E2E 23/23 PASS** against API :4000 + web :3000. Manual keyboard walkthrough and 3-breakpoint responsive checks remain open. **Not committed.**
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

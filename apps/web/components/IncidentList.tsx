@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import { Card, Spinner, Empty, ErrorBox, Badge, Button, fmtDate, userName } from "./ui";
+import { Card, Skeleton, Empty, ErrorBox, Badge, Button, fmtDate, userName } from "./ui";
 export default function IncidentList({mine=false,title="Incidents"}:any){
   const params=useSearchParams();
   const [search,setSearch]=useState(params.get("search")||""); const [status,setStatus]=useState(""); const [priority,setPriority]=useState("");
@@ -20,7 +20,7 @@ export default function IncidentList({mine=false,title="Incidents"}:any){
       <select aria-label="Priority filter" value={priority} onChange={e=>setPriority(e.target.value)} className="w-40"><option value="">All priorities</option>{["CRITICAL","HIGH","MEDIUM","LOW"].map(s=><option key={s}>{s}</option>)}</select>
       <select aria-label="Sort order" value={sort} onChange={e=>setSort(e.target.value)} className="w-44"><option value="-createdAt">Newest</option><option value="createdAt">Oldest</option><option value="-priority">Priority</option></select>
     </div>
-    {q.isLoading?<Spinner/>:q.error?<ErrorBox msg={(q.error as any).message}/>:rows.length===0?<Card><Empty msg="No incidents match. Create one!"/></Card>:
+    {q.isLoading?<Card className="p-0"><Skeleton rows={8}/></Card>:q.error?<ErrorBox msg={(q.error as any).message}/>:rows.length===0?<Card><Empty msg="No incidents match. Create one!"/></Card>:
     <Card className="p-0 overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b dark:border-slate-800 text-left text-slate-500"><th className="px-4 py-3">Title</th><th>Priority</th><th>Status</th><th>Category</th><th>Reporter</th><th>Assignee</th><th>Due</th><th>Created</th></tr></thead>
     <tbody>{rows.map((r:any)=><tr key={r.id} className="border-b dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
       <td className="px-4 py-3"><Link className="text-indigo-600 font-medium" href={`/incidents/${r.id}`}>{r.title}</Link></td>
