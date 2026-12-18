@@ -668,3 +668,19 @@ model ServiceCatalogItem {
   @@index([category])
   @@index([isActive])
 }
+
+/// Idempotency store for sensitive POSTs (10/10 Phase 2): one reservation per (user, endpoint, key);
+/// a COMPLETED row replays its stored response instead of re-executing.
+model IdempotencyKey {
+  id        String   @id @default(uuid())
+  userId    String
+  endpoint  String
+  key       String
+  hash      String
+  status    String   @default("PENDING")
+  response  Json?
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  @@unique([userId, endpoint, key])
+  @@index([expiresAt])
+}

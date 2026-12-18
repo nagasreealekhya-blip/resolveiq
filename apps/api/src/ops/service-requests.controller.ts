@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, BadRequestException, NotFoundException, ForbiddenException } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, BadRequestException, NotFoundException, ForbiddenException, UseInterceptors } from "@nestjs/common";
+import { Idempotent, IdempotencyInterceptor } from "../common/idempotency.interceptor";
 import { ApiTags } from "@nestjs/swagger";
 import { PrismaService } from "../prisma.service";
 import { Permissions, CurrentUser, JwtUser, isManager, isAdmin } from "../common/auth";
@@ -18,7 +19,7 @@ import { ServiceRequestsService } from "./service-requests.service";
     const [data,total]=await Promise.all([this.db.serviceRequest.findMany({where,skip,take,orderBy:{createdAt:"desc"},include:srInclude}),this.db.serviceRequest.count({where})]);
     return paged(data,total,page,limit);
   }
-  @Post() @Permissions("requests:create")
+  @Post() @Permissions("requests:create") @Idempotent() @UseInterceptors(IdempotencyInterceptor)
   async create(@Body() dto:CreateServiceRequestDto,@CurrentUser() u:JwtUser,@Req() req:any){
     // A catalog item prefills category/priority/team and can require an approval route.
     const catalog=dto.catalogItemId?await this.db.serviceCatalogItem.findFirst({where:{id:dto.catalogItemId,isActive:true}}):null;
@@ -58,7 +59,7 @@ import { ServiceRequestsService } from "./service-requests.service";
     try { return await this.db.serviceRequest.update({where:{id,...versionWhere(sr)},data:{...data,version:{increment:1}},include:srInclude}); }
     catch(e){ conflictOrThrow(e); }
   }
-  @Post(":id/approve") @Permissions("requests:approve")
+  @Post(":id/approve") @Permissions("requests:approve") @Idempotent() @UseInterceptors(IdempotencyInterceptor)
   async approve(@Param("id") id:string,@Body() dto:ApproveDto,@CurrentUser() u:JwtUser,@Req() req:any){
     const sr=await this.db.serviceRequest.findUnique({where:{id}}); if(!sr) throw new NotFoundException();
     // Designated-approver rule: a manager who is not the designated approver cannot approve on their behalf (SUPER_ADMIN excepted).
