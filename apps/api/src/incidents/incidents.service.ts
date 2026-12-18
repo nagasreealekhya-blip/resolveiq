@@ -1,0 +1,172 @@
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from "@nestjs/common";
+import * as fs from "fs";
+import * as path from "path";
+import { PrismaService } from "../prisma.service";
+import { JwtUser, isManager, isAgent } from "../common/auth";
+import { pagination, paged, TRANSITIONS, slaDeadlines, AuditService, NotificationService, upcomingHolidayKeys } from "../common/helpers";
+import { INCIDENT_STATUSES, PRIORITIES } from "../common/constants";
+import { AssignIncidentDto, CommentDto, CreateIncidentDto, StatusIncidentDto, UpdateIncidentDto } from "../common/dtos";
+import { assertAccess, history, myTeamIds, scrubInternalComments } from "./incident-access";
+import { uploadRootDir, validateUploadFile, storedNameFor } from "./incident-upload";
+import { findPolicy } from "./sla-policy";
+
+/**
+ * Incident business rules (extracted from IncidentsController, 10/10 Phase 2):
+ * visibility scoping (employee own / agent own+team+untriaged / manager all),
+ * staff-only assignment on create, SLA deadline computation, allowlisted
+ * updates with per-field history, lifecycle transitions with timestamps and
+ * notifications, escalation, comments/internal notes, attachments, soft delete.
+ * The controller only routes HTTP (and performs the actual file download).
+ */
+@Injectable()
+export class IncidentsService {
+  constructor(private db: PrismaService, private audit: AuditService, private notify: NotificationService) {}
+
+  private incInclude = { category: true, reporter: { select: { id: true, firstName: true, lastName: true, email: true } }, assignee: { select: { id: true, firstName: true, lastName: true, email: true } }, team: true, problem: true, slaPolicy: true, comments: { include: { author: { select: { id: true, firstName: true, lastName: true } } } }, attachments: true, _count: { select: { comments: true, attachments: true } } };
+  // Slimmer include for list endpoints (detail uses incInclude): avoids loading every comment/attachment per row.
+  private incListInclude = { category: true, reporter: { select: { id: true, firstName: true, lastName: true, email: true } }, assignee: { select: { id: true, firstName: true, lastName: true, email: true } }, team: true, problem: true, slaPolicy: true, _count: { select: { comments: true, attachments: true } } };
+  private SORT_FIELDS = ["createdAt", "updatedAt", "title", "priority", "status", "resolutionDueAt", "responseDueAt"];
+
+  private enumOr400(field: string, value: any, allowed: readonly string[]) {
+    if (value !== undefined && value !== null && value !== "" && !allowed.includes(value))
+      throw new BadRequestException(`Invalid ${field}: ${value}. Allowed: ${allowed.join(", ")}`);
+  }
+
+  async list(q: any, u: JwtUser) {
+    const { skip, take, page, limit } = pagination(q); const where: any = { deletedAt: null };
+    if (!isManager(u) && !u.roles.includes("AGENT")) where.reporterId = u.sub;
+    else if (u.roles.includes("AGENT") && !isManager(u)) {
+      if (q.mine === "true") where.assigneeId = u.sub;
+      else {
+        const teams = await myTeamIds(this.db, u);
+        where.AND = [{ OR: [{ assigneeId: u.sub }, { reporterId: u.sub }, { teamId: { in: teams } }, { assigneeId: null, teamId: null }] }];
+      }
+    }
+    this.enumOr400("status", q.status, INCIDENT_STATUSES); this.enumOr400("priority", q.priority, PRIORITIES);
+    if (q.status) where.status = q.status; if (q.priority) where.priority = q.priority;
+    if (q.categoryId) where.categoryId = q.categoryId; if (q.assigneeId) where.assigneeId = q.assigneeId; if (q.teamId) where.teamId = q.teamId;
+    if (q.search) where.OR = [{ title: { contains: q.search, mode: "insensitive" } }, { description: { contains: q.search, mode: "insensitive" } }];
+    if (q.overdue === "true") where.resolutionDueAt = { lt: new Date() };
+    if (q.dateFrom || q.dateTo) where.createdAt = { ...(q.dateFrom ? { gte: new Date(q.dateFrom) } : {}), ...(q.dateTo ? { lte: new Date(q.dateTo) } : {}) };
+    const order: any = {}; const rawSort = (q.sort || "-createdAt").replace("-", ""); const s = this.SORT_FIELDS.includes(rawSort) ? rawSort : "createdAt"; order[s] = q.sort?.startsWith("-") || !q.sort ? "desc" : "asc";
+    const [data, total] = await Promise.all([this.db.incident.findMany({ where, skip, take, orderBy: order, include: this.incListInclude }), this.db.incident.count({ where })]);
+    return paged(data, total, page, limit);
+  }
+
+  async create(dto: CreateIncidentDto, u: JwtUser, req: any) {
+    if (!dto.title?.trim()) throw new BadRequestException("title required");
+    if (!dto.description?.trim()) throw new BadRequestException("description required");
+    this.enumOr400("priority", dto.priority, PRIORITIES); this.enumOr400("urgency", dto.urgency, PRIORITIES); this.enumOr400("impact", dto.impact, PRIORITIES);
+    // Employees create UNASSIGNED incidents — assignment is a staff workflow action, not a reporter input.
+    const isStaff = isAgent(u);
+    if (!isStaff) { dto.assigneeId = undefined; dto.teamId = undefined; }
+    if (dto.categoryId && !(await this.db.incidentCategory.findUnique({ where: { id: dto.categoryId } }))) throw new BadRequestException("categoryId does not exist");
+    if (dto.teamId && !(await this.db.team.findUnique({ where: { id: dto.teamId } }))) throw new BadRequestException("teamId does not exist");
+    if (dto.assigneeId && !(await this.db.user.findFirst({ where: { id: dto.assigneeId, deletedAt: null } }))) throw new BadRequestException("assigneeId does not exist");
+    if (dto.assigneeId && dto.teamId && !(await this.db.teamMember.findFirst({ where: { teamId: dto.teamId, userId: dto.assigneeId } }))) throw new BadRequestException("assigneeId is not a member of teamId");
+    const policy = await findPolicy(this.db, dto.priority || "MEDIUM", dto.categoryId);
+    const now = new Date(); const due = slaDeadlines(policy, now, await upcomingHolidayKeys(this.db, now));
+    const inc = await this.db.incident.create({ data: { title: dto.title, description: dto.description, categoryId: dto.categoryId, priority: (dto.priority || "MEDIUM") as any, urgency: (dto.urgency || dto.priority || "MEDIUM") as any, impact: (dto.impact || dto.priority || "MEDIUM") as any, reporterId: u.sub, assigneeId: dto.assigneeId, teamId: dto.teamId, slaPolicyId: policy?.id, ...due }, include: this.incInclude });
+    await history(this.db, inc.id, u.sub, "CREATED");
+    if (dto.assigneeId) { await history(this.db, inc.id, u.sub, "ASSIGNED", "assigneeId", "", dto.assigneeId); await this.notify.create(dto.assigneeId, "INCIDENT_ASSIGNED", `Assigned: ${inc.title}`, "You were assigned an incident", "/incidents/" + inc.id); }
+    await this.audit.log(u.sub, "INCIDENT_CREATED", "Incident", inc.id, { title: dto.title }, req);
+    return inc;
+  }
+
+  async related(id: string, u: JwtUser) {
+    const inc = await assertAccess(this.db, u, id);
+    const rows = await this.db.incident.findMany({ where: { deletedAt: null, id: { not: id }, OR: [{ categoryId: inc.categoryId }, { title: { contains: inc.title.split(" ")[0], mode: "insensitive" } }] }, take: 5, include: this.incInclude });
+    return rows.map(r => scrubInternalComments(r, u));
+  }
+
+  async get(id: string, u: JwtUser) {
+    if (id === "related") throw new NotFoundException();
+    await assertAccess(this.db, u, id); // single access rule shared by detail/update/assign/comments/downloads
+    const inc = await this.db.incident.findFirst({ where: { id, deletedAt: null }, include: { ...this.incInclude, history: { include: { actor: { select: { id: true, firstName: true, lastName: true } } }, orderBy: { createdAt: "desc" } }, aiPredictions: { orderBy: { createdAt: "desc" }, take: 5 } } });
+    if (!inc) throw new NotFoundException("Incident not found");
+    return scrubInternalComments(inc, u);
+  }
+
+  async update(id: string, dto: UpdateIncidentDto, u: JwtUser, req: any) {
+    const inc = await assertAccess(this.db, u, id);
+    if (!isManager(u) && inc.assigneeId !== u.sub && inc.reporterId !== u.sub) throw new ForbiddenException();
+    const allowed = ["title", "description", "categoryId", "priority", "urgency", "impact", "teamId", "problemId"];
+    this.enumOr400("priority", dto.priority, PRIORITIES); this.enumOr400("urgency", dto.urgency, PRIORITIES); this.enumOr400("impact", dto.impact, PRIORITIES);
+    const data: any = {}; for (const k of allowed) if ((dto as any)[k] !== undefined) data[k] = (dto as any)[k];
+    const upd = await this.db.incident.update({ where: { id }, data, include: this.incInclude });
+    for (const k of Object.keys(data)) if (String((inc as any)[k]) !== String(data[k])) await history(this.db, id, u.sub, "UPDATED", k, String((inc as any)[k] ?? ""), String(data[k]));
+    await this.audit.log(u.sub, "INCIDENT_UPDATED", "Incident", id, data, req); return scrubInternalComments(upd, u);
+  }
+
+  async assign(id: string, dto: AssignIncidentDto, u: JwtUser, req: any) {
+    const inc = await assertAccess(this.db, u, id);
+    const upd = await this.db.incident.update({ where: { id }, data: { assigneeId: dto.assigneeId, teamId: dto.teamId || inc.teamId, status: inc.status === "OPEN" ? "ASSIGNED" : inc.status }, include: this.incInclude });
+    await history(this.db, id, u.sub, "ASSIGNED", "assigneeId", inc.assigneeId || "", dto.assigneeId || "");
+    if (dto.assigneeId) await this.notify.create(dto.assigneeId, "INCIDENT_ASSIGNED", `Assigned: ${inc.title}`, "You were assigned an incident", "/incidents/" + id);
+    await this.audit.log(u.sub, "INCIDENT_ASSIGNED", "Incident", id, { assigneeId: dto.assigneeId }, req); return scrubInternalComments(upd, u);
+  }
+
+  async setStatus(id: string, dto: StatusIncidentDto, u: JwtUser, req: any) {
+    const inc = await assertAccess(this.db, u, id);
+    const allowed = TRANSITIONS[inc.status] || [];
+    if (!allowed.includes(dto.status)) throw new BadRequestException(`Transition ${inc.status} -> ${dto.status} not allowed. Allowed: ${allowed.join(", ")}`);
+    const data: any = { status: dto.status };
+    if (dto.status === "RESOLVED" || dto.status === "CLOSED") { data.resolvedAt = inc.resolvedAt || new Date(); if (dto.status === "CLOSED") data.closedAt = new Date(); }
+    if (dto.status === "REOPENED") { data.reopenedCount = { increment: 1 }; data.resolvedAt = null; data.closedAt = null; }
+    if (dto.status === "IN_PROGRESS" && !inc.respondedAt) data.respondedAt = new Date();
+    const upd = await this.db.incident.update({ where: { id }, data, include: this.incInclude });
+    await history(this.db, id, u.sub, "STATUS_CHANGED", "status", inc.status, dto.status);
+    const targets = [inc.reporterId, inc.assigneeId].filter(x => x && x !== u.sub);
+    for (const t of [...new Set(targets)]) await this.notify.create(t!, "INCIDENT_STATUS", `${inc.title} → ${dto.status}`, "Status changed", "/incidents/" + id);
+    await this.audit.log(u.sub, "INCIDENT_STATUS_CHANGED", "Incident", id, { from: inc.status, to: dto.status }, req); return scrubInternalComments(upd, u);
+  }
+
+  async escalate(id: string, u: JwtUser) {
+    const inc = await assertAccess(this.db, u, id);
+    const order = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]; const idx = order.indexOf(inc.priority);
+    const next = order[Math.min(3, idx + 1)];
+    const upd = await this.db.incident.update({ where: { id }, data: { priority: next as any }, include: this.incInclude });
+    await history(this.db, id, u.sub, "ESCALATED", "priority", inc.priority, next); return scrubInternalComments(upd, u);
+  }
+
+  async comment(id: string, dto: CommentDto, u: JwtUser) {
+    const inc = await assertAccess(this.db, u, id);
+    if (!dto.body?.trim()) throw new BadRequestException("body required");
+    if (dto.isInternal && !isAgent(u)) throw new ForbiddenException("Internal notes require agent role");
+    const c = await this.db.incidentComment.create({ data: { incidentId: id, authorId: u.sub, body: dto.body, isInternal: !!dto.isInternal }, include: { author: { select: { id: true, firstName: true, lastName: true } } } });
+    await history(this.db, id, u.sub, dto.isInternal ? "INTERNAL_NOTE" : "COMMENT");
+    const other = inc.assigneeId === u.sub ? inc.reporterId : inc.assigneeId;
+    if (other) await this.notify.create(other, "INCIDENT_COMMENT", `Comment on ${inc.title}`, dto.body?.slice(0, 120), "/incidents/" + id);
+    return c;
+  }
+
+  async getHistory(id: string, u: JwtUser) {
+    await assertAccess(this.db, u, id);
+    return this.db.incidentHistory.findMany({ where: { incidentId: id }, include: { actor: { select: { id: true, firstName: true, lastName: true } } }, orderBy: { createdAt: "desc" } });
+  }
+
+  async upload(id: string, file: any, u: JwtUser) {
+    await assertAccess(this.db, u, id);
+    validateUploadFile(file);
+    const uploadRoot = uploadRootDir(); fs.mkdirSync(uploadRoot, { recursive: true });
+    const stored = storedNameFor(file.originalname);
+    fs.writeFileSync(path.join(uploadRoot, stored), file.buffer);
+    return this.db.incidentAttachment.create({ data: { incidentId: id, uploadedById: u.sub, fileName: file.originalname, storedName: stored, mimeType: file.mimetype, sizeBytes: file.size } });
+  }
+
+  /** Resolve (and authorise) a download without touching the HTTP response: containment + existence checks live here, `res.download` in the controller. */
+  async resolveDownload(id: string, attId: string, u: JwtUser) {
+    await assertAccess(this.db, u, id);
+    const att = await this.db.incidentAttachment.findFirst({ where: { id: attId, incidentId: id } }); if (!att) throw new NotFoundException();
+    const root = uploadRootDir(); const p = path.resolve(root, att.storedName);
+    if (!p.startsWith(root + path.sep)) throw new ForbiddenException("Invalid attachment path"); // defense-in-depth: never serve outside UPLOAD_DIR
+    if (!fs.existsSync(p)) throw new NotFoundException("File missing on disk");
+    return { path: p, fileName: att.fileName };
+  }
+
+  async remove(id: string, u: JwtUser, req: any) {
+    await assertAccess(this.db, u, id);
+    await this.db.incident.update({ where: { id }, data: { deletedAt: new Date() } });
+    await this.audit.log(u.sub, "INCIDENT_DELETED", "Incident", id, null, req); return { success: true };
+  }
+}

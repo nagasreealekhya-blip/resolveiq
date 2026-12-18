@@ -1,0 +1,282 @@
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
+import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
+import { IncidentsService } from "./incidents.service";
+
+/**
+ * Service-layer tests for the Incidents extraction (10/10 Phase 2), grouped by
+ * slice: read paths → create → update/assign → status/escalate →
+ * comments → attachments/download → delete.
+ */
+
+const uploadRoot = fs.mkdtempSync(path.join(os.tmpdir(), "riq-inc-"));
+process.env.UPLOAD_DIR = uploadRoot;
+afterAll(() => fs.rmSync(uploadRoot, { recursive: true, force: true }));
+
+const employee: any = { sub: "emp1", email: "e@x.local", roles: ["EMPLOYEE"], permissions: ["incidents:create", "incidents:read"] };
+const agent: any = { sub: "agent1", email: "a@x.local", roles: ["AGENT"], permissions: ["incidents:read", "incidents:update"] };
+const manager: any = { sub: "mgr1", email: "m@x.local", roles: ["MANAGER"], permissions: ["*"] };
+const req: any = {};
+
+const baseIncident = (over: any = {}) => ({
+  id: "inc1", title: "VPN drops", description: "d", status: "OPEN", priority: "MEDIUM",
+  reporterId: "emp1", assigneeId: null, teamId: null, categoryId: "cat1",
+  respondedAt: null, resolvedAt: null, closedAt: null, deletedAt: null,
+  comments: [{ body: "public", isInternal: false }, { body: "secret", isInternal: true }],
+  ...over,
+});
+
+function setup(over: any = {}) {
+  const db: any = {
+    incident: {
+      findFirst: jest.fn(async () => baseIncident()),
+      findMany: jest.fn(async () => [baseIncident()]),
+      count: jest.fn(async () => 1),
+      create: jest.fn(async ({ data }: any) => ({ id: "inc9", ...data })),
+      update: jest.fn(async ({ data }: any) => ({ ...baseIncident(), ...data })),
+    },
+    incidentCategory: { findUnique: jest.fn(async () => ({ id: "cat1" })) },
+    team: { findUnique: jest.fn(async () => ({ id: "team1" })) },
+    user: { findFirst: jest.fn(async () => ({ id: "agent1" })) },
+    teamMember: {
+      findFirst: jest.fn(async () => ({ id: "tm1" })),
+      findMany: jest.fn(async () => [{ teamId: "team1" }]),
+    },
+    sLAPolicy: { findFirst: jest.fn(async () => ({ id: "pol1", responseMinutes: 60, resolutionMinutes: 480, businessHoursOnly: false })) },
+    holiday: { findMany: jest.fn(async () => []) },
+    incidentHistory: { create: jest.fn(async ({ data }: any) => ({ id: "h1", ...data })), findMany: jest.fn(async () => [{ id: "h1" }]) },
+    incidentComment: { create: jest.fn(async ({ data }: any) => ({ id: "c1", ...data })) },
+    incidentAttachment: {
+      create: jest.fn(async ({ data }: any) => ({ id: "att1", ...data })),
+      findFirst: jest.fn(async () => ({ id: "att1", incidentId: "inc1", storedName: "stored.png", fileName: "shot.png" })),
+    },
+    ...over,
+  };
+  const audit: any = { log: jest.fn(async () => {}) };
+  const notify: any = { create: jest.fn(async () => {}) };
+  return { svc: new IncidentsService(db, audit, notify), db, audit, notify };
+}
+
+// ---------- Slice 1: read paths ----------
+
+describe("read paths: list scoping", () => {
+  it("employees are scoped to their own reported incidents", async () => {
+    const { svc, db } = setup();
+    const out: any = await svc.list({}, employee);
+    expect(db.incident.findMany.mock.calls[0][0].where).toMatchObject({ deletedAt: null, reporterId: "emp1" });
+    expect(out.meta.total).toBe(1);
+  });
+  it("agents default to own + reported + own-team + untriaged; mine=true narrows to assignee", async () => {
+    const { svc, db } = setup();
+    await svc.list({}, agent);
+    const where = db.incident.findMany.mock.calls[0][0].where;
+    expect(where.AND[0].OR).toEqual(expect.arrayContaining([
+      { assigneeId: "agent1" }, { reporterId: "agent1" }, { teamId: { in: ["team1"] } }, { assigneeId: null, teamId: null },
+    ]));
+    await svc.list({ mine: "true" }, agent);
+    expect(db.incident.findMany.mock.calls[1][0].where.assigneeId).toBe("agent1");
+  });
+  it("managers are unscoped; invalid status/priority rejected; sort allow-listed", async () => {
+    const { svc, db } = setup();
+    await svc.list({ sort: "title" }, manager);
+    expect(db.incident.findMany.mock.calls[0][0].where.reporterId).toBeUndefined();
+    expect(db.incident.findMany.mock.calls[0][0].orderBy).toEqual({ title: "asc" });
+    await svc.list({ sort: "-resolutionDueAt" }, manager);
+    expect(db.incident.findMany.mock.calls[1][0].orderBy).toEqual({ resolutionDueAt: "desc" });
+    await expect(svc.list({ status: "BOGUS" }, manager)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.list({ priority: "MEH" }, manager)).rejects.toBeInstanceOf(BadRequestException);
+    await svc.list({ sort: "id; DROP TABLE incidents" }, manager);
+    expect(db.incident.findMany.mock.calls[2][0].orderBy).toEqual(expect.objectContaining({ createdAt: expect.any(String) }));
+  });
+});
+
+describe("read paths: get / related / history", () => {
+  it("get scrubs internal comments for employees but not agents", async () => {
+    const { svc } = setup();
+    const asEmp: any = await svc.get("inc1", employee);
+    expect(asEmp.comments.map((c: any) => c.body)).toEqual(["public"]);
+    const { svc: s2 } = setup();
+    const asAgent: any = await s2.get("inc1", agent); // untriaged pool: agent may access
+    expect(asAgent.comments).toHaveLength(2);
+  });
+  it("get rejects the literal id 'related' and other employees' incidents", async () => {
+    const { svc } = setup();
+    await expect(svc.get("related", manager)).rejects.toBeInstanceOf(NotFoundException);
+    const other: any = { ...employee, sub: "emp2" };
+    await expect(svc.get("inc1", other)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+  it("related scrubs internal notes and excludes self", async () => {
+    const { svc, db } = setup();
+    const rows: any = await svc.related("inc1", employee);
+    expect(db.incident.findMany.mock.calls[0][0].where.id).toEqual({ not: "inc1" });
+    expect(rows[0].comments.map((c: any) => c.body)).toEqual(["public"]);
+  });
+  it("history requires access and returns rows", async () => {
+    const { svc } = setup();
+    await expect(svc.getHistory("inc1", manager)).resolves.toEqual([{ id: "h1" }]);
+  });
+});
+
+// ---------- Slice 2: create ----------
+
+describe("create", () => {
+  it("employees create unassigned incidents (assignee/team stripped)", async () => {
+    const { svc, db, notify } = setup();
+    const inc: any = await svc.create({ title: "VPN drops", description: "d", assigneeId: "agent1", teamId: "team1" } as any, employee, req);
+    const data = db.incident.create.mock.calls[0][0].data;
+    expect(data.assigneeId).toBeUndefined();
+    expect(data.teamId).toBeUndefined();
+    expect(data.reporterId).toBe("emp1");
+    expect(data.slaPolicyId).toBe("pol1");
+    expect(inc.id).toBe("inc9");
+    expect(notify.create).not.toHaveBeenCalled();
+    expect(db.incidentHistory.create.mock.calls.map((c: any) => c[0].data.action)).toEqual(["CREATED"]);
+  });
+  it("staff assignment validates team membership, records history and notifies", async () => {
+    const { svc, db, notify } = setup();
+    await svc.create({ title: "VPN drops", description: "d", assigneeId: "agent1", teamId: "team1" } as any, agent, req);
+    expect(db.incident.create.mock.calls[0][0].data.assigneeId).toBe("agent1");
+    expect(db.incidentHistory.create.mock.calls.map((c: any) => c[0].data.action)).toEqual(["CREATED", "ASSIGNED"]);
+    expect(notify.create).toHaveBeenCalledWith("agent1", "INCIDENT_ASSIGNED", expect.stringContaining("VPN drops"), expect.any(String), "/incidents/inc9");
+  });
+  it("validates title/description/enums and referential integrity", async () => {
+    const { svc, db } = setup();
+    await expect(svc.create({ description: "d" } as any, employee, req)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.create({ title: "t" } as any, employee, req)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.create({ title: "t", description: "d", priority: "URGENT" } as any, employee, req)).rejects.toBeInstanceOf(BadRequestException);
+    const { svc: s2 } = setup({ incidentCategory: { findUnique: jest.fn(async () => null) } });
+    await expect(s2.create({ title: "t", description: "d", categoryId: "nope" } as any, employee, req)).rejects.toThrow(/categoryId does not exist/);
+    const { svc: s3 } = setup({ teamMember: { findFirst: jest.fn(async () => null), findMany: jest.fn(async () => []) } });
+    await expect(s3.create({ title: "t", description: "d", assigneeId: "agent1", teamId: "team1" } as any, agent, req)).rejects.toThrow(/not a member/);
+    expect(db.incident.create).not.toHaveBeenCalled();
+  });
+});
+
+// ---------- Slice 3: update / assign ----------
+
+describe("update / assign", () => {
+  it("update allow-list drops status/deletedAt/reporterId mass-assignment", async () => {
+    const { svc, db } = setup();
+    await svc.update("inc1", { title: "New", status: "CLOSED", deletedAt: "2026-01-01", reporterId: "victim" } as any, manager, req);
+    const data = db.incident.update.mock.calls[0][0].data;
+    expect(data).toEqual({ title: "New" });
+  });
+  it("update writes history only for changed fields", async () => {
+    const { svc, db } = setup();
+    await svc.update("inc1", { title: "VPN drops", priority: "HIGH" } as any, manager, req); // title unchanged vs base row
+    const fields = db.incidentHistory.create.mock.calls.map((c: any) => c[0].data.field);
+    expect(fields).toEqual(["priority"]);
+  });
+  it("update is forbidden for an agent who is neither assignee nor reporter (access via untriaged pool)", async () => {
+    const { svc, db } = setup();
+    await expect(svc.update("inc1", { title: "x" } as any, agent, req)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(db.incident.update).not.toHaveBeenCalled();
+  });
+  it("assign moves OPEN -> ASSIGNED, preserves later statuses, notifies assignee", async () => {
+    const { svc, db, notify } = setup();
+    await svc.assign("inc1", { assigneeId: "agent1" } as any, manager, req);
+    expect(db.incident.update.mock.calls[0][0].data).toMatchObject({ assigneeId: "agent1", status: "ASSIGNED" });
+    expect(notify.create).toHaveBeenCalledWith("agent1", "INCIDENT_ASSIGNED", expect.any(String), expect.any(String), "/incidents/inc1");
+    const { svc: s2, db: d2 } = setup({ incident: { findFirst: jest.fn(async () => baseIncident({ status: "IN_PROGRESS" })) } });
+    // update mock missing on override — add it back through the factory shape:
+    d2.incident.update = jest.fn(async ({ data }: any) => ({ ...baseIncident(), ...data }));
+    await s2.assign("inc1", { assigneeId: "agent1" } as any, manager, req);
+    expect(d2.incident.update.mock.calls[0][0].data.status).toBe("IN_PROGRESS");
+  });
+});
+
+// ---------- Slice 4: status / escalate ----------
+
+describe("status transitions / escalate", () => {
+  it("rejects illegal transitions with the allowed list", async () => {
+    const { svc, db } = setup();
+    await expect(svc.setStatus("inc1", { status: "RESOLVED" } as any, manager, req)).rejects.toThrow(/OPEN -> RESOLVED not allowed/);
+    expect(db.incident.update).not.toHaveBeenCalled();
+  });
+  it("OPEN -> ASSIGNED records history and notifies reporter (not the actor)", async () => {
+    const { svc, db, notify } = setup();
+    await svc.setStatus("inc1", { status: "ASSIGNED" } as any, manager, req);
+    expect(db.incidentHistory.create.mock.calls[0][0].data).toMatchObject({ action: "STATUS_CHANGED", oldValue: "OPEN", newValue: "ASSIGNED" });
+    expect(notify.create.mock.calls.map((c: any) => c[0])).toEqual(["emp1"]);
+  });
+  it("RESOLVED stamps resolvedAt once; REOPENED increments and clears; first IN_PROGRESS stamps respondedAt", async () => {
+    const { svc, db } = setup({ incident: { findFirst: jest.fn(async () => baseIncident({ status: "IN_PROGRESS", respondedAt: null })) } });
+    db.incident.update = jest.fn(async ({ data }: any) => ({ ...baseIncident(), ...data }));
+    await svc.setStatus("inc1", { status: "RESOLVED" } as any, manager, req);
+    expect(db.incident.update.mock.calls[0][0].data.resolvedAt).toBeInstanceOf(Date);
+
+    const { svc: s2, db: d2 } = setup({ incident: { findFirst: jest.fn(async () => baseIncident({ status: "RESOLVED", resolvedAt: new Date(), closedAt: new Date() })) } });
+    d2.incident.update = jest.fn(async ({ data }: any) => ({ ...baseIncident(), ...data }));
+    await s2.setStatus("inc1", { status: "REOPENED" } as any, manager, req);
+    expect(d2.incident.update.mock.calls[0][0].data.reopenedCount).toEqual({ increment: 1 });
+    expect(d2.incident.update.mock.calls[0][0].data.resolvedAt).toBeNull();
+
+    // IN_PROGRESS on an already-responded incident must not overwrite respondedAt
+    const { svc: s3, db: d3 } = setup({ incident: { findFirst: jest.fn(async () => baseIncident({ status: "PENDING", respondedAt: new Date(0) })) } });
+    d3.incident.update = jest.fn(async ({ data }: any) => ({ ...baseIncident(), ...data }));
+    await s3.setStatus("inc1", { status: "IN_PROGRESS" } as any, manager, req);
+    expect(d3.incident.update.mock.calls[0][0].data.respondedAt).toBeUndefined();
+  });
+  it("escalate bumps priority one rung and caps at CRITICAL", async () => {
+    const { svc, db } = setup();
+    await svc.escalate("inc1", manager);
+    expect(db.incident.update.mock.calls[0][0].data.priority).toBe("HIGH");
+    const { svc: s2, db: d2 } = setup({ incident: { findFirst: jest.fn(async () => baseIncident({ priority: "CRITICAL" })) } });
+    d2.incident.update = jest.fn(async ({ data }: any) => ({ ...baseIncident(), ...data }));
+    await s2.escalate("inc1", manager);
+    expect(d2.incident.update.mock.calls[0][0].data.priority).toBe("CRITICAL");
+  });
+});
+
+// ---------- Slice 5: comments ----------
+
+describe("comments", () => {
+  it("requires a body; internal notes are staff-only", async () => {
+    const { svc } = setup();
+    await expect(svc.comment("inc1", { body: "  " } as any, agent)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.comment("inc1", { body: "secret", isInternal: true } as any, employee)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+  it("agent internal note records INTERNAL_NOTE history and notifies the reporter", async () => {
+    const { svc, db, notify } = setup({ incident: { findFirst: jest.fn(async () => baseIncident({ assigneeId: "agent1" })) } });
+    db.incidentComment = { create: jest.fn(async ({ data }: any) => ({ id: "c1", ...data })) };
+    const c: any = await svc.comment("inc1", { body: "root cause found", isInternal: true } as any, agent);
+    expect(c.isInternal).toBe(true);
+    expect(db.incidentHistory.create.mock.calls[0][0].data.action).toBe("INTERNAL_NOTE");
+    expect(notify.create.mock.calls[0][0]).toBe("emp1"); // other party = reporter when commenter is assignee
+  });
+});
+
+// ---------- Slice 6: attachments / download / delete ----------
+
+describe("attachments and delete", () => {
+  const png = { originalname: "shot.png", mimetype: "image/png", buffer: Buffer.from("x"), size: 1 };
+  it("upload writes under UPLOAD_DIR with a random stored name; bad mime rejected pre-write", async () => {
+    const { svc, db } = setup();
+    const a: any = await svc.upload("inc1", png, manager);
+    expect(a.storedName).toMatch(/^[0-9a-f]{32}-shot\.png$/);
+    expect(fs.existsSync(path.join(uploadRoot, a.storedName))).toBe(true);
+    await expect(svc.upload("inc1", { ...png, mimetype: "application/x-msdownload", originalname: "e.exe" }, manager)).rejects.toBeInstanceOf(BadRequestException);
+    expect(db.incidentAttachment.create).toHaveBeenCalledTimes(1);
+  });
+  it("resolveDownload enforces containment, existence, and attachment ownership", async () => {
+    fs.writeFileSync(path.join(uploadRoot, "stored.png"), "x");
+    const { svc } = setup();
+    await expect(svc.resolveDownload("inc1", "att1", manager)).resolves.toMatchObject({ fileName: "shot.png" });
+
+    const { svc: s2 } = setup({ incidentAttachment: { findFirst: jest.fn(async () => ({ id: "a", incidentId: "inc1", storedName: "../secret.txt", fileName: "s.txt" })) } });
+    await expect(s2.resolveDownload("inc1", "a", manager)).rejects.toBeInstanceOf(ForbiddenException);
+
+    const { svc: s3 } = setup({ incidentAttachment: { findFirst: jest.fn(async () => ({ id: "a", incidentId: "inc1", storedName: "missing.png", fileName: "m.png" })) } });
+    await expect(s3.resolveDownload("inc1", "a", manager)).rejects.toBeInstanceOf(NotFoundException);
+
+    const { svc: s4 } = setup({ incidentAttachment: { findFirst: jest.fn(async () => null) } });
+    await expect(s4.resolveDownload("inc1", "nope", manager)).rejects.toBeInstanceOf(NotFoundException);
+  });
+  it("remove soft-deletes and audits", async () => {
+    const { svc, db, audit } = setup();
+    await svc.remove("inc1", manager, req);
+    expect(db.incident.update.mock.calls[0][0].data.deletedAt).toBeInstanceOf(Date);
+    expect(audit.log.mock.calls[0][1]).toBe("INCIDENT_DELETED");
+  });
+});

@@ -13,7 +13,7 @@ evidence. Status values: `DONE`, `IN PROGRESS`, `BLOCKED` (needs an external inp
 
 ## 1. Architecture and design
 Criteria: every module is controller → service; one API envelope; OpenAPI artifact published.
-- [ ] Extract services for remaining modules (incidents, SLA, KB, analytics) — assets/risks + users done 2026-12-18 (services + 17 tests, permission-matrix PASS); changes/service-requests/auth-passwords done earlier
+- [ ] Extract services for remaining modules (SLA, KB, analytics) — incidents done 2026-12-18 (IncidentsService + 23 tests); assets/risks + users done earlier same day; changes/service-requests/auth-passwords pre-existing
 - [ ] Standardize list responses to `{data, meta}` across all endpoints
 - [ ] Publish generated `openapi.json` as a CI artifact
 - [x] Remove `packages/config` (empty stub deleted 2026-12-18; Dockerfiles/lockfile updated)
