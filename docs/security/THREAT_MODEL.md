@@ -43,7 +43,7 @@ deployment. Method: STRIDE over documented trust boundaries, checked against the
 | T13 | Secret leakage in repo/logs | `.env` gitignored, logs structured without secrets | Implemented; push protection not enabled |
 | T14 | Supply chain | Lockfile, audit gate in CI, Dependabot, 0 critical/high | Implemented; 4 moderate accepted |
 | T15 | Brute force of MFA codes | Attempt counter with exponential lockout | Implemented, tested |
-| T16 | Audit tampering / gaps | AuditService on sensitive actions; DB-only writers | Partial: retention policy pending |
+| T16 | Audit tampering / gaps | AuditService on sensitive actions; DB-only writers | Retention policy enforced (docs/retention.md); AuditLog never auto-deleted |
 
 ## Out of scope / accepted
 - Multi-tenant isolation: the product is single-organization; Teams are the access boundary.

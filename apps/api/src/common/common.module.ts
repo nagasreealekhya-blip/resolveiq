@@ -4,6 +4,7 @@ import { PrismaService } from "../prisma.service";
 import { AuditService, NotificationService } from "./helpers";
 import { EmailService } from "./email.service";
 import { IdempotencyService } from "./idempotency.service";
+import { RetentionService } from "./retention.service";
 
 @Injectable() export class SlaScheduler {
   private timer:any; private readonly logger=new Logger("SLA");
@@ -24,5 +25,5 @@ import { IdempotencyService } from "./idempotency.service";
     }
   }
 }
-@Global() @Module({ providers:[PrismaService,AuditService,NotificationService,EmailService,SlaScheduler,IdempotencyService], exports:[PrismaService,AuditService,NotificationService,EmailService,IdempotencyService] })
+@Global() @Module({ providers:[PrismaService,AuditService,NotificationService,EmailService,SlaScheduler,IdempotencyService,RetentionService], exports:[PrismaService,AuditService,NotificationService,EmailService,IdempotencyService,RetentionService] })
 export class CommonModule {}

@@ -38,7 +38,7 @@ Evidence: notes + screenshots per breakpoint, E2E per workflow.
 Criteria: indexes justified by query plans; no N+1 in hot paths; migration rollback drill.
 - [x] `EXPLAIN ANALYZE` review on a generated 100k-incident dataset (`scripts/gen-dataset.mjs` + `explain-hot-queries.mjs`, findings in `docs/performance/benchmark.md`)
 - [x] SQL aggregation for analytics; groupBy for workload/scorecards (overview single FILTER-aggregate + date_trunc trend; scorecards one GROUP BY — 2026-12-18)
-- [ ] Migration upgrade + rollback drill; retention policy documented
+- [x] Migration upgrade + rollback drill; retention policy documented (rollback drill `scripts/rollback-drill.mjs` PASS on scratch `resolveiq_rollback`; policy `docs/retention.md` + `RetentionService`, 2026-12-18)
 Evidence: before/after plan excerpts, dataset generator script.
 
 ## 5. Auth and security
