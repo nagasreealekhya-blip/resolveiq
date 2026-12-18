@@ -10,6 +10,7 @@
     "lint": "tsc --noEmit",
     "test": "jest --runInBand",
     "test:coverage": "jest --runInBand --coverage",
+    "ai:eval": "tsx src/ai/ai-eval.cli.ts",
     "db:generate": "prisma generate --schema ../../prisma/schema.prisma",
     "db:migrate": "prisma migrate dev --schema ../../prisma/schema.prisma",
     "db:push": "prisma db push --schema ../../prisma/schema.prisma",

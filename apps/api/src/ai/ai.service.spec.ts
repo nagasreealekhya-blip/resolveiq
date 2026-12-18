@@ -1,4 +1,4 @@
-import { AiService, heuristicClassify, ClassificationSchema } from "./ai.service";
+import { AiService, heuristicClassify, ClassificationSchema, parseClassification, classifyPrompt } from "./ai.service";
 describe("AI heuristic fallback + schema",()=>{
   it("classifies VPN as Network HIGH",()=>{ const r=heuristicClassify("VPN disconnects from network every 5 minutes"); expect(r.category).toBe("Network"); expect(ClassificationSchema.safeParse(r).success).toBe(true); expect(r.confidence).toBeGreaterThan(0); });
   it("classifies password as Access",()=>{ expect(heuristicClassify("user password login locked out").category).toBe("Access"); });
@@ -52,6 +52,19 @@ describe("AiService.classify (Ollama with graceful fallback)", () => {
     expect(out.provider).toBe("heuristic-fallback");
     expect(ClassificationSchema.safeParse(out.suggestion).success).toBe(true);
   });
+  it("aborts a hanging provider after AI_TIMEOUT_MS and falls back", async () => {
+    const prev = process.env.AI_TIMEOUT_MS;
+    process.env.AI_TIMEOUT_MS = "20";
+    global.fetch = jest.fn((_url: any, opts: any) => new Promise((_res, rej) => { opts.signal.addEventListener("abort", () => rej(new Error("aborted"))); })) as any;
+    try {
+      const { svc } = setup();
+      const out: any = await svc.classify("vpn down", "u1");
+      expect(out.provider).toBe("heuristic-fallback");
+      expect(out.source).toBe("heuristic");
+    } finally {
+      if (prev === undefined) delete process.env.AI_TIMEOUT_MS; else process.env.AI_TIMEOUT_MS = prev;
+    }
+  });
 });
 
 describe("AiService domain helpers", () => {
@@ -63,16 +76,38 @@ describe("AiService domain helpers", () => {
     expect(svc.summarize("One. Two.").aiGenerated).toBe(false);
   });
   it("recommendations persists steps only for a real incident and returns KB matches", async () => {
-    const kb = [{ id: "kb1", title: "VPN troubleshooting" }];
-    const { svc, db } = setup({ knowledgeArticle: { findMany: jest.fn(async () => kb) } });
+    const kb = [{ id: "kb1", title: "VPN troubleshooting", body: "reconnect the client" }];
+    const findMany: any = jest.fn(async () => kb);
+    const { svc, db } = setup({ knowledgeArticle: { findMany } });
     const out: any = await svc.recommendations("VPN disconnects often", "u1", "i1");
-    expect(out.knowledgeArticles).toEqual(kb);
+    expect(out.knowledgeArticles[0]).toMatchObject({ id: "kb1", matchedTerms: ["vpn"] });
+    expect(out.groundedInKnowledgeBase).toBe(true);
+    // Drafts can never be grounding sources: the query is restricted to PUBLISHED.
+    expect(findMany.mock.calls[0][0].where.status).toBe("PUBLISHED");
     expect(out.source).toBe("rule-based");
     expect(out.aiGenerated).toBe(false);
+    expect(out.disclaimer).toMatch(/No privileged operations are executed automatically/);
     expect(db.aIRecommendation.create).toHaveBeenCalledTimes(out.steps.length);
     const { svc: svc2, db: db2 } = setup();
     await svc2.recommendations("VPN disconnects often", "u1");
     expect(db2.aIRecommendation.create).not.toHaveBeenCalled();
+  });
+  it("ranks KB articles by matched terms and reports no grounding when nothing matches", async () => {
+    const rows = [
+      { id: "kb1", title: "Printer queue", body: "clear the spooler" },
+      { id: "kb2", title: "VPN reconnect guide", body: "reset the VPN adapter and reconnect" },
+    ];
+    const { svc } = setup({ knowledgeArticle: { findMany: jest.fn(async () => rows) } });
+    const out: any = await svc.recommendations("VPN adapter keeps dropping the connection", "u1");
+    expect(out.knowledgeArticles.map((a: any) => a.id)).toEqual(["kb2"]);
+    expect(out.knowledgeArticles[0].matchedTerms).toEqual(expect.arrayContaining(["vpn", "adapter"]));
+
+    const findMany = jest.fn(async () => []);
+    const { svc: svc2 } = setup({ knowledgeArticle: { findMany } });
+    const none: any = await svc2.recommendations("the and for with", "u1");
+    expect(findMany).not.toHaveBeenCalled();
+    expect(none.groundedInKnowledgeBase).toBe(false);
+    expect(none.knowledgeArticles).toEqual([]);
   });
   it("similar scores overlapping words, filters weak matches, and excludes the current incident", async () => {
     const rows = [
@@ -122,5 +157,32 @@ describe("AiService domain helpers", () => {
       const out: any = await svc.chat("u1", "password login problem");
       expect(out.reply).toMatch(/offline fallback/);
     } finally { global.fetch = origFetch; }
+  });
+});
+
+describe("explainability and provider-output parsing", () => {
+  it("the heuristic explanation names the matched signals and stays schema-valid", () => {
+    const r = heuristicClassify("VPN gateway down for all users");
+    expect(r.explanation).toMatch(/Matched Network signals/);
+    expect(r.explanation).toMatch(/vpn/);
+    expect(r.explanation).toMatch(/severity/);
+    expect(r.explanation).toMatch(/not a model output/);
+    expect(r.confidence).toBeGreaterThan(0);
+    expect(ClassificationSchema.safeParse(r).success).toBe(true);
+  });
+
+  it("parseClassification normalizes enum casing and rejects malformed output", () => {
+    const ok = parseClassification(JSON.stringify({ ...valid, priority: "medium", urgency: "Low" }));
+    expect(ok).toMatchObject({ priority: "MEDIUM", urgency: "LOW" });
+    expect(parseClassification(null)).toBeNull();
+    expect(parseClassification("not json")).toBeNull();
+    expect(parseClassification(JSON.stringify({ ...valid, category: "Database" }))).toBeNull();
+    expect(parseClassification(JSON.stringify({ ...valid, confidence: 2 }))).toBeNull();
+  });
+
+  it("classifyPrompt caps the incident text sent to the provider", () => {
+    const p = classifyPrompt("x".repeat(5000));
+    expect(p.length).toBeLessThan(2200);
+    expect(p.startsWith("Classify this IT incident.")).toBe(true);
   });
 });

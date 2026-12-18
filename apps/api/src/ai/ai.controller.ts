@@ -9,21 +9,23 @@ import { assertAccess } from "../incidents/incident-access";
 
 @ApiTags("ai") @Controller("ai") export class AiController {
   constructor(private db:PrismaService, private ai:AiService){}
+  /** Authorization only matters when the request is about a stored incident; free-text AI calls have none. */
+  private async assertIncident(u:JwtUser, incidentId?:string){ if(incidentId) await assertAccess(this.db,u,incidentId); }
   @Post("classify") @Permissions("ai:use")
-  async classify(@Body() dto:AiTextDto,@CurrentUser() u:JwtUser){ await assertAccess(this.db,u,dto.incidentId!); return this.ai.classify(dto.text||dto.description||"",u.sub,dto.incidentId); }
+  async classify(@Body() dto:AiTextDto,@CurrentUser() u:JwtUser){ await this.assertIncident(u,dto.incidentId); return this.ai.classify(dto.text||dto.description||"",u.sub,dto.incidentId); }
   @Post("recommendations") @Permissions("ai:use")
-  async recs(@Body() dto:AiTextDto,@CurrentUser() u:JwtUser){ await assertAccess(this.db,u,dto.incidentId!); return this.ai.recommendations(dto.text||dto.description||"",u.sub,dto.incidentId); }
+  async recs(@Body() dto:AiTextDto,@CurrentUser() u:JwtUser){ await this.assertIncident(u,dto.incidentId); return this.ai.recommendations(dto.text||dto.description||"",u.sub,dto.incidentId); }
   @Post("summarize") @Permissions("ai:use")
   async summarize(@Body() dto:AiTextDto,@CurrentUser() u:JwtUser){
-    await assertAccess(this.db,u,dto.incidentId!);
+    await this.assertIncident(u,dto.incidentId);
     let text=dto.text||"";
     if(dto.incidentId && !text){ const inc=await this.db.incident.findUnique({where:{id:dto.incidentId},include:{comments:true}}); text=inc?inc.title+". "+inc.description+" "+inc.comments.map(c=>c.body).join(" "):""; }
     const s=this.ai.summarize(text);
     if(dto.incidentId) await this.db.aIPrediction.create({data:{incidentId:dto.incidentId,userId:u.sub,type:"SUMMARY",inputText:text,output:s,provider:"extractive"}});
     return s;
   }
-  @Post("chat") @Permissions("ai:use") async chat(@Body() dto:AiTextDto,@CurrentUser() u:JwtUser){ await assertAccess(this.db,u,dto.incidentId!); return this.ai.chat(u.sub,dto.message||"",dto.incidentId); }
-  @Get("similar") @Permissions("ai:use") async similar(@Query() q:any,@CurrentUser() u:JwtUser){ await assertAccess(this.db,u,q.incidentId!); return this.ai.similar(q.text||"",q.incidentId); }
+  @Post("chat") @Permissions("ai:use") async chat(@Body() dto:AiTextDto,@CurrentUser() u:JwtUser){ await this.assertIncident(u,dto.incidentId); return this.ai.chat(u.sub,dto.message||"",dto.incidentId); }
+  @Get("similar") @Permissions("ai:use") async similar(@Query() q:any,@CurrentUser() u:JwtUser){ await this.assertIncident(u,q.incidentId); return this.ai.similar(q.text||"",q.incidentId); }
   @Post("route") @Permissions("ai:use") async route(@Body() dto:AiTextDto){ return this.ai.route(dto.text||dto.description||""); }
   @Get("trends") @Permissions("analytics:read")
   async trends(){
@@ -36,7 +38,7 @@ import { assertAccess } from "../incidents/incident-access";
   }
   @Get("predictions") @Permissions("ai:use")
   async preds(@Query() q:any,@CurrentUser() u:JwtUser){
-    await assertAccess(this.db,u,q.incidentId!);
+    await this.assertIncident(u,q.incidentId);
     const staff=isAdmin(u)||isManager(u)||isAgent(u);
     const where:any={...(q.incidentId?{incidentId:q.incidentId}:{})};
     if(!staff&&!q.incidentId) where.userId=u.sub; // non-staff only see their own prediction history

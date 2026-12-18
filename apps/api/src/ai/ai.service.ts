@@ -11,15 +11,21 @@ export const ClassificationSchema = z.object({
   confidence:z.number().min(0).max(1), explanation:z.string(),
 });
 // Ordered by specificity: Security first so "phishing email" is security, then the
-// service-desk categories. Matching is substring-based on the lower-cased text.
+// service-desk categories. Matching is word-boundary based on normalized text.
 const RULES: {k:string[];category:string}[] = [
   {k:["ransom","malware","virus","phishing","breach","security","suspicious","unauthorized","malicious","brute force","port scan","credential"],category:"Security"},
   {k:["password","login","locked","access","permission","otp","mfa","sso","account","role","sign in"],category:"Access"},
   {k:["vpn","network","dns","internet","wifi","latency","disconnect","packet loss","proxy","firewall","switch","router","ethernet","vlan"],category:"Network"},
-  {k:["laptop","screen","battery","keyboard","printer","hardware","overheat","monitor","dock","fan","disk","drive","mouse","webcam","usb"],category:"Hardware"},
+  {k:["laptop","screen","battery","keyboard","printer","hardware","overheat","monitor","dock","fan","disk","mouse","webcam","usb"],category:"Hardware"},
   {k:["outlook","email","mailbox","inbox","smtp","distribution list","calendar invite","spam"],category:"Email"},
   {k:["crash","freeze","error","install","update","software","app","driver","license","excel","chrome","teams"],category:"Software"},
 ];
+/** Words that appear across many domains; they count half so a specific term wins. */
+const GENERIC = new Set(["access", "app", "error", "update"]);
+/** Lower-case, strip punctuation and canonicalize common spellings so "Wi-Fi" === "wifi". */
+const normText = (s: string) => " " + s.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\bwi fi\b/g, "wifi").replace(/\be mail\b/g, "email").trim() + " ";
+/** Whole-term match (with a naive plural) so "drive" never matches inside "driver". */
+const termHit = (nt: string, k: string) => { const nk = normText(k).trim(); return nt.includes(` ${nk} `) || nt.includes(` ${nk}s `); };
 // Base severity per category, then keyword adjustments (documented, not learned).
 const BASE_SEVERITY: Record<string,number> = { Security:3, Access:3, Network:3, Hardware:2, Email:2, Software:2 };
 const CRITICAL = /server down|outage|all users|cannot work|breach|ransom|malware detected|widespread|data loss|disk failure/;
@@ -27,36 +33,57 @@ const HIGH = /locked|mfa|otp|sso|invalid credential|unauthorized|malicious|suspi
 const LOW = /slow|occasionally|intermittent|quota|invite|extension|fan|mouse|webcam|search|cosmetic|minor|warning|pending|request/;
 
 export function heuristicClassify(text:string){
-  const t=text.toLowerCase(); let best:any={category:"Software",score:0};
-  for(const r of RULES){ const s=r.k.filter(k=>t.includes(k)).length; if(s>best.score) best={category:r.category,score:s}; }
+  const t=text.toLowerCase(); const nt=normText(text); let best:any={category:"Software",score:0};
+  for(const r of RULES){
+    // Weighted: multi-word terms are more specific, generic words count half.
+    let s=0; for(const k of r.k){ if(!termHit(nt,k)) continue; s += (k.includes(" ")?2:1) * (GENERIC.has(k)?0.5:1); }
+    if(s>best.score) best={category:r.category,score:s};
+  }
   let sev = BASE_SEVERITY[best.category] ?? 2;
   if(CRITICAL.test(t)) sev = 4;
   else { if(HIGH.test(t)) sev = Math.min(3, sev + 1); if(LOW.test(t)) sev = Math.max(1, sev - 1); }
   const priority = sev >= 4 ? "CRITICAL" : sev === 3 ? "HIGH" : sev === 2 ? "MEDIUM" : "LOW";
+  const matched = (RULES.find(r => r.category === best.category)?.k ?? []).filter(k => termHit(nt,k)).slice(0, 5);
   return ClassificationSchema.parse({category:best.category,priority,urgency:priority,impact:priority,
     confidence:best.score?Math.min(0.9,0.5+best.score*0.15):0.4,
-    explanation:`Keyword heuristic matched category ${best.category} with severity ${sev} (offline fallback).${CRITICAL.test(t)?" Critical keywords detected.":""}`});
+    explanation:`Matched ${best.category} signals${matched.length?` (${matched.join(", ")})`:""}; severity ${sev}/4 → ${priority}. Offline heuristic fallback, not a model output.`});
 }
+
+/** Prompt shared by the live classifier and the reproducible evaluation script. */
+export const classifyPrompt = (text:string) => `Classify this IT incident. JSON keys: category (Network|Software|Hardware|Access|Email|Security), priority, urgency, impact (CRITICAL|HIGH|MEDIUM|LOW), confidence 0-1, explanation. Incident: "${text.slice(0,2000)}"`;
+
+/** Validate provider output: parse JSON, normalize enum casing, enforce the schema. Returns null instead of throwing. */
+export function parseClassification(raw:string|null):{category:string;priority:string;urgency:string;impact:string;confidence:number;explanation:string}|null{
+  if(!raw) return null;
+  try{ const j=JSON.parse(raw);
+    // Providers often emit enum case variants ("High"); normalize before schema validation.
+    for(const k of ["priority","urgency","impact"]) if(typeof j[k]==="string") j[k]=j[k].toUpperCase();
+    return ClassificationSchema.parse(j);
+  }catch{ return null; }
+}
+
+/** Minimal Ollama chat call: returns the raw content or null (offline, timeout, non-2xx). */
+export async function ollamaChat(prompt:string):Promise<string|null>{
+  const url=(process.env.OLLAMA_URL||"http://localhost:11434")+"/api/chat";
+  const timeout=parseInt(process.env.AI_TIMEOUT_MS||"30000");
+  const ctrl=new AbortController(); const to=setTimeout(()=>ctrl.abort(),timeout);
+  try{
+    const r=await fetch(url,{method:"POST",signal:ctrl.signal,headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({model:process.env.OLLAMA_MODEL||"qwen3.5:9b",stream:false,format:"json",keep_alive:"10m",
+        options:{temperature:0.2,num_predict:150,num_ctx:1024},
+        messages:[{role:"system",content:"You are an IT ITSM classifier. Respond only with JSON matching the requested schema."},{role:"user",content:prompt}]})});
+    if(!r.ok) return null; const j:any=await r.json(); return j?.message?.content||null;
+  }catch{ return null; } finally{ clearTimeout(to); }
+}
+
 @Injectable() export class AiService {
   constructor(private db:PrismaService){}
-  private async ollama(prompt:string):Promise<string|null>{
-    const url=(process.env.OLLAMA_URL||"http://localhost:11434")+"/api/chat";
-    const timeout=parseInt(process.env.AI_TIMEOUT_MS||"30000");
-    const ctrl=new AbortController(); const to=setTimeout(()=>ctrl.abort(),timeout);
-    try{
-      const r=await fetch(url,{method:"POST",signal:ctrl.signal,headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({model:process.env.OLLAMA_MODEL||"qwen3.5:9b",stream:false,format:"json",keep_alive:"10m",
-          options:{temperature:0.2,num_predict:150,num_ctx:1024},
-          messages:[{role:"system",content:"You are an IT ITSM classifier. Respond only with JSON matching the requested schema."},{role:"user",content:prompt}]})});
-      if(!r.ok) return null; const j:any=await r.json(); return j?.message?.content||null;
-    }catch{ return null; } finally{ clearTimeout(to); }
-  }
+  private ollama(prompt:string){ return ollamaChat(prompt); }
   async classify(text:string,userId:string,incidentId?:string){
     let result:any=null, provider="heuristic-fallback";
-    const raw=await this.ollama(`Classify this IT incident. JSON keys: category (Network|Software|Hardware|Access|Email|Security), priority, urgency, impact (CRITICAL|HIGH|MEDIUM|LOW), confidence 0-1, explanation. Incident: "${text.slice(0,2000)}"`);
-    if(raw){ try{ const j=JSON.parse(raw); // Providers often emit enum case variants ("High"); normalize before schema validation.
-      for(const k of ["priority","urgency","impact"]) if(typeof j[k]==="string") j[k]=j[k].toUpperCase();
-      result=ClassificationSchema.parse(j); provider="ollama:"+(process.env.OLLAMA_MODEL||"qwen3.5:9b"); }catch{} }
+    const raw=await this.ollama(classifyPrompt(text));
+    const parsed=parseClassification(raw);
+    if(parsed){ result=parsed; provider="ollama:"+(process.env.OLLAMA_MODEL||"qwen3.5:9b"); }
     if(!result) result=heuristicClassify(text);
     const source:AiSource=provider.startsWith("ollama:")?"ollama":"heuristic";
     const pred=await this.db.aIPrediction.create({data:{incidentId,userId,type:"CLASSIFY",inputText:text,output:result,confidence:result.confidence,explanation:result.explanation,provider}});
@@ -74,13 +101,18 @@ export function heuristicClassify(text:string){
   }
   async recommendations(text:string,userId:string,incidentId?:string){
     const steps=this.heuristicsSteps(text);
-    const words=text.toLowerCase().split(/\W+/).filter(w=>w.length>3).sort((a,b)=>b.length-a.length).slice(0,2);
-    const kb=words.length?await this.db.knowledgeArticle.findMany({where:{status:"PUBLISHED",OR:words.flatMap(w=>[{title:{contains:w,mode:"insensitive"} as any},{body:{contains:w,mode:"insensitive"} as any}])},take:3}).catch(()=>[]):[];
+    // KB grounding: only PUBLISHED articles are candidates (drafts must never leak into
+    // suggestions), ranked by how many of the issue's terms they actually match.
+    const STOP=new Set(["with","from","that","this","when","have","after","before","cannot","does","not","the","and","for","user","users","error","issue","problem","please","help","keeps","every","during"]);
+    const terms=[...new Set(text.toLowerCase().split(/\W+/).filter(w=>w.length>=3&&!STOP.has(w)))];
+    const rows=terms.length?await this.db.knowledgeArticle.findMany({where:{status:"PUBLISHED",OR:terms.flatMap(w=>[{title:{contains:w,mode:"insensitive"} as any},{body:{contains:w,mode:"insensitive"} as any}])},orderBy:{updatedAt:"desc"},take:20}).catch(()=>[]):[];
+    const kb=(rows as any[]).map(a=>{ const hay=((a.title||"")+" "+(a.body||"")).toLowerCase(); return {...a, matchedTerms:terms.filter(t=>hay.includes(t))}; })
+      .filter(a=>a.matchedTerms.length>0).sort((a,b)=>b.matchedTerms.length-a.matchedTerms.length).slice(0,3);
     const recs=steps.map((s,i)=>({type:"STEP",title:`Step ${i+1}`,body:s,rank:i+1}));
     const saved:any[]=[];
     for(const r of recs){ if(incidentId) saved.push(await this.db.aIRecommendation.create({data:{incidentId,...r}})); }
     return {steps, rootCauseSuggestions:["Recent change or outage affecting the service","Configuration/MTU/auth policy drift","Local client cache or corrupted profile"],
-      escalationRecommended:/critical|outage|breach|server down/i.test(text), knowledgeArticles:kb, saved, aiGenerated:false, source:"rule-based" as AiSource,
+      escalationRecommended:/critical|outage|breach|server down/i.test(text), knowledgeArticles:kb, groundedInKnowledgeBase:kb.length>0, saved, aiGenerated:false, source:"rule-based" as AiSource,
       disclaimer:"AI-generated suggestions — verify before applying. No privileged operations are executed automatically."};
   }
   summarize(text:string){
