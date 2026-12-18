@@ -16,7 +16,8 @@ Criteria: every module is controller → service; one API envelope; OpenAPI arti
 - [ ] Extract services for remaining modules (incidents, SLA, service requests, KB, assets/risks, analytics, users)
 - [ ] Standardize list responses to `{data, meta}` across all endpoints
 - [ ] Publish generated `openapi.json` as a CI artifact
-- [ ] Remove or populate `packages/config`; ADR for each boundary decision
+- [x] Remove `packages/config` (empty stub deleted 2026-12-18; Dockerfiles/lockfile updated)
+- [ ] ADR for each boundary decision
 Evidence: controllers ≤150 lines, dependency diagram, ADRs.
 
 ## 2. Backend engineering

@@ -5,7 +5,6 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY packages/shared packages/shared
-COPY packages/config/package.json packages/config/
 RUN pnpm install --no-frozen-lockfile
 COPY apps/web apps/web
 # Browser-facing API base URL is baked in at build time (must be reachable from the user's browser)

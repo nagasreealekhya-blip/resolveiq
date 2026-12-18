@@ -3,10 +3,10 @@
 - Prisma 5.22 + Next 15.5 + React 19 + Nest 10 pinned versions compatible with Node 22/24 (verified by install/build/test; Next was upgraded from 14.2 for the 2026-12 security advisories).
 - API uses httpOnly cookie JWT (15m) + rotating refresh token stored hashed (SHA-256) in DB.
 - SUPER_ADMIN bypass in PermissionsGuard; all other roles permission-checked server-side.
-- AI: Ollama (`OLLAMA_URL`, model qwen3.5:9b) with 30s timeout, Zod-validated JSON; deterministic heuristic fallback so app works offline. Predictions stored, accept/reject workflow; no privileged automation.
+- AI: Ollama (`OLLAMA_URL`, model qwen2.5:3b/qwen3.5:9b) with `AI_TIMEOUT_MS` env timeout (5s interactive default in Docker; 15s in `.env.example`), Zod-validated JSON; deterministic heuristic fallback so app works offline. Predictions stored, accept/reject workflow; no privileged automation.
 - Attachments stored under `apps/api/storage/uploads` (outside Next public/), random filenames, mime allow-list, 10MB, authorized download.
 - KB full-text: PostgreSQL `to_tsvector` raw query endpoint with contains-search fallback (works without extra migration).
-- SLA business hours: Mon–Fri 09:00–18:00 server TZ (set TZ env); holidays not modeled — documented limitation.
+- SLA business hours: Mon–Fri 09:00–18:00 server TZ (set TZ env); `Holiday` model + `/sla/holidays` CRUD added 2026-12-16 — business-hours calc skips weekends and configured holidays (region via `SLA_REGION`).
 - Scorecards show raw metrics + workload to avoid unfair normalization claims.
 - PostgreSQL local instance (service postgresql-x64-16) used; Docker compose provided for reproducibility.
 

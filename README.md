@@ -9,7 +9,7 @@ All modules in the master spec: cookie auth + refresh rotation (reuse revokes al
 Next.js 15 + React 19 + TS + Tailwind + TanStack Query | NestJS 10 + TS + Swagger | PostgreSQL + Prisma 5.22 (migrations in `prisma/migrations/`) | Ollama optional (`qwen2.5:3b` live-verified locally; heuristic fallback otherwise) | pnpm workspaces, Docker Compose, GitHub Actions.
 
 ## Architecture & structure
-See `docs/architecture.md`, `docs/database-design.md`, `prisma/schema.prisma`. Monorepo: `apps/web`, `apps/api`, `packages/shared`, `packages/config`, `prisma/`, `docs/`, `scripts/`, `tests/e2e`.
+See `docs/architecture.md`, `docs/database-design.md`, `prisma/schema.prisma`. Monorepo: `apps/web`, `apps/api`, `packages/shared`, `prisma/`, `docs/`, `scripts/`, `tests/e2e`.
 
 ## Quick start (Windows)
 ```powershell
@@ -38,14 +38,14 @@ Docker alternative: `docker compose up -d db` then same commands. Full stack (db
 
 ## Testing
 ```powershell
-corepack pnpm --filter @apps/api test     # unit + AI evaluation: SLA, AI schema/fallback, email, risk, MFA, catalog, shared state (194/194, 24 suites)
+corepack pnpm --filter @apps/api test     # unit + AI evaluation: SLA, AI schema/fallback, email, risk, MFA, catalog, shared state (205/205, 24 suites)
 corepack pnpm --filter @apps/api build    # tsc
 corepack pnpm --filter @apps/web build    # next build
 node scripts/security-checks.mjs          # security regression vs running API (22/22, includes MFA bypasses)
 node scripts/load-test-auth.mjs 100 300   # authenticated load @100 concurrency (0 errors measured)
 node scripts/backup-db.mjs                # pg_dump backup (restore verified)
 ```
-Playwright E2E in `tests/e2e` (Chromium installed; 21/21 passed with CSP enforcing, including the MFA, CSP, mobile-navigation, asset/risk/infrastructure/AI-risk and service-catalog specs — see `docs/testing.md` and `docs/IMPLEMENTATION_STATUS.md`).
+Playwright E2E in `tests/e2e` (Chromium installed; 23/23 passed, including the MFA, CSP, accessibility (axe), mobile-navigation, asset/risk/infrastructure/AI-risk and service-catalog specs — see `docs/testing.md` and `docs/IMPLEMENTATION_STATUS.md`).
 
 ## API / Security / Deployment
 Swagger: http://localhost:4000/api/docs · Security checklist: `docs/security.md` · Deployment: `docs/deployment.md`

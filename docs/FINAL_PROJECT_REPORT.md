@@ -1,5 +1,7 @@
 # ResolveIQ — Final Project Report (Audit + Development pass, 2026-12-17)
 
+> **Historical snapshot (2026-12-17).** Counts and statements below describe that pass only; current state is in `docs/IMPLEMENTATION_STATUS.md`.
+
 Scope note: this report covers the 2026-12-17 audit-and-improve pass over the existing repository (which already contained a complete 20-phase implementation). It does **not** claim the whole product was rebuilt; verified pre-existing behaviour was preserved. Anything marked "not verified" was not re-run in this pass.
 
 ## 1. Original architecture (as found)

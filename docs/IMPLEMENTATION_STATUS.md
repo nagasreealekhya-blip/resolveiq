@@ -3,7 +3,7 @@ Updated: 2026-12-17 — audit+development pass (docs/FINAL_PROJECT_REPORT.md) fo
 
 | Phase | Area | Status |
 1 Environment inspection | Done — Node 24.18, npm 11.16, PG16 running, Ollama qwen3.5:9b present, Docker daemon off, pnpm via corepack (9.0.0 pinned)
-2 Monorepo | Done — pnpm workspaces apps/web, apps/api, packages/shared, packages/config
+2 Monorepo | Done — pnpm workspaces apps/web, apps/api, packages/shared (`packages/config` empty stub removed 2026-12-18, 10/10 program Phase 0)
 3 Database | Done — prisma/schema.prisma (30+ models), seed.ts; migration applied via db push/migrate (verified at runtime)
 4 Auth | Done — register/login/logout/refresh rotation/forgot/reset/profile/change-pw/sessions, httpOnly cookies, bcrypt
 5 Users/teams/permissions | Done
@@ -120,6 +120,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Found a real regression from the shared-contracts change: both Dockerfiles copied only `packages/shared/package.json`, so a fresh image had neither `dist/` nor the fallback root `index.ts`. Proven locally by hiding both: `pnpm --filter @apps/api build` → `TS2307 Cannot find module '@resolveiq/shared'`, exit 2 (restored afterwards).
 - Fixed `apps/api/Dockerfile` and `apps/web/Dockerfile`: copy the whole `packages/shared` and run `pnpm --filter @resolveiq/shared build` before the app build.
 - `docker compose config` is VALID once the intentionally-required `POSTGRES_PASSWORD`/`JWT_SECRET` are supplied (the fail-fast refusal is by design). The Docker engine could not be run on this host (daemon not running; Docker Desktop executable not found), so image builds and the full compose stack remain NOT re-verified in this pass. **Not committed.**
+
+## 10/10 program — Phase 0: documentation reconciliation (2026-12-18)
+- README test counts corrected (205/205 unit, 23/23 E2E); DECISIONS corrected (AI timeout is `AI_TIMEOUT_MS` env-driven; SLA holidays *are* modeled via `Holiday` + CRUD).
+- Empty `packages/config` stub deleted; both Dockerfiles no longer copy it; lockfile regenerated. Nothing imported it (grep-verified).
+- Dated reports (`FINAL_PROJECT_REPORT`, `PRODUCTION_READINESS_REPORT`, `RELEASE_READINESS`) banner-marked as historical snapshots.
+- Branch: `upgrade/program-10-10`. Verified: API build + unit suite re-run after the change (docs/Dockerfile-only + package removal). **Committed on the upgrade branch.**
 
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
