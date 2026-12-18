@@ -1,53 +1,93 @@
 import { Injectable } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma.service";
 import { JwtUser } from "../common/auth";
 import { SnapshotDto } from "../common/dtos";
-import { avg, range } from "./analytics.utils";
+import { range } from "./analytics.utils";
 
+/**
+ * Analytics aggregates in SQL (10/10 Phase 3). Previously overview() loaded
+ * every in-range incident into memory and scorecards() ran one findMany per
+ * agent; EXPLAIN on a 100k-row dataset showed the DB scan itself is fine
+ * (createdAt index) — the cost was row transfer + JS filtering. Both endpoints
+ * now compute counts/averages/compliance/trend in one aggregated query each.
+ */
 @Injectable() export class AnalyticsService {
   constructor(private db: PrismaService) {}
 
-  async overview(q: any, u: JwtUser) {
-    const { from, to } = range(q); const base: any = { deletedAt: null, createdAt: { gte: from, lte: to }, ...(q.teamId ? { teamId: q.teamId } : {}), ...(q.priority ? { priority: q.priority } : {}), ...(q.status ? { status: q.status } : {}) };
+  /** Shared WHERE for a range/team/priority/status filter (+ employee self-scope). */
+  private baseWhere(q: any, u: JwtUser, from: Date, to: Date) {
+    const conds = [
+      Prisma.sql`"deletedAt" IS NULL`,
+      // Prisma stores JS Dates as UTC wall-time in timestamp columns; raw params arrive as timestamptz,
+      // so cast to timestamp AT TIME ZONE 'UTC' to keep identical boundaries to the ORM queries.
+      Prisma.sql`"createdAt" >= (${from}::timestamptz AT TIME ZONE 'UTC')`,
+      Prisma.sql`"createdAt" <= (${to}::timestamptz AT TIME ZONE 'UTC')`,
+    ];
+    if (q.teamId) conds.push(Prisma.sql`"teamId" = ${q.teamId}`);
+    if (q.priority) conds.push(Prisma.sql`"priority" = ${q.priority}::"Priority"`);
+    if (q.status) conds.push(Prisma.sql`"status" = ${q.status}::"IncidentStatus"`);
     // Employees see only their own reported incidents on dashboard metrics
+    if (u?.roles?.includes("EMPLOYEE") && !u.roles.includes("AGENT") && !u.roles.includes("MANAGER") && !u.roles.includes("SUPER_ADMIN"))
+      conds.push(Prisma.sql`"reporterId" = ${u.sub}`);
+    return Prisma.join(conds, " AND ");
+  }
+  private baseObject(q: any, u: JwtUser, from: Date, to: Date) {
+    const base: any = { deletedAt: null, createdAt: { gte: from, lte: to }, ...(q.teamId ? { teamId: q.teamId } : {}), ...(q.priority ? { priority: q.priority } : {}), ...(q.status ? { status: q.status } : {}) };
     if (u?.roles?.includes("EMPLOYEE") && !u.roles.includes("AGENT") && !u.roles.includes("MANAGER") && !u.roles.includes("SUPER_ADMIN")) base.reporterId = u.sub;
-    const [total, open, critical, resolved, closed, all] = await Promise.all([
-      this.db.incident.count({ where: base }),
-      this.db.incident.count({ where: { ...base, status: { in: ["OPEN", "ASSIGNED", "IN_PROGRESS", "PENDING", "REOPENED"] } } }),
-      this.db.incident.count({ where: { ...base, priority: "CRITICAL", status: { notIn: ["RESOLVED", "CLOSED"] } } }),
-      this.db.incident.count({ where: { ...base, status: "RESOLVED" } }),
-      this.db.incident.count({ where: { ...base, status: "CLOSED" } }),
-      this.db.incident.findMany({ where: base, select: { createdAt: true, resolvedAt: true, respondedAt: true, resolutionDueAt: true, status: true, priority: true, categoryId: true, assigneeId: true } }),
+    return base;
+  }
+
+  async overview(q: any, u: JwtUser) {
+    const { from, to } = range(q);
+    const base = this.baseObject(q, u, from, to);
+    const where = this.baseWhere(q, u, from, to);
+    const [aggRows, trendRows] = await Promise.all([
+      this.db.$queryRaw<any[]>`
+        SELECT
+          count(*)                                                              AS total,
+          count(*) FILTER (WHERE "status" IN ('OPEN','ASSIGNED','IN_PROGRESS','PENDING','REOPENED')) AS open,
+          count(*) FILTER (WHERE "priority" = 'CRITICAL' AND "status" NOT IN ('RESOLVED','CLOSED'))    AS critical,
+          count(*) FILTER (WHERE "status" = 'RESOLVED')                         AS resolved,
+          count(*) FILTER (WHERE "status" = 'CLOSED')                           AS closed,
+          count(*) FILTER (WHERE "resolvedAt" IS NOT NULL AND "resolutionDueAt" IS NOT NULL) AS with_due,
+          count(*) FILTER (WHERE "resolvedAt" IS NOT NULL AND "resolutionDueAt" IS NOT NULL AND "resolvedAt" <= "resolutionDueAt") AS within_due,
+          count(*) FILTER (WHERE "resolvedAt" IS NULL AND "resolutionDueAt" < (now() AT TIME ZONE 'UTC')) AS overdue,
+          avg(EXTRACT(EPOCH FROM ("respondedAt" - "createdAt")) / 60) FILTER (WHERE "resolvedAt" IS NOT NULL AND "respondedAt" IS NOT NULL) AS avg_resp,
+          avg(EXTRACT(EPOCH FROM ("resolvedAt" - "createdAt")) / 60) FILTER (WHERE "resolvedAt" IS NOT NULL) AS avg_res
+        FROM "Incident" WHERE ${where}`,
+      this.db.$queryRaw<any[]>`
+        SELECT to_char(date_trunc('day', "createdAt"), 'YYYY-MM-DD') AS date, count(*)::int AS count
+        FROM "Incident" WHERE ${where} GROUP BY 1 ORDER BY 1`,
     ]);
-    const done = all.filter(i => i.resolvedAt);
-    const respMins = done.filter(i => i.respondedAt).map(i => (i.respondedAt!.getTime() - i.createdAt.getTime()) / 60000);
-    const resMins = done.map(i => (i.resolvedAt!.getTime() - i.createdAt.getTime()) / 60000);
-    const withDue = all.filter(i => i.resolvedAt && i.resolutionDueAt);
-    const within = withDue.filter(i => i.resolvedAt! <= i.resolutionDueAt!).length;
-    const overdue = all.filter(i => !i.resolvedAt && i.resolutionDueAt && i.resolutionDueAt < new Date()).length;
-    const byPriority = await this.db.incident.groupBy({ by: ["priority"], where: base, _count: true });
-    const byStatus = await this.db.incident.groupBy({ by: ["status"], where: base, _count: true });
-    const byCategoryRaw = await this.db.incident.groupBy({ by: ["categoryId"], where: base, _count: true });
+    const a: any = aggRows[0] || {};
+    const total = Number(a.total ?? 0), resolved = Number(a.resolved ?? 0), closed = Number(a.closed ?? 0);
+    const withDue = Number(a.with_due ?? 0), within = Number(a.within_due ?? 0);
+    const trendArr = trendRows.map((r: any) => ({ date: r.date, count: Number(r.count) }));
+
+    const [byPriority, byStatus, byCategoryRaw] = await Promise.all([
+      this.db.incident.groupBy({ by: ["priority"], where: base, _count: true }),
+      this.db.incident.groupBy({ by: ["status"], where: base, _count: true }),
+      this.db.incident.groupBy({ by: ["categoryId"], where: base, _count: true }),
+    ]);
     const cats = await this.db.incidentCategory.findMany();
-    const byCategory = byCategoryRaw.map(r => ({ category: cats.find(c => c.id === r.categoryId)?.name || "Uncategorized", count: r._count }));
-    // daily trend
-    const trend: Record<string, number> = {}; all.forEach(i => { const d = i.createdAt.toISOString().slice(0, 10); trend[d] = (trend[d] || 0) + 1; });
-    const trendArr = Object.entries(trend).sort().map(([date, count]) => ({ date, count }));
+    const byCategory = byCategoryRaw.map(r => ({ category: cats.find(c => c.id === r.categoryId)?.name || "Uncategorized", count: (r._count as any) }));
+
     const agentWork = await this.db.user.findMany({ where: { userRoles: { some: { role: { name: "AGENT" } } } }, select: { id: true, firstName: true, lastName: true } });
     // Aggregated workload (2 groupBy queries instead of 2N counts)
     const [openByAgent, resByAgent] = await Promise.all([
       this.db.incident.groupBy({ by: ["assigneeId"], where: { deletedAt: null, status: { notIn: ["RESOLVED", "CLOSED"] }, assigneeId: { not: null } }, _count: true }),
       this.db.incident.groupBy({ by: ["assigneeId"], where: { status: { in: ["RESOLVED", "CLOSED"] }, createdAt: { gte: from, lte: to }, assigneeId: { not: null } }, _count: true }),
     ]);
-    const openMap = new Map(openByAgent.map(r => [r.assigneeId, r._count])); const resMap = new Map(resByAgent.map(r => [r.assigneeId, r._count]));
-    const workload = agentWork.map(a => ({ agent: `${a.firstName} ${a.lastName}`, agentId: a.id, assigned: openMap.get(a.id) || 0, resolved: resMap.get(a.id) || 0 }));
+    const openMap = new Map(openByAgent.map(r => [r.assigneeId, (r._count as any)])); const resMap = new Map(resByAgent.map(r => [r.assigneeId, (r._count as any)]));
+    const workload = agentWork.map(a2 => ({ agent: `${a2.firstName} ${a2.lastName}`, agentId: a2.id, assigned: openMap.get(a2.id) || 0, resolved: resMap.get(a2.id) || 0 }));
     const teamWork = await this.db.team.findMany({ select: { id: true, name: true, _count: { select: { incidents: true } } } });
     const recent = await this.db.incidentHistory.findMany({ orderBy: { createdAt: "desc" }, take: 10, include: { actor: { select: { firstName: true, lastName: true } }, incident: { select: { id: true, title: true } } } });
     return {
-      total, open, critical, resolved, resolvedPlusClosed: resolved + closed, overdue,
-      slaCompliance: withDue.length ? +(within / withDue.length * 100).toFixed(2) : 100,
-      avgResponseMinutes: avg(respMins) ? +avg(respMins)!.toFixed(1) : null,
-      avgResolutionMinutes: avg(resMins) ? +avg(resMins)!.toFixed(1) : null,
+      total, open: Number(a.open ?? 0), critical: Number(a.critical ?? 0), resolved, resolvedPlusClosed: resolved + closed, overdue: Number(a.overdue ?? 0),
+      slaCompliance: withDue ? +(within / withDue * 100).toFixed(2) : 100,
+      avgResponseMinutes: a.avg_resp != null ? +Number(a.avg_resp).toFixed(1) : null,
+      avgResolutionMinutes: a.avg_res != null ? +Number(a.avg_res).toFixed(1) : null,
       byPriority, byStatus, byCategory, trend: trendArr, agentWorkload: workload, teamWorkload: teamWork, recentActivity: recent,
       definitions: { slaCompliance: "resolved incidents with resolvedAt <= resolutionDueAt ÷ resolved with deadline ×100", avgResponse: "respondedAt-createdAt for resolved incidents (minutes)", avgResolution: "resolvedAt-createdAt (minutes)" },
     };
@@ -58,21 +98,35 @@ import { avg, range } from "./analytics.utils";
   async scorecards(q: any) {
     const { from, to } = range(q);
     const agents = await this.db.user.findMany({ where: { userRoles: { some: { role: { name: { in: ["AGENT", "MANAGER"] } } } } }, select: { id: true, firstName: true, lastName: true, email: true } });
-    const cards = await Promise.all(agents.map(async a => {
-      const inc = await this.db.incident.findMany({ where: { assigneeId: a.id, createdAt: { gte: from, lte: to }, deletedAt: null }, select: { status: true, createdAt: true, resolvedAt: true, respondedAt: true, resolutionDueAt: true, reopenedCount: true } });
-      const resolved = inc.filter(i => i.resolvedAt);
-      const withDue = resolved.filter(i => i.resolutionDueAt);
+    // One grouped aggregate for all agents (was: one findMany per agent + JS filtering).
+    const rows = await this.db.$queryRaw<any[]>`
+      SELECT "assigneeId",
+        count(*)                                                                                    AS total,
+        count(*) FILTER (WHERE "resolvedAt" IS NOT NULL)                                            AS resolved_n,
+        avg(EXTRACT(EPOCH FROM ("respondedAt" - "createdAt")) / 60) FILTER (WHERE "resolvedAt" IS NOT NULL AND "respondedAt" IS NOT NULL) AS avg_resp,
+        avg(EXTRACT(EPOCH FROM ("resolvedAt" - "createdAt")) / 60) FILTER (WHERE "resolvedAt" IS NOT NULL) AS avg_res,
+        count(*) FILTER (WHERE "resolvedAt" IS NOT NULL AND "resolutionDueAt" IS NOT NULL AND "resolvedAt" <= "resolutionDueAt") AS within_n,
+        count(*) FILTER (WHERE "resolvedAt" IS NOT NULL AND "resolutionDueAt" IS NOT NULL)          AS with_due_n,
+        COALESCE(sum("reopenedCount"), 0)                                                           AS reopened_sum,
+        count(*) FILTER (WHERE "status" NOT IN ('RESOLVED','CLOSED'))                               AS workload
+      FROM "Incident"
+      WHERE "assigneeId" IS NOT NULL AND "deletedAt" IS NULL AND "createdAt" >= (${from}::timestamptz AT TIME ZONE 'UTC') AND "createdAt" <= (${to}::timestamptz AT TIME ZONE 'UTC')
+      GROUP BY "assigneeId"`;
+    const byAgent = new Map(rows.map((r: any) => [r.assigneeId, r]));
+    const cards = agents.map(a => {
+      const r: any = byAgent.get(a.id);
+      const total = r ? Number(r.total) : 0, withDue = r ? Number(r.with_due_n) : 0, within = r ? Number(r.within_n) : 0;
       return {
         userId: a.id, name: `${a.firstName} ${a.lastName}`, email: a.email,
-        ticketsResolved: resolved.length, total: inc.length,
-        avgResponseMinutes: avg(resolved.filter(i => i.respondedAt).map(i => (i.respondedAt!.getTime() - i.createdAt.getTime()) / 60000)),
-        avgResolutionMinutes: avg(resolved.map(i => (i.resolvedAt!.getTime() - i.createdAt.getTime()) / 60000)),
-        slaCompliance: withDue.length ? withDue.filter(i => i.resolvedAt! <= i.resolutionDueAt!).length / withDue.length * 100 : 100,
-        reopenedRate: inc.length ? inc.reduce((s, i) => s + i.reopenedCount, 0) / inc.length : 0,
-        workload: inc.filter(i => !["RESOLVED", "CLOSED"].includes(i.status)).length,
+        ticketsResolved: r ? Number(r.resolved_n) : 0, total,
+        avgResponseMinutes: r?.avg_resp != null ? Number(r.avg_resp) : undefined,
+        avgResolutionMinutes: r?.avg_res != null ? Number(r.avg_res) : undefined,
+        slaCompliance: withDue ? within / withDue * 100 : 100,
+        reopenedRate: total ? Number(r.reopened_sum) / total : 0,
+        workload: r ? Number(r.workload) : 0,
         note: "Raw metrics shown; complexity/workload differences not normalized — use workload alongside averages.",
       };
-    }));
+    });
     const saved = await this.db.serviceScorecard.findMany({ orderBy: { createdAt: "desc" }, take: 20, include: { user: true, team: true } });
     return { cards, saved, period: { from, to } };
   }

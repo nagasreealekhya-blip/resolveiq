@@ -312,6 +312,7 @@ model IncidentHistory {
  metadata Json?
   createdAt DateTime @default(now())
   @@index([incidentId])
+  @@index([createdAt])
 }
 model ServiceRequest {
   id String @id @default(uuid())
@@ -380,6 +381,7 @@ model SLAEvent {
  breachedAt DateTime?
  createdAt DateTime @default(now())
   @@index([incidentId])
+  @@index([type, createdAt])
 }
 model KnowledgeCategory {
   id String @id @default(uuid())

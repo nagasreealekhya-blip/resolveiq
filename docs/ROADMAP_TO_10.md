@@ -36,8 +36,8 @@ Evidence: notes + screenshots per breakpoint, E2E per workflow.
 
 ## 4. Database
 Criteria: indexes justified by query plans; no N+1 in hot paths; migration rollback drill.
-- [ ] `EXPLAIN ANALYZE` review on a generated 100k-incident dataset
-- [ ] SQL aggregation for analytics; groupBy for workload/scorecards
+- [x] `EXPLAIN ANALYZE` review on a generated 100k-incident dataset (`scripts/gen-dataset.mjs` + `explain-hot-queries.mjs`, findings in `docs/performance/benchmark.md`)
+- [x] SQL aggregation for analytics; groupBy for workload/scorecards (overview single FILTER-aggregate + date_trunc trend; scorecards one GROUP BY — 2026-12-18)
 - [ ] Migration upgrade + rollback drill; retention policy documented
 Evidence: before/after plan excerpts, dataset generator script.
 
