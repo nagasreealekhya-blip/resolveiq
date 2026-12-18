@@ -1,9 +1,16 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma.service";
-import { JwtUser } from "../common/auth";
+import { JwtUser, isManager } from "../common/auth";
 import { SnapshotDto } from "../common/dtos";
 import { range } from "./analytics.utils";
+
+/**
+ * Who may see which incidents in analytics. Mirrors the incident list rule
+ * (incidents.service.ts): employee = own reports; agent = own assigned/reported,
+ * own teams and the untriaged pool; manager/admin = everything.
+ */
+type Visibility = { all: boolean; reporterId?: string; agentId?: string; teamIds?: string[] };
 
 /**
  * Analytics aggregates in SQL (10/10 Phase 3). Previously overview() loaded
@@ -15,13 +22,37 @@ import { range } from "./analytics.utils";
 @Injectable() export class AnalyticsService {
   constructor(private db: PrismaService) {}
 
-  /** True for employees without a staff role: every dashboard query is scoped to their own reported incidents. */
-  private selfScoped(u: JwtUser) {
-    return !!u?.roles?.includes("EMPLOYEE") && !u.roles.includes("AGENT") && !u.roles.includes("MANAGER") && !u.roles.includes("SUPER_ADMIN");
+  /** Resolve the caller's incident visibility once per request; every query below reuses it. */
+  private async visibility(u?: JwtUser): Promise<Visibility> {
+    if (!u?.sub) return { all: true }; // internal/system caller
+    if (isManager(u)) return { all: true };
+    if (u.roles?.includes("AGENT")) {
+      const rows = await this.db.teamMember.findMany({ where: { userId: u.sub }, select: { teamId: true } });
+      return { all: false, agentId: u.sub, teamIds: rows.map(r => r.teamId) };
+    }
+    return { all: false, reporterId: u.sub };
   }
 
-  /** Shared WHERE for a range/team/priority/status filter (+ employee self-scope). */
-  private baseWhere(q: any, u: JwtUser, from: Date, to: Date) {
+  /** The same rule as raw SQL for the aggregate queries. */
+  private visibilitySql(v: Visibility) {
+    if (v.all) return null;
+    if (v.reporterId) return Prisma.sql`"reporterId" = ${v.reporterId}`;
+    const parts = [Prisma.sql`"assigneeId" = ${v.agentId}`, Prisma.sql`"reporterId" = ${v.agentId}`, Prisma.sql`("assigneeId" IS NULL AND "teamId" IS NULL)`];
+    if (v.teamIds?.length) parts.push(Prisma.sql`"teamId" IN (${Prisma.join(v.teamIds)})`);
+    return Prisma.join(parts, " OR ");
+  }
+
+  /** The same rule as a Prisma `where` fragment for groupBy/findMany. */
+  private visibilityWhere(v: Visibility) {
+    if (v.all) return {};
+    if (v.reporterId) return { reporterId: v.reporterId };
+    const OR: any[] = [{ assigneeId: v.agentId }, { reporterId: v.agentId }, { assigneeId: null, teamId: null }];
+    if (v.teamIds?.length) OR.push({ teamId: { in: v.teamIds } });
+    return { OR };
+  }
+
+  /** Shared WHERE for a range/team/priority/status filter (+ caller visibility). */
+  private baseWhere(q: any, v: Visibility, from: Date, to: Date) {
     const conds = [
       Prisma.sql`"deletedAt" IS NULL`,
       // Prisma stores JS Dates as UTC wall-time in timestamp columns; raw params arrive as timestamptz,
@@ -32,20 +63,22 @@ import { range } from "./analytics.utils";
     if (q.teamId) conds.push(Prisma.sql`"teamId" = ${q.teamId}`);
     if (q.priority) conds.push(Prisma.sql`"priority" = ${q.priority}::"Priority"`);
     if (q.status) conds.push(Prisma.sql`"status" = ${q.status}::"IncidentStatus"`);
-    // Employees see only their own reported incidents on dashboard metrics
-    if (this.selfScoped(u)) conds.push(Prisma.sql`"reporterId" = ${u.sub}`);
+    const vis = this.visibilitySql(v);
+    if (vis) conds.push(Prisma.sql`(${vis})`);
     return Prisma.join(conds, " AND ");
   }
-  private baseObject(q: any, u: JwtUser, from: Date, to: Date) {
+  private baseObject(q: any, v: Visibility, from: Date, to: Date) {
     const base: any = { deletedAt: null, createdAt: { gte: from, lte: to }, ...(q.teamId ? { teamId: q.teamId } : {}), ...(q.priority ? { priority: q.priority } : {}), ...(q.status ? { status: q.status } : {}) };
-    if (this.selfScoped(u)) base.reporterId = u.sub;
+    const scope = this.visibilityWhere(v);
+    if (scope.OR) base.OR = scope.OR; else if (scope.reporterId) base.reporterId = scope.reporterId;
     return base;
   }
 
   async overview(q: any, u: JwtUser) {
     const { from, to } = range(q);
-    const base = this.baseObject(q, u, from, to);
-    const where = this.baseWhere(q, u, from, to);
+    const v = await this.visibility(u);
+    const base = this.baseObject(q, v, from, to);
+    const where = this.baseWhere(q, v, from, to);
     const [aggRows, trendRows] = await Promise.all([
       this.db.$queryRaw<any[]>`
         SELECT
@@ -77,28 +110,28 @@ import { range } from "./analytics.utils";
     const cats = await this.db.incidentCategory.findMany();
     const byCategory = byCategoryRaw.map(r => ({ category: cats.find(c => c.id === r.categoryId)?.name || "Uncategorized", count: (r._count as any) }));
 
-    const self = this.selfScoped(u);
+    // Workload groupBys are filtered by the same visibility rule (employees: own reports;
+    // agents: own/team/untriaged; managers: all) so no aggregate reveals incidents the caller cannot open.
     const agentWork = await this.db.user.findMany({ where: { userRoles: { some: { role: { name: "AGENT" } } } }, select: { id: true, firstName: true, lastName: true } });
-    // Aggregated workload (2 groupBy queries instead of 2N counts); employees only see their own incidents.
-    const ownScope = self ? { reporterId: u.sub } : {};
+    const ownScope = this.visibilityWhere(v);
     const [openByAgent, resByAgent] = await Promise.all([
       this.db.incident.groupBy({ by: ["assigneeId"], where: { deletedAt: null, status: { notIn: ["RESOLVED", "CLOSED"] }, assigneeId: { not: null }, ...ownScope }, _count: true }),
       this.db.incident.groupBy({ by: ["assigneeId"], where: { status: { in: ["RESOLVED", "CLOSED"] }, createdAt: { gte: from, lte: to }, assigneeId: { not: null }, ...ownScope }, _count: true }),
     ]);
     const openMap = new Map(openByAgent.map(r => [r.assigneeId, (r._count as any)])); const resMap = new Map(resByAgent.map(r => [r.assigneeId, (r._count as any)]));
     const workload = agentWork.map(a2 => ({ agent: `${a2.firstName} ${a2.lastName}`, agentId: a2.id, assigned: openMap.get(a2.id) || 0, resolved: resMap.get(a2.id) || 0 }))
-      .filter(w => !self || w.assigned > 0 || w.resolved > 0); // don't reveal which agents exist/work, only those on my incidents
+      .filter(w => v.all || w.assigned > 0 || w.resolved > 0); // don't reveal which agents exist/work, only those on visible incidents
     let teamWork;
-    if (self) {
-      // Only teams of the employee's own incidents, with counts limited to those incidents.
-      const myTeamCounts = await this.db.incident.groupBy({ by: ["teamId"], where: { deletedAt: null, reporterId: u.sub, teamId: { not: null } }, _count: { _all: true } });
+    if (!v.all) {
+      // Only teams of the caller's visible incidents, with counts limited to those incidents.
+      const myTeamCounts = await this.db.incident.groupBy({ by: ["teamId"], where: { deletedAt: null, ...this.visibilityWhere(v), teamId: { not: null } }, _count: { _all: true } });
       const countMap = new Map(myTeamCounts.map(r => [r.teamId, r._count._all]));
       const teams = await this.db.team.findMany({ where: { id: { in: [...countMap.keys()] as string[] } }, select: { id: true, name: true } });
       teamWork = teams.map(t => ({ id: t.id, name: t.name, _count: { incidents: countMap.get(t.id) || 0 } }));
     } else {
       teamWork = await this.db.team.findMany({ select: { id: true, name: true, _count: { select: { incidents: true } } } });
     }
-    const recent = await this.db.incidentHistory.findMany({ where: self ? { incident: { reporterId: u.sub } } : {}, orderBy: { createdAt: "desc" }, take: 10, include: { actor: { select: { firstName: true, lastName: true } }, incident: { select: { id: true, title: true } } } });
+    const recent = await this.db.incidentHistory.findMany({ where: v.all ? {} : { incident: this.visibilityWhere(v) }, orderBy: { createdAt: "desc" }, take: 10, include: { actor: { select: { firstName: true, lastName: true } }, incident: { select: { id: true, title: true } } } });
     return {
       total, open: Number(a.open ?? 0), critical: Number(a.critical ?? 0), resolved, resolvedPlusClosed: resolved + closed, overdue: Number(a.overdue ?? 0),
       slaCompliance: withDue ? +(within / withDue * 100).toFixed(2) : 100,
@@ -109,11 +142,22 @@ import { range } from "./analytics.utils";
     };
   }
 
-  performance(q: any) { return this.overview(q, {} as any); }
+  performance(q: any, u?: JwtUser) { return this.overview(q, (u || {}) as any); }
 
-  async scorecards(q: any) {
+  async scorecards(q: any, u?: JwtUser) {
     const { from, to } = range(q);
-    const agents = await this.db.user.findMany({ where: { userRoles: { some: { role: { name: { in: ["AGENT", "MANAGER"] } } } } }, select: { id: true, firstName: true, lastName: true, email: true } });
+    const v = await this.visibility(u);
+    // Non-managers only get cards for agents they may see: themselves or members of their own teams.
+    const agentWhere: any = { userRoles: { some: { role: { name: { in: ["AGENT", "MANAGER"] } } } } };
+    if (!v.all) {
+      if (v.reporterId) agentWhere.id = v.reporterId;
+      else {
+        const members = v.teamIds?.length ? await this.db.teamMember.findMany({ where: { teamId: { in: v.teamIds } }, select: { userId: true } }) : [];
+        agentWhere.id = { in: [...new Set([v.agentId!, ...members.map((m: any) => m.userId)])] };
+      }
+    }
+    const agents = await this.db.user.findMany({ where: agentWhere, select: { id: true, firstName: true, lastName: true, email: true } });
+    const vis = this.visibilitySql(v);
     // One grouped aggregate for all agents (was: one findMany per agent + JS filtering).
     const rows = await this.db.$queryRaw<any[]>`
       SELECT "assigneeId",
@@ -127,6 +171,7 @@ import { range } from "./analytics.utils";
         count(*) FILTER (WHERE "status" NOT IN ('RESOLVED','CLOSED'))                               AS workload
       FROM "Incident"
       WHERE "assigneeId" IS NOT NULL AND "deletedAt" IS NULL AND "createdAt" >= (${from}::timestamptz AT TIME ZONE 'UTC') AND "createdAt" <= (${to}::timestamptz AT TIME ZONE 'UTC')
+        ${vis ? Prisma.sql`AND (${vis})` : Prisma.empty}
       GROUP BY "assigneeId"`;
     const byAgent = new Map(rows.map((r: any) => [r.assigneeId, r]));
     const cards = agents.map(a => {
@@ -143,12 +188,13 @@ import { range } from "./analytics.utils";
         note: "Raw metrics shown; complexity/workload differences not normalized — use workload alongside averages.",
       };
     });
-    const saved = await this.db.serviceScorecard.findMany({ orderBy: { createdAt: "desc" }, take: 20, include: { user: true, team: true } });
+    const savedWhere: any = v.all ? {} : v.reporterId ? { userId: v.reporterId } : { OR: [{ userId: { in: agents.map(a => a.id) } }, ...(v.teamIds?.length ? [{ teamId: { in: v.teamIds } }] : [])] };
+    const saved = await this.db.serviceScorecard.findMany({ where: savedWhere, orderBy: { createdAt: "desc" }, take: 20, include: { user: true, team: true } });
     return { cards, saved, period: { from, to } };
   }
 
-  async snapshot(dto: SnapshotDto, _u: JwtUser) {
-    const s = await this.scorecards({ days: dto.days || 30 });
+  async snapshot(dto: SnapshotDto, u: JwtUser) {
+    const s = await this.scorecards({ days: dto.days || 30 }, u);
     const created: any[] = [];
     for (const c of s.cards) created.push(await this.db.serviceScorecard.create({ data: { userId: c.userId, periodStart: new Date(Date.now() - 30 * 864e5), periodEnd: new Date(), ticketsResolved: c.ticketsResolved, avgResponseMinutes: c.avgResponseMinutes, avgResolutionMinutes: c.avgResolutionMinutes, slaCompliance: c.slaCompliance, reopenedRate: c.reopenedRate, workload: c.workload, snapshot: c } }));
     return created;

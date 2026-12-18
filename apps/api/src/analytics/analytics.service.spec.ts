@@ -53,6 +53,7 @@ function setup(over: any = {}) {
       findMany: jest.fn(async () => []),
     },
     incidentCategory: { findMany: jest.fn(async () => [{ id: "c1", name: "Network" }]) },
+    teamMember: { findMany: jest.fn(async () => [{ teamId: "team1", userId: "agent2" }]) },
     user: { findMany: jest.fn(async () => []) },
     team: { findMany: jest.fn(async () => []) },
     incidentHistory: { findMany: jest.fn(async () => []) },
@@ -105,8 +106,82 @@ describe("AnalyticsService.overview (SQL aggregates)", () => {
   });
   it("performance() delegates to overview for any caller", async () => {
     const { svc } = setup();
-    const out: any = await svc.performance({ days: "7" });
+    const out: any = await svc.performance({ days: "7" }, manager);
     expect(out.total).toBe(100);
+  });
+});
+
+describe("AnalyticsService visibility (agent / manager / admin / employee)", () => {
+  const agent: any = { sub: "agent1", email: "a@x.local", roles: ["AGENT"], permissions: ["analytics:read"] };
+  const admin: any = { sub: "admin1", email: "admin@x.local", roles: ["SUPER_ADMIN"], permissions: ["*"] };
+
+  it("scopes an agent's aggregates to own, team and untriaged incidents", async () => {
+    const { svc, db } = setup();
+    await svc.overview({}, agent);
+    const sql = allSqlOf(db).map((c: { text: string }) => c.text).join("\n");
+    expect(sql).toContain('"assigneeId" =');
+    expect(sql).toContain('"teamId" IN');
+    expect(sql).toContain('"assigneeId" IS NULL AND "teamId" IS NULL');
+    expect(allValuesOf(db)).toEqual(expect.arrayContaining(["agent1", "team1"]));
+    expect(db.teamMember.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: "agent1" } }));
+    // Every incident aggregate (headline, trend, byPriority/status/category, workload, team totals) obeys the rule.
+    for (const call of db.incident.groupBy.mock.calls) {
+      const where = call[0].where;
+      expect(where.OR).toEqual(expect.arrayContaining([{ assigneeId: "agent1" }, { teamId: { in: ["team1"] } }, { assigneeId: null, teamId: null }]));
+    }
+    expect(db.incidentHistory.findMany.mock.calls[0][0].where.incident.OR).toBeDefined();
+  });
+
+  it("omits the team clause for an agent with no team memberships (never emits IN ())", async () => {
+    const { svc, db } = setup({ teamMember: { findMany: jest.fn(async () => []) } });
+    await svc.overview({}, agent);
+    const sql = allSqlOf(db).map((c: { text: string }) => c.text).join("\n");
+    expect(sql).not.toContain('"teamId" IN');
+    expect(sql).toContain('"assigneeId" =');
+  });
+
+  it("does not scope managers or admins", async () => {
+    for (const staff of [manager, admin]) {
+      const { svc, db } = setup();
+      await svc.overview({}, staff);
+      for (const call of db.incident.groupBy.mock.calls) expect(call[0].where.OR).toBeUndefined();
+      expect(db.teamMember.findMany).not.toHaveBeenCalled();
+      expect(db.incidentHistory.findMany.mock.calls[0][0].where).toEqual({});
+    }
+  });
+
+  it("performance() passes the caller through instead of an empty user", async () => {
+    const { svc, db } = setup();
+    await svc.performance({ days: "7" }, agent);
+    expect(allValuesOf(db)).toContain("agent1");
+  });
+
+  it("scopes scorecards: agent cards are limited to self/team members and rows to visible incidents", async () => {
+    const { svc, db } = setup({
+      user: { findMany: jest.fn(async () => [{ id: "agent1", firstName: "Ada", lastName: "Agent", email: "ada@x.local" }]) },
+    });
+    const out: any = await svc.scorecards({ days: "30" }, agent);
+    const userWhere = db.user.findMany.mock.calls[0][0].where;
+    expect(userWhere.id.in).toEqual(expect.arrayContaining(["agent1", "agent2"]));
+    const scorecardSql = allSqlOf(db).find((c: { text: string }) => c.text.includes("reopened_sum"))!;
+    expect(scorecardSql.text).toContain('"assigneeId" =');
+    expect(scorecardSql.values).toEqual(expect.arrayContaining(["agent1", "team1"]));
+    expect(db.serviceScorecard.findMany.mock.calls[0][0].where.OR).toEqual(expect.arrayContaining([{ teamId: { in: ["team1"] } }]));
+    expect(out.cards[0].userId).toBe("agent1");
+  });
+
+  it("does not scope scorecards for managers", async () => {
+    const { svc, db } = setup();
+    await svc.scorecards({ days: "30" }, manager);
+    expect(db.user.findMany.mock.calls[0][0].where.id).toBeUndefined();
+    expect(db.serviceScorecard.findMany.mock.calls[0][0].where).toEqual({});
+  });
+
+  it("snapshot() reuses the caller-scoped scorecards", async () => {
+    const { svc } = setup();
+    const spy = jest.spyOn(svc, "scorecards");
+    await svc.snapshot({ days: 30 } as any, agent);
+    expect(spy.mock.calls[0][1]).toBe(agent);
   });
 });
 
@@ -147,7 +222,7 @@ describe("AnalyticsService.scorecards (grouped aggregate)", () => {
       ]) },
     };
     const { svc, db } = setup(dbOver);
-    const out: any = await svc.scorecards({ days: "30" });
+    const out: any = await svc.scorecards({ days: "30" }, manager);
     const [ada, bob] = out.cards;
     expect(ada).toMatchObject({ userId: "agent1", ticketsResolved: 6, total: 10, workload: 2 });
     expect(ada.avgResponseMinutes).toBe(30.5);

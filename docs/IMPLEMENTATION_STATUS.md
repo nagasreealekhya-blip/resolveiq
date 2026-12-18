@@ -244,6 +244,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - CI: the build job runs it after `migrate deploy` + seed against the throwaway service DB.
 - Verified: API build OK; integration **4/4 PASS**; default suite **341 passed / 4 skipped**; coverage unchanged **89.28 / 77.54 / 79.27 / 93.03** (thresholds met, exit 0). **Not committed.**
 
+## Analytics visibility gate (2026-12-18, verified)
+- **Gap found in review:** `AnalyticsService` applied the self-scope only to employees; agents and the `performance()` endpoint (which passed an empty user) could see global workload, team totals and recent activity, inconsistent with the incident list rule (agent = own/team/untriaged, manager = all).
+- **Fix:** one async `visibility(u)` helper is now the single source of the rule for `overview`, `performance`, `scorecards`, `snapshot` and the `dashboard` alias. It is translated to both raw SQL (`visibilitySql`) and Prisma `where` (`visibilityWhere`), so the headline aggregate, trend, priority/status/category charts, agent workload, team workload, recent activity, scorecard cards and saved snapshots all obey it. Controllers now pass `@CurrentUser()` to `performance` and `scorecards`.
+- **Tests (7 new, analytics 19/19):** agent scope includes own/team/untriaged with a user from another team excluded; an agent with no teams never emits `IN ()`; managers/admins stay unscoped; `performance()` forwards the caller; scorecards restrict cards to self/team members and rows/snapshots to visible incidents; snapshot reuses the scoped scorecards.
+- Verified: API build OK; full suite **348/348 (37 suites)**, 4 opt-in DB tests skipped.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

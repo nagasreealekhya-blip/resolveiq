@@ -8,9 +8,9 @@ import { AnalyticsService } from "./analytics.service";
   constructor(private analytics: AnalyticsService) {}
   @Get("analytics/overview") @Permissions("analytics:read", "incidents:read", "incidents:create")
   overview(@Query() q: any, @CurrentUser() u: JwtUser) { return this.analytics.overview(q, u); }
-  @Get("analytics/performance") @Permissions("analytics:read") perf(@Query() q: any) { return this.analytics.performance(q); }
+  @Get("analytics/performance") @Permissions("analytics:read") perf(@Query() q: any, @CurrentUser() u: JwtUser) { return this.analytics.performance(q, u); }
   @Get("service-scorecards") @Permissions("scorecards:read")
-  scorecards(@Query() q: any) { return this.analytics.scorecards(q); }
+  scorecards(@Query() q: any, @CurrentUser() u: JwtUser) { return this.analytics.scorecards(q, u); }
   @Post("service-scorecards/snapshot") @Permissions("scorecards:read")
   snapshot(@Body() dto: SnapshotDto, @CurrentUser() u: JwtUser) { return this.analytics.snapshot(dto, u); }
   @Get("dashboard") @Permissions("analytics:read", "incidents:read", "incidents:create") dashboard(@Query() q: any, @CurrentUser() u: JwtUser) { return this.analytics.overview(q, u); }
