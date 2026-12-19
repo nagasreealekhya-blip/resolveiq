@@ -354,6 +354,9 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Re-ran the 304-case evaluation (`pnpm ai:eval`, floors pass): **CRITICAL recall 27.0% → 100% (37/37)**, precision 90.9% → 97.4%; **LOW recall 17.2% → 72.4%**; priority exact **45.1% → 62.8%**, within one level **91.8% → 97.7%**, severe recall **65.4% → 75.9%**. Category metrics unchanged (70.1% accuracy, 71.5% macro F1).
 - Full API suite **409 passed / 4 skipped**; report regenerated at `docs/performance/ai-eval-report.md`.
 
+## Notifications service extraction (2026-12-19, verified)
+- `NotificationsController` (18 lines, 7 DB calls) now delegates to `NotificationsService` (list, unread count, mark read/all, preferences, delete); the module provides it and the spec targets the service (2 preference tests). API build OK; misc + architecture specs **16/16**.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
