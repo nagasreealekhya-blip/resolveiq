@@ -29,7 +29,16 @@ jobs:
       - name: Postgres integration tests
         run: pnpm --filter @apps/api exec jest src/common/integration-db --runInBand
         env: { INTEGRATION_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/resolveiq?schema=public" }
-      - run: pnpm --filter @apps/api test:coverage
+      - name: API tests with coverage
+        shell: bash
+        run: |
+          set -o pipefail
+          pnpm --filter @apps/api test:coverage 2>&1 | tee "$RUNNER_TEMP/api-test.log"
+      # The job log needs repository admin access; the artifact makes a failure diagnosable.
+      - name: Upload API test log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: api-test-log, path: "${{ runner.temp }}/api-test.log", retention-days: 7 }
       - run: pnpm --filter @apps/api build
       - run: pnpm --filter @apps/web build
       # OpenAPI contract: regenerate from dist and fail on drift vs the committed artifact.

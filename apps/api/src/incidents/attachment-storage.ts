@@ -28,7 +28,9 @@ export class LocalAttachmentStorage implements AttachmentStorage {
   readonly kind = "local" as const;
   private resolve(storedName: string) {
     const root = uploadRootDir();
-    const p = path.resolve(root, storedName);
+    // Normalize both separators: a backslash is an ordinary filename character on
+    // POSIX, but a Windows deployment would interpret "..\\x" as traversal.
+    const p = path.resolve(root, storedName.replace(/\\/g, "/"));
     if (!p.startsWith(root + path.sep)) throw new AttachmentPathError("Invalid attachment path"); // never serve outside UPLOAD_DIR
     return p;
   }
