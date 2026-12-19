@@ -36,6 +36,7 @@ test("a11y: public auth pages", async ({ page }) => {
 });
 
 test("a11y: authenticated core pages (admin)", async ({ page }) => {
+  test.setTimeout(180_000); // many-pages axe scan; the default 60s is a browser-speed limit, not a page issue
   await login(page, "admin");
   // /dashboard renders widgets asynchronously; wait for the heading/data region.
   await page.getByText(/total incidents/i).first().waitFor();
@@ -45,6 +46,21 @@ test("a11y: authenticated core pages (admin)", async ({ page }) => {
   for (const path of paths) {
     await page.goto(path);
     // Let client-side data settle so the audit sees the rendered page, not a spinner.
+    await page.waitForLoadState("networkidle");
+    const results = await scan(page);
+    if (results.violations.length) failures.push(summarize(path, results));
+  }
+  expect(failures, failures.join("\n\n")).toEqual([]);
+});
+
+test("a11y: admin back-office pages", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page, "admin");
+  const paths = ["/admin/sla", "/admin/roles", "/admin/teams", "/admin/categories", "/admin/priorities",
+    "/admin/permissions", "/admin/service-catalog", "/admin/audit-logs"];
+  const failures: string[] = [];
+  for (const path of paths) {
+    await page.goto(path);
     await page.waitForLoadState("networkidle");
     const results = await scan(page);
     if (results.violations.length) failures.push(summarize(path, results));

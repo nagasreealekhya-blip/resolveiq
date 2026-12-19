@@ -19,8 +19,14 @@ Status: **automated evidence green; manual screen-reader review still pending.**
 
 ## Known gaps
 - No manual screen-reader review (NVDA/VoiceOver) and no full WCAG 2.2 AA audit.
-- Several admin surfaces still use the generic CRUD form rather than a task-specific form (roles has a grouped permission picker and users now assigns roles with a checkbox group; teams/categories/priorities/SLA remain generic).
+- Several admin surfaces still use the generic CRUD form rather than a task-specific form (roles has a grouped permission picker, users assigns roles with a checkbox group, and SLA now has bespoke grouped policy/holiday forms; teams/categories/priorities remain generic).
 - axe cannot catch focus-order, reading-order or announcement-quality problems; those need the manual review above.
+
+## 2026-12-19 admin-form pass
+- `/admin/sla` is now bespoke instead of the generic CRUD form: grouped fieldsets (Basics / Targets / Applies to), help text for business-hours semantics, inline validation (required name, whole-number minutes, resolution ≥ response), per-record row action names and confirm-on-delete for both policies and holidays.
+- The audit-log table's horizontally scrollable region is keyboard-focusable and named (`role="region"`, `aria-label`, `tabIndex=0`) after Firefox's axe flagged `scrollable-region-focusable`; the table also gained a caption and `scope="col"` headers.
+- `Card` now forwards extra props (the same class of fix as `Button`), so ARIA attributes are no longer dropped.
+- `a11y.spec.ts` now also scans the admin back-office routes (SLA, roles, teams, categories, priorities, permissions, service catalog, audit logs), with an explicit 180s budget for the many-page scans.
 
 ## Reproduce
 Start the API and web app, then:

@@ -381,6 +381,13 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Real bug found and fixed:** the forgot-password page posted `{email,password:"x"}` while `ForgotDto` accepts only `email`; with `forbidNonWhitelisted` the API answered 400, so resetting a password from the UI never worked. The page now sends `{email}` and the round-trip spec proves the whole flow.
 - Verified: final full matrix run **exit 0** (126 tests: 122 passed + 3 retried-green, 1 skipped). Across repeated runs this host produced only 60-second timeout flakes (WebKit hydration, an axe scan, navigation/screenshot); every failed test passed on rerun and no assertion failed. Unit suite unchanged (440 passed / 4 skipped).
 
+## Admin forms + accessibility coverage (2026-12-19, verified)
+- `/admin/sla` is now bespoke instead of the generic CRUD form: grouped fieldsets (Basics / Targets / Applies to), business-hours help text, inline validation (required name, whole-number minutes, resolution ≥ response), explicit nulls so clearing an optional field works, per-record action names and confirm-on-delete for policies and holidays.
+- Firefox's axe run caught a real issue: the horizontally scrollable audit-log table had no keyboard access. `Card` now forwards extra props (the same class of fix as `Button`), and the audit region is `role="region"` + `aria-label` + `tabIndex=0`, with a caption and `scope="col"` headers.
+- A contrast violation on the new SLA page (`slate-500` at 4.34:1 on the app background) was fixed by darkening the secondary text.
+- `a11y.spec.ts` now also scans 8 admin back-office routes (with a 180s budget for many-page scans); `sla-admin.spec.ts` covers policy/holiday CRUD, inline validation and clearing an optional field.
+- Verified: a11y 3/3 specs × 3 browsers; SLA spec 3/3 browsers; full matrix exit 0 (132 tests: 129 passed + 2 retried-green timeouts, 1 skipped). Web build OK.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
