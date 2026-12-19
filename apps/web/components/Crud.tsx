@@ -52,7 +52,8 @@ function ChecksInput({ endpoint, options, value, onChange, legend }: any) {
 /** Config-driven CRUD page: list table + search + create/edit dialog + delete.
  undefined endpoint fields auto-render as inputs; type:select uses options; type:lookup
  loads relationship candidates from fd.lookup (type:lookup-multi for arrays). */
-export function CrudPage({title,endpoint,fields,columns,transform,onCreateExtra,rowActions}:any){
+export function CrudPage({title,endpoint,fields,columns,transform,onCreateExtra,rowActions,headingLevel=1}:any){
+  const Heading:any=headingLevel===2?"h2":"h1";
   const qc=useQueryClient(); const toast=useToast();
   const [search,setSearch]=useState(""); const [open,setOpen]=useState(false);
   const [editing,setEditing]=useState<any>(null); const [form,setForm]=useState<any>({});
@@ -71,7 +72,7 @@ export function CrudPage({title,endpoint,fields,columns,transform,onCreateExtra,
   const remove=async()=>{ if(!deleteFor)return; setDeleting(true); try{ await del(`${endpoint}/${deleteFor.id}`); toast("Deleted"); qc.invalidateQueries({queryKey:[endpoint]}); setDeleteFor(null); }catch(e:any){toast(e.message)} finally { setDeleting(false); } };
   return <div>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-bold">{title}</h1>
+      <Heading className={headingLevel===2?"text-xl font-semibold":"text-2xl font-bold"}>{title}</Heading>
       <div className="flex gap-2"><input aria-label="Search records" placeholder="Search…" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}} className="w-56"/><Button onClick={openCreate}>+ New</Button></div>
     </div>
     <Card className="p-0 overflow-x-auto">
