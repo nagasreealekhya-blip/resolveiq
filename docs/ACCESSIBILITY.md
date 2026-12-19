@@ -6,6 +6,7 @@ Status: **automated evidence green; manual screen-reader review still pending.**
 - **axe-core (WCAG 2.x A/AA tags)** in `tests/e2e/a11y.spec.ts`: the public auth pages (`/login`, `/register`, `/forgot-password`, `/reset-password`) and 14 authenticated routes, run in the Chromium/Firefox/WebKit matrix in CI. Zero violations at the time of writing.
 - **Keyboard-only flows** (`tests/e2e/ux.spec.ts`): sign in, sidebar navigation and incident search without a mouse; a dialog moves focus in, traps Tab, closes on Escape and restores focus to the trigger. WebKit's Tab-to-links behaviour is a documented Safari platform setting, so that single case is skipped on WebKit.
 - **Responsive overflow** at 375 / 768 / 1280 px across the three browsers.
+- **Responsive screenshots** for dashboard, incidents and knowledge base at 375 / 768 / 1280: `docs/screenshots/responsive/` (regenerate with `node scripts/screenshots-responsive.mjs` while the app runs).
 - **Primitives** (`apps/web/components/ui.tsx`): `Modal` is `role="dialog"` with `aria-modal` and `aria-labelledby`; `Field` binds one label to its control and announces errors through `aria-describedby` + `role="alert"`; toasts use `aria-live="polite"`; spinners expose `role="status"`.
 
 ## Fixed in the 2026-12-19 pass
