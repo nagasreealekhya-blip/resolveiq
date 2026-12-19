@@ -96,3 +96,19 @@ on this Windows host, five runs after warm-up:
 
 Both return identical counts (31,818 due, 30,592 within deadline → 96.15%). About 14x faster,
 and the row transfer is gone; the gap grows with the number of resolved incidents.
+
+## Backup and restore timing (2026-12-19)
+
+`pg_dump -Fc` of the 100k-incident perf database, then `pg_restore` into a fresh scratch database
+(same host, PostgreSQL 16):
+
+| Step | Result |
+|---|---|
+| Dump | 2.3 s (9.3 MB, custom format) |
+| Restore | 11.7 s |
+| Restored contents | 100,000 incidents, 251 users — matches the source |
+
+Proposed recovery objectives for this deployment size (an operator decision, not a guarantee):
+**RPO <= 24 h** with daily dumps (<= 1 h if WAL archiving is added), **RTO <= 30 min** including
+image pull, migrations and readiness checks. The measured restore is ~12 s; the rest is
+operational overhead.
