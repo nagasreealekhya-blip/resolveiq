@@ -97,26 +97,26 @@
       }
     },
     "priority": {
-      "accuracy": 0.4507,
-      "macroF1": 0.414,
-      "weightedF1": 0.4315,
+      "accuracy": 0.5395,
+      "macroF1": 0.5705,
+      "weightedF1": 0.52,
       "perClass": {
         "HIGH": {
-          "precision": 0.4437,
+          "precision": 0.4884,
           "recall": 0.6563,
-          "f1": 0.5294,
+          "f1": 0.56,
           "support": 96
         },
         "CRITICAL": {
-          "precision": 0.9091,
-          "recall": 0.2703,
-          "f1": 0.4167,
+          "precision": 0.9737,
+          "recall": 1,
+          "f1": 0.9867,
           "support": 37
         },
         "MEDIUM": {
-          "precision": 0.3942,
+          "precision": 0.439,
           "recall": 0.4779,
-          "f1": 0.432,
+          "f1": 0.4576,
           "support": 113
         },
         "LOW": {
@@ -134,9 +134,9 @@
           "LOW": 0
         },
         "CRITICAL": {
-          "HIGH": 13,
-          "CRITICAL": 10,
-          "MEDIUM": 14,
+          "HIGH": 0,
+          "CRITICAL": 37,
+          "MEDIUM": 0,
           "LOW": 0
         },
         "MEDIUM": {
@@ -153,8 +153,8 @@
         }
       }
     },
-    "priorityWithinOneLevel": 0.9178,
-    "severeRecall": 0.6541,
+    "priorityWithinOneLevel": 0.9638,
+    "severeRecall": 0.7594,
     "bySubcategory": {
       "Account": {
         "n": 6,
@@ -305,7 +305,7 @@
         "categoryAccuracy": 0.2
       }
     },
-    "avgLatencyMs": 0.158,
+    "avgLatencyMs": 0.043,
     "misses": [
       {
         "text": "Cannot reach the shared drive from the branch office",

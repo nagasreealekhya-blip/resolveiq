@@ -28,7 +28,11 @@ const normText = (s: string) => " " + s.toLowerCase().replace(/[^a-z0-9]+/g, " "
 const termHit = (nt: string, k: string) => { const nk = normText(k).trim(); return nt.includes(` ${nk} `) || nt.includes(` ${nk}s `); };
 // Base severity per category, then keyword adjustments (documented, not learned).
 const BASE_SEVERITY: Record<string,number> = { Security:3, Access:3, Network:3, Hardware:2, Email:2, Software:2 };
-const CRITICAL = /server down|outage|all users|cannot work|breach|ransom|malware detected|widespread|data loss|disk failure/;
+const CRITICAL = /server down|outage|all users|all staff|whole building|cannot work|breach|ransom|malware detected|widespread|data loss|disk failure|no internet|internet down|tunnel.*down|dirty shutdown|disk is full|delivery stopped|locked out of the tenant/;
+/** Security events that are critical on their own: compromise, exfiltration, admin takeover. */
+const SECURITY_CRITICAL = /malware|ransom|breach|powershell|credentials? found|unauthorized admin|private key|critical cve|exposed to the internet|public s3|stolen|keylogger|sideloading|beaconing/;
+/** Business-critical assets whose failure is an outage even without a "down" keyword. */
+const ASSET_CRITICAL = /raid|smart warning|server room|power supply|fails to post|drive bay|pos terminal|exchange database|mail server/;
 const HIGH = /locked|mfa|otp|sso|invalid credential|unauthorized|malicious|suspicious|brute force|port scan|credential|disk|overheat|blue screen|crash|corrupt|failure|failed|rejected|cannot|denied|down/;
 const LOW = /slow|occasionally|intermittent|quota|invite|extension|fan|mouse|webcam|search|cosmetic|minor|warning|pending|request/;
 
@@ -40,7 +44,7 @@ export function heuristicClassify(text:string){
     if(s>best.score) best={category:r.category,score:s};
   }
   let sev = BASE_SEVERITY[best.category] ?? 2;
-  if(CRITICAL.test(t)) sev = 4;
+  if(CRITICAL.test(t)||ASSET_CRITICAL.test(t)||SECURITY_CRITICAL.test(t)) sev = 4;
   else { if(HIGH.test(t)) sev = Math.min(3, sev + 1); if(LOW.test(t)) sev = Math.max(1, sev - 1); }
   const priority = sev >= 4 ? "CRITICAL" : sev === 3 ? "HIGH" : sev === 2 ? "MEDIUM" : "LOW";
   const matched = (RULES.find(r => r.category === best.category)?.k ?? []).filter(k => termHit(nt,k)).slice(0, 5);

@@ -348,6 +348,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - `docs/ACCESSIBILITY.md` records the automated evidence (axe on public + 14 authenticated routes, keyboard-only flows, dialog focus trap/restore, 375/768/1280 overflow) and the remaining gaps.
 - Verified: web `next build` OK. Not done: manual screen-reader review, bespoke admin forms, full WCAG 2.2 AA audit.
 
+## AI classifier severity rules (2026-12-19, verified)
+- The documented heuristic now recognises outage/scope language ("no internet", "all staff", "dirty shutdown", "disk is full"…), security-compromise events (malware, leaked credentials, stolen data, critical CVE, public bucket…) and business-critical asset failures (RAID, SMART, server room, power supply, POS…).
+- Re-ran the 304-case evaluation (`pnpm ai:eval`, floors pass): **CRITICAL recall 27.0% → 100% (37/37)**, precision 90.9% → 97.4%; priority exact **45.1% → 53.9%**, within one level **91.8% → 96.4%**, severe recall **65.4% → 75.9%**. Category metrics unchanged (70.1% accuracy, 71.5% macro F1).
+- Full API suite **409 passed / 4 skipped**; report regenerated at `docs/performance/ai-eval-report.md`.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
