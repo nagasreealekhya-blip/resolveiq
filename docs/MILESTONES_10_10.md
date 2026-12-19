@@ -5,20 +5,20 @@ Rule: a milestone is marked complete **only** when its acceptance tests and evid
 
 Status values: `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED: external`.
 
-## Progress: 1/10
+## Progress: 2/10
 
 | # | Milestone | Target | Status | Evidence |
 |---|---|---|---|---|
 | 1 | Testing and QA | 9–9.5 | **DONE (2026-12-19)** | 3-browser matrix **107 passed / 1 skipped / 0 failed** (6.4 min serial); details below |
-| 2 | Docker and DevOps | 9.5–10 | TODO | Depends on a Docker engine on the host |
-| 3 | Performance and scalability | 9.5–10 | TODO | Load scripts + benchmark exist; pool tuning and Redis failover still open |
-| 4 | Observability and reliability | 10 | TODO | Metrics/OTel/alerts exist; a live alert firing not yet captured |
-| 5 | Frontend and accessibility | 10 | TODO | Manual keyboard/SR review, bespoke admin forms, breakpoint screenshots |
-| 6 | Advanced security | 10 | TODO | Redis failover + independent pen test are external |
-| 7 | AI engineering | 10 | TODO | Live Ollama comparison needs capable hardware |
-| 8 | Architecture completion | 10 | TODO | Remaining inline CRUD controllers |
-| 9 | Documentation | 10 | TODO | Fresh-machine walkthrough |
-| 10 | Professional portfolio | 10 | TODO | Demo video recording |
+| 2 | Docker and DevOps | 9.5–10 | IN PROGRESS | CI `docker` job green (images + Trivy); staging deploy execution still needs secrets |
+| 3 | Performance and scalability | 9.5–10 | IN PROGRESS | SLA-compliance 14x benchmark, pool comparison and backup/RPO evidence added; Redis failover still needs a second host |
+| 4 | Observability and reliability | 10 | IN PROGRESS | Metrics/OTel/alert rules exist; a live alert firing not yet captured |
+| 5 | Frontend and accessibility | 10 | IN PROGRESS | ARIA/table/dialog fixes, bespoke role+user forms and 375/768/1280 screenshots; manual SR review still pending |
+| 6 | Advanced security | 10 | BLOCKED: external | ZAP baseline done, secret scanning on; independent pen test outstanding |
+| 7 | AI engineering | 10 | IN PROGRESS | Eval improved (CRITICAL recall 100%, priority 62.8%); live Ollama comparison needs capable hardware |
+| 8 | Architecture completion | 10 | **DONE (2026-12-19)** | `architecture.spec.ts` ratchet: no controller may call `this.db` outside the ledger; the ledger now holds only `auth` (documented exception) |
+| 9 | Documentation | 10 | IN PROGRESS | Living docs synced; fresh-machine walkthrough pending |
+| 10 | Professional portfolio | 10 | IN PROGRESS | Assets and case study ready; demo video recording pending |
 
 ## Milestone 1 breakdown (Testing and QA) — DONE 2026-12-19
 

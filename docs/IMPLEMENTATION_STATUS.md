@@ -365,6 +365,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - `architecture.spec.ts` gained a ratchet rule: controllers may not call `this.db` unless listed in an explicit debt ledger (10 remaining after this extraction). A new controller fails immediately; the ledger can only shrink.
 - API build OK; service-catalog + architecture specs **14/14**.
 
+## Architecture completion: controller/Prisma ratchet (2026-12-19, verified)
+- Every controller except `auth` now delegates to a service: notifications, problems, service-catalog, categories, priorities, permissions, audit-log reads, infrastructure, service-request flows, AI endpoints and MFA guards were extracted, each with a spec.
+- `architecture.spec.ts` fails if a controller outside the ledger calls `this.db`; the ledger now holds only `auth.controller.ts`, kept deliberately because it is the most security-sensitive flow.
+- Each extraction was built and tested locally before push; CI runs #120, #123 and #124 were green.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
