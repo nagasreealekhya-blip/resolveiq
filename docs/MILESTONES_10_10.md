@@ -32,7 +32,7 @@ Status values: `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED: external`.
 - [x] Regression suite re-run: unit **404/404**, live smoke/matrix/security/idempotency/version probes all PASS
 - Evidence: `docs/testing.md`; CI's e2e job installs all three browsers and runs the same config
 
-Remaining for later milestones (not Milestone 1): registration + reset-password round trip with a real token, attachment upload/download, role/permission editing flows, cross-browser screenshots.
+Remaining for later milestones (not Milestone 1) — all four closed 2026-12-19 by new specs: registration + reset-password round trip with a real token (`auth-roundtrip.spec.ts`), attachment upload/download (`attachments.spec.ts`), role/permission editing flow (`rbac-edit.spec.ts`), cross-browser screenshots (`visual.spec.ts`). The round-trip spec also found a real bug: the forgot-password page posted an extra `password` field that `forbidNonWhitelisted` rejected (400), so password reset from the UI never worked; the page now sends only `email`.
 
 ## Milestone 8 prep: remaining inline-logic controllers (mapped 2026-12-19)
 

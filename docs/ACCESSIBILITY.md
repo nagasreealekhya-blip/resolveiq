@@ -7,6 +7,7 @@ Status: **automated evidence green; manual screen-reader review still pending.**
 - **Keyboard-only flows** (`tests/e2e/ux.spec.ts`): sign in, sidebar navigation and incident search without a mouse; a dialog moves focus in, traps Tab, closes on Escape and restores focus to the trigger. WebKit's Tab-to-links behaviour is a documented Safari platform setting, so that single case is skipped on WebKit.
 - **Responsive overflow** at 375 / 768 / 1280 px across the three browsers.
 - **Responsive screenshots** for dashboard, incidents and knowledge base at 375 / 768 / 1280: `docs/screenshots/responsive/` (regenerate with `node scripts/screenshots-responsive.mjs` while the app runs).
+- **Cross-browser screenshots** (`tests/e2e/visual.spec.ts`): dashboard, incidents and knowledge base at 375 / 768 / 1280 in every browser project; the PNGs are attached under `test-results/` (gitignored) so all browsers are covered without committing binary blobs.
 - **Primitives** (`apps/web/components/ui.tsx`): `Modal` is `role="dialog"` with `aria-modal` and `aria-labelledby`; `Field` binds one label to its control and announces errors through `aria-describedby` + `role="alert"`; toasts use `aria-live="polite"`; spinners expose `role="status"`.
 
 ## Fixed in the 2026-12-19 pass

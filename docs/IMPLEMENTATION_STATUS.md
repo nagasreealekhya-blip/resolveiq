@@ -376,6 +376,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Doc drift fixed: README/PROJECT_GUIDE test counts, the stale CSP comment in `apps/web/middleware.ts`, and the `changePassword` row in `docs/audit/TRANSACTION_BOUNDARIES.md`.
 - Verified: targeted specs 40/40; full suite **440 passed / 4 skipped** (59 suites); coverage **88.3 / 73.17 / 81.58 / 92.03** (thresholds met, exit 0); API build OK.
 
+## E2E coverage completion (2026-12-19, verified)
+- New specs close the Milestone 1 remaining list: `auth-roundtrip.spec.ts` (register → forgot-password → reset with the dev token → old password rejected → new password login → cleanup), `attachments.spec.ts` (upload a text file to an incident, download it and compare bytes), `rbac-edit.spec.ts` (admin creates a role, grants a permission in the grouped picker, reopens to confirm persistence, deletes it via the API), `visual.spec.ts` (cross-browser screenshots at 375/768/1280 attached under `test-results/`).
+- **Real bug found and fixed:** the forgot-password page posted `{email,password:"x"}` while `ForgotDto` accepts only `email`; with `forbidNonWhitelisted` the API answered 400, so resetting a password from the UI never worked. The page now sends `{email}` and the round-trip spec proves the whole flow.
+- Verified: final full matrix run **exit 0** (126 tests: 122 passed + 3 retried-green, 1 skipped). Across repeated runs this host produced only 60-second timeout flakes (WebKit hydration, an axe scan, navigation/screenshot); every failed test passed on rerun and no assertion failed. Unit suite unchanged (440 passed / 4 skipped).
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
