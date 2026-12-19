@@ -80,7 +80,7 @@ Evidence: CI badges, coverage ratchet, load report.
 Evidence: multi-instance test, load report.
 
 ## 10. DevOps and CI/CD
-- [ ] Docker image build verified in CI; Trivy scan (the `docker` job is configured in `ci.yml` with a HIGH/CRITICAL gate, but no CI run has completed it yet — run #89 skipped it after the build job failed)
+- [x] Docker image build verified in CI; Trivy scan (both images built and scanned with a HIGH/CRITICAL gate in the green run #104, 2026-12-19)
 - [x] Deploy workflow with rollback (`.github/workflows/deploy.yml`: GHCR publish → migrate → SSH deploy → readiness check → rollback to the previous tag); a staging execution record is still pending (`DEPLOY_ENABLED` + environment secrets)
 - [x] Full Docker stack re-verified locally (fresh compose stack: migrate → seed → api/web healthy; `docs/deployment.md`)
 Evidence: pipeline runs, deploy record.

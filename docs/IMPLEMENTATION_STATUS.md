@@ -339,6 +339,10 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - `LocalAttachmentStorage.resolve` now normalizes backslashes to separators before the containment check, so traversal is rejected identically on Windows and POSIX.
 - Verified: targeted spec **7/7 on Windows and 7/7 on Linux** (WSL, Node 22); full suite **409 passed / 4 skipped**, coverage thresholds met (exit 0). The CI coverage step now tees its output to `api-test.log` and uploads it as an artifact on failure, since GitHub job logs require admin access.
 
+## Green CI pipeline (2026-12-19, verified)
+- **Run #104 (`58f91ec`) is fully green**: `build` (coverage thresholds), `docker` (both images built + Trivy HIGH/CRITICAL gate), `e2e` (Playwright Chromium/Firefox/WebKit matrix). Run: `https://github.com/nagasreealekhya-blip/resolveiq/actions/runs/50487166135`.
+- Blockers removed to get there: POSIX backslash traversal in attachment storage (the 17 s coverage failure), an unresolvable `trivy-action@0.28.0` tag, a post-login navigation race in the E2E helpers, and a 768px knowledge-base overflow.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
