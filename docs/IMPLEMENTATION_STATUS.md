@@ -388,6 +388,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - `a11y.spec.ts` now also scans 8 admin back-office routes (with a 180s budget for many-page scans); `sla-admin.spec.ts` covers policy/holiday CRUD, inline validation and clearing an optional field.
 - Verified: a11y 3/3 specs × 3 browsers; SLA spec 3/3 browsers; full matrix exit 0 (132 tests: 129 passed + 2 retried-green timeouts, 1 skipped). Web build OK.
 
+## Nightly load gate (2026-12-19, verified locally)
+- `scripts/load-test-auth.mjs` now accepts `BUDGET_P50_MS` / `BUDGET_P95_MS` / `BUDGET_P99_MS` / `MAX_ERROR_RATE`. On a breach it prints `BUDGET FAIL` and exits non-zero; without budgets the output is unchanged. It sets `process.exitCode` instead of calling `process.exit`, because exiting with open fetch handles aborts inside libuv on Windows (`Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)`), which would mask the real exit code.
+- New `.github/workflows/load-nightly.yml`: daily at 03:00 UTC (or manual dispatch with concurrency/request inputs) against a seeded Postgres service and the compiled API, uploading the JSON report as an artifact.
+- Verified locally against the running API: generous budgets → `BUDGET PASS`, exit 0; a 1 ms p50 budget → `BUDGET FAIL: p50 … > 1ms`, exit 1.
+- Budget rationale recorded in `docs/performance/benchmark.md` (single-runner regression ceilings, not capacity promises).
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

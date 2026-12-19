@@ -1,0 +1,59 @@
+name: Nightly load
+
+# Scheduled load test with enforced p50/p95/p99 budgets. A breach fails the run
+# (and notifies), so a performance regression is visible the next morning instead
+# of only in a manually-read benchmark. The budgets are single-runner regression
+# ceilings, not capacity promises; tune them from the committed benchmark.
+on:
+  schedule:
+    - cron: "0 3 * * *" # 03:00 UTC daily
+  workflow_dispatch:
+    inputs:
+      concurrency:
+        description: Concurrent workers
+        default: "50"
+      requests:
+        description: Total requests
+        default: "400"
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: resolveiq }
+        ports: ["5432:5432"]
+        options: --health-cmd="pg_isready" --health-interval=5s --health-timeout=3s --health-retries=10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/resolveiq?schema=public
+      JWT_SECRET: nightly-load-secret-at-least-32-characters-long
+      MFA_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      # Regression budgets (see docs/performance/benchmark.md).
+      BUDGET_P50_MS: "1500"
+      BUDGET_P95_MS: "4000"
+      BUDGET_P99_MS: "6000"
+      MAX_ERROR_RATE: "0"
+      LOAD_CONCURRENCY: ${{ inputs.concurrency || '50' }}
+      LOAD_REQUESTS: ${{ inputs.requests || '400' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @resolveiq/shared build
+      - run: pnpm --filter @apps/api db:generate && pnpm --filter @apps/api exec prisma migrate deploy --schema ../../prisma/schema.prisma && pnpm --filter @apps/api db:seed
+      - run: pnpm --filter @apps/api build
+      - name: Start API
+        run: |
+          (cd apps/api && nohup node dist/main.js > "$RUNNER_TEMP/api.log" 2>&1 &)
+          npx wait-on http://localhost:4000/api/v1/health --timeout 120000 || { cat "$RUNNER_TEMP/api.log"; exit 1; }
+      - name: Load test with budgets
+        shell: bash
+        run: |
+          set -o pipefail
+          node scripts/load-test-auth.mjs "$LOAD_CONCURRENCY" "$LOAD_REQUESTS" | tee "$RUNNER_TEMP/load-report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: load-report, path: "${{ runner.temp }}/load-report.json", retention-days: 14 }

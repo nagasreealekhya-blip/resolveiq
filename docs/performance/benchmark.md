@@ -128,3 +128,28 @@ Proposed recovery objectives for this deployment size (an operator decision, not
 **RPO <= 24 h** with daily dumps (<= 1 h if WAL archiving is added), **RTO <= 30 min** including
 image pull, migrations and readiness checks. The measured restore is ~12 s; the rest is
 operational overhead.
+
+## Nightly load gate with p50/p95/p99 budgets (2026-12-19)
+
+`scripts/load-test-auth.mjs` now enforces regression budgets when they are configured (plain
+interactive runs are unchanged). `.github/workflows/load-nightly.yml` runs it daily against a
+seeded API and fails the workflow on a breach:
+
+| Budget | Value | Rationale |
+|---|---|---|
+| `MAX_ERROR_RATE` | 0 % | any failed request is a regression |
+| `BUDGET_P50_MS` | 1500 | ceiling on a single GitHub runner, well above the measured dev-host p50 |
+| `BUDGET_P95_MS` | 4000 | catches the analytics path degrading |
+| `BUDGET_P99_MS` | 6000 | tail-latency guard |
+
+These are **regression ceilings for one runner, not capacity promises**; tune them from the
+committed ladder on the target hardware. Locally:
+
+```powershell
+$env:BUDGET_P50_MS="1500"; $env:BUDGET_P95_MS="4000"; $env:BUDGET_P99_MS="6000"; $env:MAX_ERROR_RATE="0"
+node scripts/load-test-auth.mjs 50 400
+# breach => stderr "BUDGET FAIL: ..." and exit code 1 (verified with an impossible 1ms budget)
+```
+
+A `BUDGET PASS`/`BUDGET FAIL` line goes to stderr while the JSON report stays on stdout, so the
+nightly workflow can `tee` the report to an artifact without polluting it.

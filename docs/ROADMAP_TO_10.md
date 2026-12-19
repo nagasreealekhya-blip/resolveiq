@@ -70,7 +70,7 @@ Evidence: `pnpm ai:eval` report committed under `docs/performance/`.
 ## 8. Testing and QA
 - [x] Integration tests against real Postgres in CI (build job runs `integration-db.spec.ts` after migrate+seed, 2026-12-18)
 - [x] Cross-browser E2E (Chromium + Firefox + WebKit; 107 passed / 1 skipped, 2026-12-19)
-- [ ] Nightly load test with p50/p95/p99 budgets
+- [x] Nightly load test with p50/p95/p99 budgets (`.github/workflows/load-nightly.yml`; budgets enforced by `scripts/load-test-auth.mjs`, verified locally pass/fail, 2026-12-19)
 Evidence: CI badges, coverage ratchet, load report.
 
 ## 9. Performance and scalability
