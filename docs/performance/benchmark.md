@@ -108,6 +108,22 @@ and the row transfer is gone; the gap grows with the number of resolved incident
 | Restore | 11.7 s |
 | Restored contents | 100,000 incidents, 251 users — matches the source |
 
+## Connection-pool comparison (2026-12-19)
+
+Prisma pool size set with `connection_limit` on the `DATABASE_URL`; same API build, same dev
+dataset, `node scripts/load-test-auth.mjs 50 300`, one run per setting on this Windows host
+(12 cores; the Prisma default is cores x 2 + 1 = 25):
+
+| connection_limit | Errors | Throughput | p50 | p95 | p99 |
+|---|---|---|---|---|---|
+| 25 (default) | 0 | 449.1 rps | 78 ms | 232 ms | 267 ms |
+| 10 | 0 | 297.6 rps | 96 ms | 411 ms | 570 ms |
+| 30 | 0 | 231.8 rps | 102 ms | 779 ms | 991 ms |
+
+Zero errors at every size. The default measured best, so there is no evidence here that raising
+or lowering it helps. These are single runs on a shared host and are directional only; a real
+tuning decision needs repeated runs on the target hardware.
+
 Proposed recovery objectives for this deployment size (an operator decision, not a guarantee):
 **RPO <= 24 h** with daily dumps (<= 1 h if WAL archiving is added), **RTO <= 30 min** including
 image pull, migrations and readiness checks. The measured restore is ~12 s; the rest is
