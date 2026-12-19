@@ -1,8 +1,8 @@
 "use client";
 import React, { createContext, useContext, useState, useCallback, useEffect, useId, useRef } from "react";
-export function Button({children,onClick,variant="primary",type,disabled,className="",autoFocus}:any){
+export function Button({children,onClick,variant="primary",type,disabled,className="",autoFocus,...rest}:any){
   const styles:Record<string,string>={primary:"bg-indigo-600 text-white hover:bg-indigo-700",secondary:"bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700",danger:"bg-red-600 text-white hover:bg-red-700",ghost:"hover:bg-slate-200 dark:hover:bg-slate-800"};
-  return <button type={type||"button"} disabled={disabled} onClick={onClick} autoFocus={autoFocus} className={`${styles[variant]||styles.primary} rounded-md px-3 py-2 text-sm font-medium disabled:opacity-50 ${className}`}>{children}</button>;
+  return <button type={type||"button"} disabled={disabled} onClick={onClick} autoFocus={autoFocus} {...rest} className={`${styles[variant]||styles.primary} rounded-md px-3 py-2 text-sm font-medium disabled:opacity-50 ${className}`}>{children}</button>;
 }
 export const Card=({children,className=""}:any)=><div className={`rounded-xl bg-white dark:bg-slate-900 shadow-sm border border-slate-200 dark:border-slate-800 p-4 ${className}`}>{children}</div>;
 const badgeColors:Record<string,string>={CRITICAL:"bg-red-100 text-red-800",HIGH:"bg-orange-100 text-orange-800",MEDIUM:"bg-yellow-100 text-yellow-800",LOW:"bg-green-100 text-green-800",OPEN:"bg-blue-100 text-blue-800",ASSIGNED:"bg-indigo-100 text-indigo-800",IN_PROGRESS:"bg-purple-100 text-purple-800",PENDING:"bg-yellow-100 text-yellow-800",RESOLVED:"bg-green-100 text-green-800",CLOSED:"bg-slate-200 text-slate-700",REOPENED:"bg-red-100 text-red-800",PUBLISHED:"bg-green-100 text-green-800",DRAFT:"bg-slate-200 text-slate-700"};

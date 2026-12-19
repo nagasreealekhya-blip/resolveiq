@@ -38,6 +38,7 @@ ops/          Prometheus alert rules + Grafana dashboard/provisioning
 | AI quality | `docs/performance/ai-eval-report.md` (regenerate: `pnpm --filter @apps/api ai:eval`) |
 | Performance | `docs/performance/benchmark.md` |
 | Observability | `docs/observability.md` |
+| Accessibility | `docs/ACCESSIBILITY.md` |
 | Deployment/operations | `docs/deployment.md`, `docs/retention.md` |
 | Transaction safety | `docs/audit/TRANSACTION_BOUNDARIES.md` |
 | Portfolio/demo | `docs/PORTFOLIO_CASE_STUDY.md`, `docs/DEMO_SCRIPT.md`, `docs/screenshots/` |

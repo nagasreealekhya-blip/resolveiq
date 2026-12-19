@@ -343,6 +343,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Run #104 (`58f91ec`) is fully green**: `build` (coverage thresholds), `docker` (both images built + Trivy HIGH/CRITICAL gate), `e2e` (Playwright Chromium/Firefox/WebKit matrix). Run: `https://github.com/nagasreealekhya-blip/resolveiq/actions/runs/50487166135`.
 - Blockers removed to get there: POSIX backslash traversal in attachment storage (the 17 s coverage failure), an unresolvable `trivy-action@0.28.0` tag, a post-login navigation race in the E2E helpers, and a 768px knowledge-base overflow.
 
+## Frontend accessibility pass (2026-12-19, partial)
+- Shared primitives fixed: `Button` forwards ARIA props; CRUD tables gained a caption and `scope="col"` headers; row actions are named per record; submit errors render inside the dialog (they were announced behind the overlay); the lookup-selector error uses `role="alert"`.
+- `docs/ACCESSIBILITY.md` records the automated evidence (axe on public + 14 authenticated routes, keyboard-only flows, dialog focus trap/restore, 375/768/1280 overflow) and the remaining gaps.
+- Verified: web `next build` OK. Not done: manual screen-reader review, bespoke admin forms, full WCAG 2.2 AA audit.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

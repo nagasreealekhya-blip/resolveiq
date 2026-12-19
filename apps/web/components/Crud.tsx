@@ -16,7 +16,7 @@ function LookupInput({ endpoint, value, onChange, multiple, placeholder, id, "ar
     return (name || r.email || r.id) + (roles ? ` (${roles})` : "");
   };
   if (q.isLoading) return <select disabled aria-busy="true"><option>Loading…</option></select>;
-  if (q.error) return <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+  if (q.error) return <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
     <div>Could not load options.</div>
     <button type="button" className="mt-1 font-medium underline disabled:opacity-50" disabled={q.isFetching} onClick={() => q.refetch()}>{q.isFetching ? "Retrying…" : "Retry"}</button>
   </div>;
@@ -54,21 +54,22 @@ export function CrudPage({title,endpoint,fields,columns,transform,onCreateExtra,
       <h1 className="text-2xl font-bold">{title}</h1>
       <div className="flex gap-2"><input aria-label="Search records" placeholder="Search…" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}} className="w-56"/><Button onClick={openCreate}>+ New</Button></div>
     </div>
-    <ErrorBox msg={error}/>
     <Card className="p-0 overflow-x-auto">
       {q.isLoading?<Skeleton/>:q.isError?<div className="p-4">
         <ErrorBox msg={`Could not load ${title}: ${(q.error as any)?.message || "request failed"}`}/>
         <Button variant="secondary" onClick={()=>q.refetch()}>Retry</Button>
       </div>:rows.length===0?<Empty/>:
-      <table className="w-full text-sm"><thead><tr className="border-b dark:border-slate-800 text-left text-slate-500">{columns.map((c:any)=><th key={c.key||c.label} className="px-4 py-3">{c.label}</th>)}<th className="px-4 py-3">Actions</th></tr></thead>
-      <tbody>{rows.map((r:any,i:number)=><tr key={r.id||i} className="border-b dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+      <table className="w-full text-sm"><caption className="sr-only">{title} list</caption><thead><tr className="border-b dark:border-slate-800 text-left text-slate-500">{columns.map((c:any)=><th key={c.key||c.label} scope="col" className="px-4 py-3">{c.label}</th>)}<th scope="col" className="px-4 py-3">Actions</th></tr></thead>
+      <tbody>{rows.map((r:any,i:number)=>{const rowLabel=r.name||r.title||r.email||r.id||`row ${i+1}`;return <tr key={r.id||i} className="border-b dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
         {columns.map((c:any)=><td key={c.key||c.label} className="px-4 py-3">{c.render?c.render(r):(typeof r[c.key]==="boolean"?String(r[c.key]):String(r[c.key]??"—"))}</td>)}
-        <td className="px-4 py-3 whitespace-nowrap"><Button variant="ghost" onClick={()=>openEdit(r)}>Edit</Button> <Button variant="ghost" onClick={()=>setDeleteFor(r)}>Delete</Button>{rowActions?.(r)}</td>
-      </tr>)}</tbody></table>}
+        <td className="px-4 py-3 whitespace-nowrap"><Button variant="ghost" aria-label={`Edit ${rowLabel}`} onClick={()=>openEdit(r)}>Edit</Button> <Button variant="ghost" aria-label={`Delete ${rowLabel}`} onClick={()=>setDeleteFor(r)}>Delete</Button>{rowActions?.(r)}</td>
+      </tr>;})}</tbody></table>}
     </Card>
     <div className="mt-3 flex items-center gap-3 text-sm"><Button variant="secondary" disabled={page<=1} onClick={()=>setPage(page-1)}>Prev</Button><span>Page {page} / {totalPages} ({total} records)</span><Button variant="secondary" disabled={page>=totalPages} onClick={()=>setPage(page+1)}>Next</Button></div>
     <Modal open={open} onClose={()=>setOpen(false)} title={editing?`Edit ${title}`:`New ${title}`}>
       <form onSubmit={submit} className="space-y-3">
+        {/* Server/validation errors must be announced inside the dialog, not behind its overlay. */}
+        <ErrorBox msg={error}/>
         {fields.map((fd:any)=><Field key={fd.name} label={fd.label||fd.name} required={fd.required}>
           {fd.type==="select"?<select value={form[fd.name]||""} onChange={e=>setForm({...form,[fd.name]:e.target.value})}><option value="">Select…</option>{fd.options.map((o:any)=><option key={o.value||o} value={o.value||o}>{o.label||o}</option>)}</select>
           :fd.type==="lookup"||fd.type==="lookup-multi"?<LookupInput endpoint={fd.lookup} multiple={fd.type==="lookup-multi"} placeholder={fd.placeholder} value={form[fd.name]} onChange={(v:any)=>setForm({...form,[fd.name]:v})}/>
