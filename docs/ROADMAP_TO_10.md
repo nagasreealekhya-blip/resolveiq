@@ -15,7 +15,7 @@ evidence. Status values: `DONE`, `IN PROGRESS`, `BLOCKED` (needs an external inp
 Criteria: every module is controller → service; one API envelope; OpenAPI artifact published.
 - [x] Extract services for all named modules — incidents, SLA+KB, assets/risks, users (2026-12-18), then notifications, problems, service-catalog, categories, priorities, permissions, audit-log reads, infrastructure, service-request flows, AI endpoints and MFA guards (2026-12-19). `architecture.spec.ts` enforces the rule with an explicit ledger that is now empty (auth flows moved into `AuthService`)
 - [x] Standardize list responses to `{data, meta}` across all endpoints (2026-12-18: permissions/roles/teams/categories/priorities/SLA policies+holidays/KB categories/AI predictions/auth sessions/incidents-related converted + web consumers updated)
-- [x] Publish generated `openapi.json` as a CI artifact (committed `docs/openapi.json`, CI regenerates + drift-checks + uploads; 95 paths)
+- [x] Publish generated `openapi.json` as a CI artifact (committed `docs/openapi.json`, CI regenerates + drift-checks + uploads; 98 paths)
 - [x] Remove `packages/config` (empty stub deleted 2026-12-18; Dockerfiles/lockfile updated)
 - [x] ADR for each boundary decision (docs/adr/0001-0009: monorepo, stack, cookie auth, DB-reloaded permissions, single-org, service layer, AI advisory, concurrency/idempotency, observability)
 Evidence: controllers ≤150 lines, dependency diagram, ADRs.
@@ -49,7 +49,7 @@ Criteria: threat model, per-role authorization matrix, zero high/critical adviso
 - [x] Explicit any-of permission semantics
 - [x] Threat model (`docs/security/THREAT_MODEL.md`)
 - [x] Authorization matrix in CI (`scripts/permission-matrix.mjs`, 20 endpoints × 4 roles + invariants)
-- [x] Nest 11 upgrade (clears the `@nestjs/core` + `file-type` advisories; verified 2026-12-18: build + 205/205 tests + live security-checks 22/22 + health/Swagger 200)
+- [x] Nest 11 upgrade (clears the `@nestjs/core` + `file-type` advisories; verified 2026-12-18: build + the full unit suite at the time (205) + live security-checks 22/22 + health/Swagger 200)
 - [ ] Live Redis failover test
 - [x] Prompt-injection and upload-fuzz tests (`ai-injection.spec.ts`: schema-validity, no payload echo, provider distrust, chat write-surface; `incident-upload.spec.ts`: mime/ext spoofing, traversal stored-names — 2026-12-18)
 - [ ] External validation: ZAP baseline DONE (0 failures / 64 pass / 4 reviewed warnings); independent reviewer pen test pending (BLOCKED: external)
