@@ -1,5 +1,7 @@
 # ResolveIQ — Architecture Review (2026-12-17)
 
+> **Historical snapshot.** This report describes an earlier pass; its counts and claims may be outdated. Current state: `docs/PROJECT_GUIDE.md` and `docs/IMPLEMENTATION_STATUS.md`.
+
 ## Shape
 pnpm monorepo. `apps/api` (NestJS): AppModule wires Common (global Prisma/Audit/Notification/AI/Email/SLA scheduler), Auth, Users (users/roles/permissions/teams), Incidents (incidents/categories/priorities), Ops (service-requests/SLA/KB), AI, Misc (problems/changes/notifications/audit-logs), Analytics (overview/performance/scorecards/dashboard), Domain (assets/risks/infrastructure — added 2026-12-17). Global guards: JwtAuthGuard then PermissionsGuard (`@Permissions` OR-semantics, SUPER_ADMIN bypass via roles or `*`). Global prefix `api/v1`, ValidationPipe whitelist+transform, Swagger at `/api/docs`, health at `/api/v1/health` (public).
 `apps/web` (Next 14 app router): `(app)` shell with Sidebar role-gated nav, react-query data layer over `lib/api.ts` (cookie credentials), config-driven `CrudPage` for admin/simple entities, bespoke pages for dashboard/incidents/KB/scorecards/analytics/infrastructure/ai-risk. API URL from `NEXT_PUBLIC_API_URL` (build-baked in Docker).

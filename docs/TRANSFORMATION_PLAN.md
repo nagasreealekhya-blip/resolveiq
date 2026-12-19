@@ -1,5 +1,7 @@
 # ResolveIQ 10/10 Transformation Plan
 
+> **Historical snapshot.** This report describes an earlier pass; its counts and claims may be outdated. Current state: `docs/PROJECT_GUIDE.md` and `docs/IMPLEMENTATION_STATUS.md`.
+
 Living execution log for the 12-dimension hardening program. Update after every stage.
 Nothing is committed until the owner approves the diff. `HEAD` and `v1.0.0` must never be moved as part of this work.
 

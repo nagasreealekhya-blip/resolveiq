@@ -1,4 +1,6 @@
 # ResolveIQ — Complete Project Audit
+
+> **Historical snapshot.** This report describes an earlier pass; its counts and claims may be outdated. Current state: `docs/PROJECT_GUIDE.md` and `docs/IMPLEMENTATION_STATUS.md`.
 Date: 2026-12-17. Method: every source file read in full (API modules, Prisma schema, seed, web app/components/lib, Docker, CI, scripts, tests, docs). Subagent audits were attempted but failed with connection errors, so all findings below were verified directly. Baseline before changes: `git status` clean on `main` @3888742 (the earlier uncommitted Milestone-1 work is already committed); Prisma validate OK; API unit tests 13/13; API + web production builds OK.
 
 ## Architecture as found (verified, not assumed)
