@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { login as appLogin, waitForApp } from "./helpers";
+import { login as appLogin, waitForApp, waitForAuthenticated } from "./helpers";
 
 /**
  * Keyboard-only and responsive evidence for the UX workstream.
@@ -68,7 +68,7 @@ test("keyboard only: sign in, navigate to incidents and search", async ({ page, 
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: /sign in/i })).toBeFocused();
   await page.keyboard.press("Enter");
-  await page.waitForURL("**/dashboard");
+  await waitForAuthenticated(page);
 
   expect(await tabToLink(page, "Incidents")).toBe(true);
   await page.keyboard.press("Enter");

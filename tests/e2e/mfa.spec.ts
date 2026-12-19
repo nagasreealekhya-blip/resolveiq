@@ -1,6 +1,6 @@
 import { test, expect, Page } from "@playwright/test";
 import crypto from "crypto";
-import { waitForApp } from "./helpers";
+import { waitForApp, waitForAuthenticated } from "./helpers";
 
 /**
  * MFA end-to-end: admin creates a throwaway user -> user enrolls TOTP in Settings ->
@@ -47,7 +47,7 @@ test("MFA: enroll, TOTP challenge, replay rejection, recovery-code login", async
 
   // --- admin creates the probe user through the UI ---
   await login(page, ADMIN.email, ADMIN.password);
-  await page.waitForURL("**/dashboard");
+  await waitForAuthenticated(page);
   await page.goto("/admin/users");
   await page.getByRole("button", { name: /\+ new/i }).click();
   await page.getByLabel(/first name/i).fill("E2E");
@@ -60,7 +60,7 @@ test("MFA: enroll, TOTP challenge, replay rejection, recovery-code login", async
 
   // --- probe user enrolls TOTP in Settings ---
   await login(page, email, password);
-  await page.waitForURL("**/dashboard");
+  await waitForAuthenticated(page);
   await page.goto("/settings");
   const mfaCard = page.locator("div.rounded-xl").filter({ hasText: "Two-factor authentication" }).first();
   await mfaCard.getByLabel(/^password$/i).fill(password);
@@ -81,7 +81,7 @@ test("MFA: enroll, TOTP challenge, replay rejection, recovery-code login", async
   await expect(page).not.toHaveURL(/dashboard/);
   await page.getByLabel(/6-digit code/i).fill(totp(secret, counterNow() + 1));
   await page.getByRole("button", { name: /^verify$/i }).click();
-  await page.waitForURL("**/dashboard");
+  await waitForAuthenticated(page);
   await logout(page);
 
   // --- a recovery code also completes the challenge ---
@@ -89,12 +89,12 @@ test("MFA: enroll, TOTP challenge, replay rejection, recovery-code login", async
   await page.getByRole("button", { name: /use a recovery code/i }).click();
   await page.getByLabel(/recovery code/i).fill(codes[0]);
   await page.getByRole("button", { name: /^verify$/i }).click();
-  await page.waitForURL("**/dashboard");
+  await waitForAuthenticated(page);
   await logout(page);
 
   // --- admin MFA reset is step-up guarded and works through the re-auth prompt ---
   await login(page, ADMIN.email, ADMIN.password);
-  await page.waitForURL("**/dashboard");
+  await waitForAuthenticated(page);
   await page.goto("/admin/users");
   await page.getByPlaceholder("Search…", { exact: true }).fill(email);
   await page.locator("tr", { hasText: email }).getByRole("button", { name: /reset mfa/i }).click();
@@ -104,12 +104,12 @@ test("MFA: enroll, TOTP challenge, replay rejection, recovery-code login", async
   await logout(page);
   // MFA is gone: the password alone reaches the dashboard again.
   await login(page, email, password);
-  await page.waitForURL("**/dashboard");
+  await waitForAuthenticated(page);
   await logout(page);
 
   // --- cleanup: admin deletes the probe user ---
   await login(page, ADMIN.email, ADMIN.password);
-  await page.waitForURL("**/dashboard");
+  await waitForAuthenticated(page);
   await page.goto("/admin/users");
   await page.getByPlaceholder("Search…", { exact: true }).fill(email);
   const row = page.locator("tr", { hasText: email });
