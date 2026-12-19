@@ -50,7 +50,6 @@ describe("architecture dependency rules", () => {
     // Ratchet: this is the remaining debt ledger. Extract one controller, remove it here.
     // A new controller that calls this.db fails immediately.
     const ALLOWED = new Set([
-      "ai/ai.controller.ts",
       "auth/auth.controller.ts",
     ]);
     const offenders = sources

@@ -1,6 +1,10 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, NotFoundException, ForbiddenException } from "@nestjs/common";
 import { z } from "zod";
 import { PrismaService } from "../prisma.service";
+import { JwtUser, isAdmin, isManager, isAgent } from "../common/auth";
+import { pagination, paged } from "../common/helpers";
+import { AiFeedbackDto, AiTextDto } from "../common/dtos";
+import { assertAccess } from "../incidents/incident-access";
 /** Supported classification categories (single source for schema validation and the rule set). */
 export const CLASSIFICATION_CATEGORIES = ["Network","Software","Hardware","Access","Email","Security"] as const;
 /** Where a response came from, so the UI never presents deterministic output as model output. */
@@ -157,5 +161,64 @@ export async function ollamaChat(prompt:string):Promise<string|null>{
     if(!reply){ const steps=this.heuristicsSteps(message); reply="AI assistant (offline fallback):\n"+steps.map((s,i)=>`${i+1}. ${s}`).join("\n"); }
     await this.db.aIConversation.create({data:{userId,incidentId,role:"assistant",content:reply}});
     return {reply, aiGenerated:source==="ollama", source};
+  }
+
+  /** Authorization only matters when the request is about a stored incident; free-text AI calls have none. */
+  async assertIncident(u: JwtUser, incidentId?: string) { if (incidentId) await assertAccess(this.db, u, incidentId); }
+
+  async summarizeIncident(dto: AiTextDto, u: JwtUser) {
+    await this.assertIncident(u, dto.incidentId);
+    let text = dto.text || "";
+    if (dto.incidentId && !text) { const inc = await this.db.incident.findUnique({ where: { id: dto.incidentId }, include: { comments: true } }); text = inc ? inc.title + ". " + inc.description + " " + inc.comments.map(c => c.body).join(" ") : ""; }
+    const s = this.summarize(text);
+    if (dto.incidentId) await this.db.aIPrediction.create({ data: { incidentId: dto.incidentId, userId: u.sub, type: "SUMMARY", inputText: text, output: s, provider: "extractive" } });
+    return s;
+  }
+
+  async trends() {
+    const since = new Date(Date.now() - 30 * 864e5);
+    const recent = await this.db.incident.count({ where: { createdAt: { gte: since }, deletedAt: null } });
+    const prev = await this.db.incident.count({ where: { createdAt: { gte: new Date(since.getTime() - 30 * 864e5), lt: since }, deletedAt: null } });
+    const byCat = await this.db.incident.groupBy({ by: ["categoryId"], where: { createdAt: { gte: since }, deletedAt: null }, _count: true });
+    return { last30Days: recent, previous30Days: prev, change: prev ? +(((recent - prev) / prev) * 100).toFixed(1) : null, byCategory: byCat,
+      summary: `Incidents ${recent} in last 30d vs ${prev} prior (${prev ? (((recent - prev) / prev) * 100).toFixed(1) + "%" : "n/a"}). Review top categories in dashboard.`, aiGenerated: false, source: "rule-based" };
+  }
+
+  async predictions(q: any, u: JwtUser) {
+    await this.assertIncident(u, q.incidentId);
+    const staff = isAdmin(u) || isManager(u) || isAgent(u);
+    const where: any = { ...(q.incidentId ? { incidentId: q.incidentId } : {}) };
+    if (!staff && !q.incidentId) where.userId = u.sub; // non-staff only see their own prediction history
+    const p = pagination(q);
+    const [data, total] = await Promise.all([this.db.aIPrediction.findMany({ where, skip: p.skip, take: p.take, orderBy: { createdAt: "desc" }, include: { incident: true } }), this.db.aIPrediction.count({ where })]);
+    return paged(data, total, p.page, p.limit);
+  }
+
+  async feedback(id: string, dto: AiFeedbackDto, u: JwtUser) {
+    const p = await this.db.aIPrediction.findUnique({ where: { id } }); if (!p) throw new NotFoundException();
+    if (p.userId && p.userId !== u.sub && !isAdmin(u) && !isManager(u)) throw new ForbiddenException("Only the prediction owner can set feedback");
+    return this.db.aIPrediction.update({ where: { id }, data: { status: dto.accept ? "ACCEPTED" : "REJECTED" } });
+  }
+
+  /**
+   * Predictive incident risk (deterministic, explainable scoring over real SLA/priority/history signals —
+   * labeled as such, not an ML claim). Ranks open incidents most likely to breach or bounce.
+   */
+  async risk(u: JwtUser) {
+    const staff = !u.roles?.includes("EMPLOYEE") || isAgent(u) || isManager(u) || isAdmin(u);
+    const where: any = { deletedAt: null, status: { notIn: ["RESOLVED", "CLOSED"] }, ...(staff ? {} : { reporterId: u.sub }) };
+    const rows = await this.db.incident.findMany({ where, select: { id: true, title: true, priority: true, status: true, createdAt: true, resolutionDueAt: true, reopenedCount: true, assigneeId: true }, take: 500 });
+    const now = Date.now();
+    const scored = rows.map(i => {
+      let s = 0; const reasons: string[] = [];
+      const pw = { CRITICAL: 40, HIGH: 25, MEDIUM: 12, LOW: 5 } as any; s += pw[i.priority] || 5; reasons.push(`${i.priority} priority`);
+      if (i.resolutionDueAt && i.resolutionDueAt.getTime() < now) { s += 30; reasons.push("SLA resolution overdue"); }
+      else if (i.resolutionDueAt && i.resolutionDueAt.getTime() - now < 864e5) { s += 10; reasons.push("SLA due within 24h"); }
+      if (i.reopenedCount > 0) { const b = Math.min(24, i.reopenedCount * 8); s += b; reasons.push(`reopened ${i.reopenedCount}x`); }
+      if (!i.assigneeId) { s += 10; reasons.push("unassigned"); }
+      const ageDays = (now - i.createdAt.getTime()) / 864e5; if (ageDays > 7) { s += 5; reasons.push(`open ${Math.floor(ageDays)}d`); }
+      return { ...i, score: s, reasons, level: s >= 60 ? "CRITICAL" : s >= 40 ? "HIGH" : s >= 20 ? "MEDIUM" : "LOW" };
+    }).sort((a, b) => b.score - a.score).slice(0, 20);
+    return { method: "deterministic-signal-scoring", disclaimer: "Explainable heuristic risk ranking over SLA/priority/history signals — not a trained ML model. Review reasons before acting.", incidents: scored };
   }
 }
