@@ -53,6 +53,7 @@ function setup(over: any = {}) {
     },
     ...over,
   };
+  db.$transaction = jest.fn(async (fn: any) => fn(db)); // interactive tx: the callback receives the same mock client
   const audit: any = { log: jest.fn(async () => {}) };
   const notify: any = { create: jest.fn(async () => {}) };
   return { svc: new IncidentsService(db, audit, notify), db, audit, notify };
@@ -306,5 +307,36 @@ describe("optimistic concurrency", () => {
     await svc.setStatus("inc1", { status: "ASSIGNED" } as any, manager, req);
     expect(db.incident.update.mock.calls[0][0].where).toEqual({ id: "inc1", version: 7 });
     expect(db.incident.update.mock.calls[0][0].data.version).toEqual({ increment: 1 });
+  });
+});
+
+// ---------- Slice 8: transaction boundaries (audit 2026-12-19) ----------
+
+describe("transaction boundaries", () => {
+  it("update runs the guarded row write and its history in one transaction", async () => {
+    const { svc, db } = setup();
+    const order: string[] = [];
+    db.$transaction = jest.fn(async (fn: any) => { order.push("begin"); const r = await fn(db); order.push("commit"); return r; });
+    db.incident.update = jest.fn(async ({ data }: any) => { order.push("update"); return { ...baseIncident(), ...data }; });
+    db.incidentHistory.create = jest.fn(async ({ data }: any) => { order.push("history:" + data.field); return { id: "h1", ...data }; });
+    await svc.update("inc1", { priority: "HIGH" } as any, manager, req);
+    expect(order).toEqual(["begin", "update", "history:priority", "commit"]);
+  });
+
+  it("a history failure rejects the update instead of returning success", async () => {
+    const { svc, db, audit } = setup();
+    db.incidentHistory = { create: jest.fn(async () => { throw new Error("history down"); }), findMany: jest.fn(async () => []) };
+    await expect(svc.update("inc1", { priority: "HIGH" } as any, manager, req)).rejects.toThrow("history down");
+    expect(audit.log).not.toHaveBeenCalled(); // audit only after the transaction commits
+  });
+
+  it("assign, status change and escalation also write their history inside the transaction", async () => {
+    const { svc, db } = setup();
+    await svc.assign("inc1", { assigneeId: "agent1" } as any, manager, req);
+    expect(db.$transaction).toHaveBeenCalledTimes(1);
+    await svc.setStatus("inc1", { status: "ASSIGNED" } as any, manager, req);
+    expect(db.$transaction).toHaveBeenCalledTimes(2);
+    await svc.escalate("inc1", manager);
+    expect(db.$transaction).toHaveBeenCalledTimes(3);
   });
 });

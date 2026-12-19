@@ -314,6 +314,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Existing portfolio assets verified in place: 11 screenshots embedded in the README, case study, AI evaluation report, performance benchmark, security validation report, threat model.
 - Verified: every local Markdown link in the guide/README/API/DB/demo docs resolves (script check); docs-only change after the last green runs (unit 401/401, E2E 27/27).
 
+## Incident write-path atomicity (2026-12-19, verified)
+- Closed the last OPEN row of `docs/audit/TRANSACTION_BOUNDARIES.md`: `IncidentsService.update/assign/setStatus/escalate` committed the guarded incident row before writing history (a history failure returned 500 with a committed update and a lost audit trail).
+- The guarded row write and its history rows now run in one `$transaction` (`IncidentsService.tx()`); notifications and `AuditService.log` stay after commit by the same rule used elsewhere. The P2025→409 mapping still happens outside the transaction, so a lost race has no side effects.
+- Tests: 3 new in `incidents/incidents.service.spec.ts` (tx ordering begin→update→history→commit; history failure rejects and skips audit; assign/status/escalate each transactional). Full suite **404/404** (47 suites + 1 skipped, 4 opt-in DB tests skipped), coverage thresholds met (exit 0); API build OK; live probes re-run (smoke, security-checks 22/22, idempotency, version).
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

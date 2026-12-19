@@ -31,6 +31,16 @@ export class IncidentsService {
       throw new BadRequestException(`Invalid ${field}: ${value}. Allowed: ${allowed.join(", ")}`);
   }
 
+  /**
+   * Atomic read-then-write group (transaction-boundary audit, 2026-12-19): the guarded row
+   * write and its history rows commit together, so a history failure can no longer leave a
+   * committed update without its audit trail. Notifications and the audit log stay after
+   * commit (a lost notification is recoverable; a lost history row is not).
+   */
+  private tx<T>(fn: (tx: any) => Promise<T>): Promise<T> {
+    return this.db.$transaction(fn as any) as Promise<T>;
+  }
+
   async list(q: any, u: JwtUser) {
     const { skip, take, page, limit } = pagination(q); const where: any = { deletedAt: null };
     if (!isManager(u) && !u.roles.includes("AGENT")) where.reporterId = u.sub;
@@ -94,18 +104,26 @@ export class IncidentsService {
     this.enumOr400("priority", dto.priority, PRIORITIES); this.enumOr400("urgency", dto.urgency, PRIORITIES); this.enumOr400("impact", dto.impact, PRIORITIES);
     const data: any = {}; for (const k of allowed) if ((dto as any)[k] !== undefined) data[k] = (dto as any)[k];
     let upd;
-    try { upd = await this.db.incident.update({ where: { id, ...versionWhere(inc) }, data: { ...data, version: { increment: 1 } }, include: this.incInclude }); }
-    catch (e) { conflictOrThrow(e); }
-    for (const k of Object.keys(data)) if (String((inc as any)[k]) !== String(data[k])) await history(this.db, id, u.sub, "UPDATED", k, String((inc as any)[k] ?? ""), String(data[k]));
+    try {
+      upd = await this.tx(async (tx) => {
+        const updated = await tx.incident.update({ where: { id, ...versionWhere(inc) }, data: { ...data, version: { increment: 1 } }, include: this.incInclude });
+        for (const k of Object.keys(data)) if (String((inc as any)[k]) !== String(data[k])) await history(tx, id, u.sub, "UPDATED", k, String((inc as any)[k] ?? ""), String(data[k]));
+        return updated;
+      });
+    } catch (e) { conflictOrThrow(e); }
     await this.audit.log(u.sub, "INCIDENT_UPDATED", "Incident", id, data, req); return scrubInternalComments(upd, u);
   }
 
   async assign(id: string, dto: AssignIncidentDto, u: JwtUser, req: any) {
     const inc = await assertAccess(this.db, u, id);
     let upd;
-    try { upd = await this.db.incident.update({ where: { id, ...versionWhere(inc) }, data: { assigneeId: dto.assigneeId, teamId: dto.teamId || inc.teamId, status: inc.status === "OPEN" ? "ASSIGNED" : inc.status, version: { increment: 1 } }, include: this.incInclude }); }
-    catch (e) { conflictOrThrow(e); }
-    await history(this.db, id, u.sub, "ASSIGNED", "assigneeId", inc.assigneeId || "", dto.assigneeId || "");
+    try {
+      upd = await this.tx(async (tx) => {
+        const updated = await tx.incident.update({ where: { id, ...versionWhere(inc) }, data: { assigneeId: dto.assigneeId, teamId: dto.teamId || inc.teamId, status: inc.status === "OPEN" ? "ASSIGNED" : inc.status, version: { increment: 1 } }, include: this.incInclude });
+        await history(tx, id, u.sub, "ASSIGNED", "assigneeId", inc.assigneeId || "", dto.assigneeId || "");
+        return updated;
+      });
+    } catch (e) { conflictOrThrow(e); }
     if (dto.assigneeId) await this.notify.create(dto.assigneeId, "INCIDENT_ASSIGNED", `Assigned: ${inc.title}`, "You were assigned an incident", "/incidents/" + id);
     await this.audit.log(u.sub, "INCIDENT_ASSIGNED", "Incident", id, { assigneeId: dto.assigneeId }, req); return scrubInternalComments(upd, u);
   }
@@ -120,9 +138,13 @@ export class IncidentsService {
     if (dto.status === "IN_PROGRESS" && !inc.respondedAt) data.respondedAt = new Date();
     data.version = { increment: 1 };
     let upd;
-    try { upd = await this.db.incident.update({ where: { id, ...versionWhere(inc) }, data, include: this.incInclude }); }
-    catch (e) { conflictOrThrow(e); }
-    await history(this.db, id, u.sub, "STATUS_CHANGED", "status", inc.status, dto.status);
+    try {
+      upd = await this.tx(async (tx) => {
+        const updated = await tx.incident.update({ where: { id, ...versionWhere(inc) }, data, include: this.incInclude });
+        await history(tx, id, u.sub, "STATUS_CHANGED", "status", inc.status, dto.status);
+        return updated;
+      });
+    } catch (e) { conflictOrThrow(e); }
     const targets = [inc.reporterId, inc.assigneeId].filter(x => x && x !== u.sub);
     for (const t of [...new Set(targets)]) await this.notify.create(t!, "INCIDENT_STATUS", `${inc.title} → ${dto.status}`, "Status changed", "/incidents/" + id);
     await this.audit.log(u.sub, "INCIDENT_STATUS_CHANGED", "Incident", id, { from: inc.status, to: dto.status }, req); return scrubInternalComments(upd, u);
@@ -133,9 +155,14 @@ export class IncidentsService {
     const order = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]; const idx = order.indexOf(inc.priority);
     const next = order[Math.min(3, idx + 1)];
     let upd;
-    try { upd = await this.db.incident.update({ where: { id, ...versionWhere(inc) }, data: { priority: next as any, version: { increment: 1 } }, include: this.incInclude }); }
-    catch (e) { conflictOrThrow(e); }
-    await history(this.db, id, u.sub, "ESCALATED", "priority", inc.priority, next); return scrubInternalComments(upd, u);
+    try {
+      upd = await this.tx(async (tx) => {
+        const updated = await tx.incident.update({ where: { id, ...versionWhere(inc) }, data: { priority: next as any, version: { increment: 1 } }, include: this.incInclude });
+        await history(tx, id, u.sub, "ESCALATED", "priority", inc.priority, next);
+        return updated;
+      });
+    } catch (e) { conflictOrThrow(e); }
+    return scrubInternalComments(upd, u);
   }
 
   async comment(id: string, dto: CommentDto, u: JwtUser) {
