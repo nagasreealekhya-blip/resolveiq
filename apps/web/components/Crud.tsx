@@ -29,6 +29,26 @@ function LookupInput({ endpoint, value, onChange, multiple, placeholder, id, "ar
   </select>;
 }
 
+/** Checkbox group whose options come from a lookup endpoint (or static options); value is an array. */
+function ChecksInput({ endpoint, options, value, onChange, legend }: any) {
+  const q = useQuery({ queryKey: ["checks", endpoint], queryFn: () => api(`${endpoint}?limit=100`), enabled: !!endpoint });
+  const rows: any[] = endpoint ? (Array.isArray(q.data) ? q.data : (q.data?.data || [])) : (options || []);
+  const opts = rows.map((r: any) => typeof r === "string" ? { value: r, label: r } : { value: r.name ?? r.code ?? r.id, label: r.name ?? r.code ?? r.id });
+  const selected: string[] = Array.isArray(value) ? value : [];
+  if (endpoint && q.isLoading) return <select disabled aria-busy="true"><option>Loading…</option></select>;
+  if (endpoint && q.error) return <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">Could not load options.</div>;
+  return <fieldset>
+    <legend className="mb-1 text-sm font-medium">{legend}</legend>
+    <div className="grid gap-1 sm:grid-cols-2">
+      {opts.map((o: any) => <label key={o.value} className="flex items-center gap-2 text-sm">
+        <input type="checkbox" className="h-4 w-4" checked={selected.includes(o.value)}
+          onChange={() => onChange(selected.includes(o.value) ? selected.filter(x => x !== o.value) : [...selected, o.value])} />{o.label}
+      </label>)}
+      {!opts.length && <span className="text-sm text-slate-500">No options</span>}
+    </div>
+  </fieldset>;
+}
+
 /** Config-driven CRUD page: list table + search + create/edit dialog + delete.
  undefined endpoint fields auto-render as inputs; type:select uses options; type:lookup
  loads relationship candidates from fd.lookup (type:lookup-multi for arrays). */
@@ -70,7 +90,9 @@ export function CrudPage({title,endpoint,fields,columns,transform,onCreateExtra,
       <form onSubmit={submit} className="space-y-3">
         {/* Server/validation errors must be announced inside the dialog, not behind its overlay. */}
         <ErrorBox msg={error}/>
-        {fields.map((fd:any)=><Field key={fd.name} label={fd.label||fd.name} required={fd.required}>
+        {fields.map((fd:any)=>fd.type==="checks"
+          ?<ChecksInput key={fd.name} legend={fd.label||fd.name} endpoint={fd.checksFrom} options={fd.options} value={form[fd.name]} onChange={(v:any)=>setForm({...form,[fd.name]:v})}/>
+          :<Field key={fd.name} label={fd.label||fd.name} required={fd.required}>
           {fd.type==="select"?<select value={form[fd.name]||""} onChange={e=>setForm({...form,[fd.name]:e.target.value})}><option value="">Select…</option>{fd.options.map((o:any)=><option key={o.value||o} value={o.value||o}>{o.label||o}</option>)}</select>
           :fd.type==="lookup"||fd.type==="lookup-multi"?<LookupInput endpoint={fd.lookup} multiple={fd.type==="lookup-multi"} placeholder={fd.placeholder} value={form[fd.name]} onChange={(v:any)=>setForm({...form,[fd.name]:v})}/>
           :fd.type==="textarea"?<textarea rows={3} value={form[fd.name]||""} onChange={e=>setForm({...form,[fd.name]:e.target.value})} required={fd.required}/>

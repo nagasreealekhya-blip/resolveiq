@@ -18,7 +18,7 @@ Status: **automated evidence green; manual screen-reader review still pending.**
 
 ## Known gaps
 - No manual screen-reader review (NVDA/VoiceOver) and no full WCAG 2.2 AA audit.
-- Several admin surfaces still use the generic CRUD form rather than a task-specific form (roles now has a bespoke, grouped permission picker; users/teams/categories/priorities/SLA remain generic).
+- Several admin surfaces still use the generic CRUD form rather than a task-specific form (roles has a grouped permission picker and users now assigns roles with a checkbox group; teams/categories/priorities/SLA remain generic).
 - axe cannot catch focus-order, reading-order or announcement-quality problems; those need the manual review above.
 
 ## Reproduce
