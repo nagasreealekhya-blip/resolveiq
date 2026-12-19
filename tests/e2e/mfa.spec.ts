@@ -113,7 +113,7 @@ test("MFA: enroll, TOTP challenge, replay rejection, recovery-code login", async
   await page.goto("/admin/users");
   await page.getByPlaceholder("Search…", { exact: true }).fill(email);
   const row = page.locator("tr", { hasText: email });
-  await row.getByRole("button", { name: /^delete$/i }).click();
+  await row.getByRole("button", { name: /^delete/i }).click();
   await page.getByRole("dialog").getByRole("button", { name: /^delete$/i }).click();
   await expect(page.locator("tr", { hasText: email })).toHaveCount(0);
 });

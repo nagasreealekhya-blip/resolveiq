@@ -86,7 +86,7 @@ test("asset and risk registers work for a manager", async ({ page }) => {
   await page.getByLabel("Impact (1-5)", { exact: true }).fill("4");
   await page.getByRole("button", { name: /^save$/i }).click();
   // Server-computed score: 4x4 = 16 -> CRITICAL band, rendered in the register.
-  await expect(page.getByRole("cell", { name: title })).toBeVisible();
+  await expect(page.getByRole("cell", { name: title, exact: true })).toBeVisible();
   await expect(page.getByText("16").first()).toBeVisible();
 });
 
