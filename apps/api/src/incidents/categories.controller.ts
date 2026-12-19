@@ -1,14 +1,13 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, BadRequestException } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
-import { PrismaService } from "../prisma.service";
 import { Permissions } from "../common/auth";
-import { pagination, paged } from "../common/helpers";
 import { CreateCategoryDto, UpdateCategoryDto } from "../common/dtos";
+import { CategoriesService } from "./categories.service";
 
 @ApiTags("categories") @Controller("categories") export class CategoriesController {
-  constructor(private db:PrismaService){}
-  @Get() @Permissions("incidents:read","categories:manage") async list(@Query() q:any){ const p=pagination(q); const [data,total]=await Promise.all([this.db.incidentCategory.findMany({skip:p.skip,take:p.take,orderBy:{name:"asc"},include:{_count:{select:{incidents:true}}}}),this.db.incidentCategory.count()]); return paged(data,total,p.page,p.limit); }
-  @Post() @Permissions("categories:manage") async create(@Body() dto:CreateCategoryDto){ if(!dto.name?.trim()) throw new BadRequestException("name required"); return this.db.incidentCategory.create({data:{name:dto.name,description:dto.description,color:dto.color}}); }
-  @Patch(":id") @Permissions("categories:manage") async update(@Param("id") id:string,@Body() dto:UpdateCategoryDto){ const d:any={}; for(const k of ["name","description","color"]) if((dto as any)[k]!==undefined) d[k]=(dto as any)[k]; return this.db.incidentCategory.update({where:{id},data:d}); }
-  @Delete(":id") @Permissions("categories:manage") async remove(@Param("id") id:string){ await this.db.incidentCategory.delete({where:{id}}); return {success:true}; }
+  constructor(private categories: CategoriesService) {}
+  @Get() @Permissions("incidents:read", "categories:manage") list(@Query() q: any) { return this.categories.list(q); }
+  @Post() @Permissions("categories:manage") create(@Body() dto: CreateCategoryDto) { return this.categories.create(dto); }
+  @Patch(":id") @Permissions("categories:manage") update(@Param("id") id: string, @Body() dto: UpdateCategoryDto) { return this.categories.update(id, dto); }
+  @Delete(":id") @Permissions("categories:manage") remove(@Param("id") id: string) { return this.categories.remove(id); }
 }

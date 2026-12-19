@@ -53,8 +53,6 @@ describe("architecture dependency rules", () => {
       "ai/ai.controller.ts",
       "auth/auth.controller.ts",
       "domain/infrastructure.controller.ts",
-      "incidents/categories.controller.ts",
-      "incidents/priorities.controller.ts",
       "mfa/mfa.controller.ts",
       "misc/audit.controller.ts",
       "ops/service-requests.controller.ts",
