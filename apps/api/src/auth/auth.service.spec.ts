@@ -213,13 +213,15 @@ describe("AuthService password lifecycle", () => {
     const { svc, db } = setup({ user: { id: "u1", passwordHash: await bcrypt.hash("correct", 10) } });
     await expect(svc.changePassword("u1", "wrong", "new-password")).rejects.toThrow("Current password incorrect");
     expect(db.user.update).not.toHaveBeenCalled();
+    expect(db.refreshToken.updateMany).not.toHaveBeenCalled();
   });
 
-  it("changes the password and audits it", async () => {
+  it("changes the password, revokes every session and audits it", async () => {
     const { svc, db, audit } = setup({ user: { id: "u1", passwordHash: await bcrypt.hash("correct", 10) } });
     await expect(svc.changePassword("u1", "correct", "new-password", { ip: "1.2.3.4" })).resolves.toEqual({ success: true });
     const hash = db.user.update.mock.calls[0][0].data.passwordHash;
     expect(await bcrypt.compare("new-password", hash)).toBe(true);
+    expect(db.refreshToken.updateMany).toHaveBeenCalledWith({ where: { userId: "u1", revokedAt: null }, data: { revokedAt: expect.any(Date) } });
     expect(audit.log).toHaveBeenCalledWith("u1", "PASSWORD_CHANGED", "User", "u1", null, { ip: "1.2.3.4" });
   });
 });

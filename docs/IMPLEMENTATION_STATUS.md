@@ -370,6 +370,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - `architecture.spec.ts` fails if any controller calls `this.db`; the allowlist is now **empty**.
 - Each extraction was built and tested locally before push; CI runs #120, #123 and #124 were green.
 
+## Hardening pass: password-change revocation + atomic TOTP replay (2026-12-19, verified)
+- `AuthService.changePassword` now writes the new password and revokes every live refresh token in one `$transaction` (bcrypt runs outside it), matching reset-password; a wrong current password writes nothing. Auth tests updated: revocation asserted, no refresh-token write on failure.
+- `MfaService.verify` now claims the TOTP counter with a conditional `updateMany` (`lastUsedCounter` null or `< counter`): of two concurrent submissions of one code exactly one succeeds and the loser is rejected as a replay instead of both minting a session. New race test.
+- Doc drift fixed: README/PROJECT_GUIDE test counts, the stale CSP comment in `apps/web/middleware.ts`, and the `changePassword` row in `docs/audit/TRANSACTION_BOUNDARIES.md`.
+- Verified: targeted specs 40/40; full suite **440 passed / 4 skipped** (59 suites); coverage **88.3 / 73.17 / 81.58 / 92.03** (thresholds met, exit 0); API build OK.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

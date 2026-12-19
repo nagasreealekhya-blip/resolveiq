@@ -124,7 +124,13 @@ const refreshMaxAge = () => Math.max(1, parseInt(process.env.REFRESH_TOKEN_DAYS 
   async changePassword(userId: string, currentPassword: string, newPassword: string, req?: any) {
     const user = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
     if (!(await bcrypt.compare(currentPassword, user.passwordHash))) throw new BadRequestException("Current password incorrect");
-    await this.db.user.update({ where: { id: userId }, data: { passwordHash: await bcrypt.hash(newPassword, 10) } });
+    // Hash before the transaction (bcrypt is slow and must not hold row locks), then write the
+    // password and revoke every live session atomically, exactly like a password reset.
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await this.db.$transaction(async (tx: any) => {
+      await tx.user.update({ where: { id: userId }, data: { passwordHash } });
+      await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+    });
     await this.audit.log(userId, "PASSWORD_CHANGED", "User", userId, null, req);
     return { success: true };
   }

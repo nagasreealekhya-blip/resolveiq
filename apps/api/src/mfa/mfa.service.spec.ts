@@ -13,13 +13,13 @@ function row(over: any = {}) {
   const e = crypto.encrypt(SECRET);
   return { id: "mfa1", userId: "u1", secretCipher: e.cipher, secretIv: e.iv, secretTag: e.tag, keyVersion: 1, enabledAt: new Date(), lastUsedCounter: null, failedAttempts: 0, lockedUntil: null, ...over };
 }
-function setup(opts: { mfa?: any; recovery?: any; consumeCount?: number } = {}) {
+function setup(opts: { mfa?: any; recovery?: any; consumeCount?: number; claim?: number } = {}) {
   const tx: any = {
     userMfa: { update: jest.fn(async () => ({})) },
     recoveryCode: { deleteMany: jest.fn(async () => ({ count: 0 })), createMany: jest.fn(async () => ({ count: 10 })) },
   };
   const db: any = {
-    userMfa: { findUnique: jest.fn(async () => opts.mfa ?? null), upsert: jest.fn(async () => ({})), update: jest.fn(async () => ({})), deleteMany: jest.fn(async () => ({ count: 1 })) },
+    userMfa: { findUnique: jest.fn(async () => opts.mfa ?? null), upsert: jest.fn(async () => ({})), update: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({ count: opts.claim ?? 1 })), deleteMany: jest.fn(async () => ({ count: 1 })) },
     recoveryCode: { findFirst: jest.fn(async () => opts.recovery ?? null), updateMany: jest.fn(async () => ({ count: opts.consumeCount ?? 1 })) },
     $transaction: jest.fn(async (fn: any) => fn(tx)),
   };
@@ -64,7 +64,12 @@ describe("MfaService verification", () => {
   it("accepts a valid code, stores the counter and clears failures", async () => {
     const { svc, db } = setup({ mfa: row({ failedAttempts: 2 }) });
     await expect(svc.verify("u1", totp(secretBuf))).resolves.toBe(true);
-    expect(db.userMfa.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ lastUsedCounter: expect.any(BigInt), failedAttempts: 0, lockedUntil: null }) }));
+    expect(db.userMfa.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ lastUsedCounter: expect.any(BigInt), failedAttempts: 0, lockedUntil: null }) }));
+  });
+  it("rejects a code lost to a concurrent request instead of accepting it twice", async () => {
+    // Both requests read the same lastUsedCounter; the conditional update lets only one win.
+    const { svc } = setup({ mfa: row(), claim: 0 });
+    await expect(svc.verify("u1", totp(secretBuf))).rejects.toThrow(UnauthorizedException);
   });
   it("rejects a replayed code and increments failures", async () => {
     const { svc, db } = setup({ mfa: row({ lastUsedCounter: currentCounter() }) });

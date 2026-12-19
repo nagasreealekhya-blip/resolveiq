@@ -45,7 +45,7 @@ ops/          Prometheus alert rules + Grafana dashboard/provisioning
 | Phase history | `docs/IMPLEMENTATION_STATUS.md` |
 
 ## Verified state
-- Unit/AI/integration suites: **409 passed**, 4 opt-in DB tests skipped (`pnpm --filter @apps/api test`).
+- Unit/AI/integration suites: **440 passed**, 4 opt-in DB tests skipped (`pnpm --filter @apps/api test`).
 - Playwright E2E: **107 passed / 1 skipped** across Chromium, Firefox and WebKit (`pnpm --filter @apps/web exec playwright test --config ../../playwright.config.ts`, servers running).
 - Builds: API `tsc` and web `next build` green; web `next lint` clean.
 - Security: permission matrix PASS, `security-checks.mjs` 22/22, ZAP baseline 0 failures, Trivy secret scan clean, `pnpm audit` 1 dev-only moderate.

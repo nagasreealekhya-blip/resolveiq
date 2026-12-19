@@ -8,7 +8,7 @@ export function middleware(req: NextRequest) {
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set("x-nonce", nonce);
   // Next.js reads the nonce from the CSP request header and applies it to its own script tags.
-  // The browser only receives the Report-Only header below, so nothing is enforced yet.
+  // The browser receives the policy in the response header below (enforced in production).
   requestHeaders.set("Content-Security-Policy", csp);
 
   const res = NextResponse.next({ request: { headers: requestHeaders } });

@@ -80,7 +80,14 @@ export function generateRecoveryCodes(n = RECOVERY_CODE_COUNT): string[] {
       await this.db.userMfa.update({ where: { userId }, data: { failedAttempts: attempts, lockedUntil } });
       throw new UnauthorizedException("Invalid code");
     }
-    await this.db.userMfa.update({ where: { userId }, data: { lastUsedCounter: BigInt(check.counter), failedAttempts: 0, lockedUntil: null } });
+    // Atomic claim: the conditional update is the arbiter between concurrent submissions of the
+    // same code. The loser (counter already consumed by the winner) is rejected as a replay
+    // instead of both requests minting a session from one code.
+    const claimed = await this.db.userMfa.updateMany({
+      where: { userId, OR: [{ lastUsedCounter: null }, { lastUsedCounter: { lt: BigInt(check.counter) } }] },
+      data: { lastUsedCounter: BigInt(check.counter), failedAttempts: 0, lockedUntil: null },
+    });
+    if (claimed.count !== 1) throw new UnauthorizedException("Invalid code");
     return true;
   }
 
