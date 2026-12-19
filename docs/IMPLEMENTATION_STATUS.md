@@ -334,6 +334,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - One documented skip: WebKit does not Tab to links by default (Safari convention unless Full Keyboard Access is enabled); the link-navigation keyboard test runs on Chromium/Firefox.
 - Tracker for the remaining 10/10 program milestones: `docs/MILESTONES_10_10.md`.
 
+## CI coverage failure root cause (2026-12-19, verified)
+- CI had been red at `test:coverage` since run 65 (~17 s into the step, not a full-suite failure). Reproduced under Linux Node 22 (WSL): `attachment-storage.spec.ts` failed only on POSIX. `"..\\escape.txt"` is an ordinary in-root filename on Linux, so the containment check accepted it and `open` threw `ENOENT` instead of `AttachmentPathError`; on Windows the backslash is a separator and the test passed.
+- `LocalAttachmentStorage.resolve` now normalizes backslashes to separators before the containment check, so traversal is rejected identically on Windows and POSIX.
+- Verified: targeted spec **7/7 on Windows and 7/7 on Linux** (WSL, Node 22); full suite **409 passed / 4 skipped**, coverage thresholds met (exit 0). The CI coverage step now tees its output to `api-test.log` and uploads it as an artifact on failure, since GitHub job logs require admin access.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
