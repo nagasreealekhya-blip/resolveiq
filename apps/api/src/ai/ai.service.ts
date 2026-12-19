@@ -35,6 +35,8 @@ const SECURITY_CRITICAL = /malware|ransom|breach|powershell|credentials? found|u
 const ASSET_CRITICAL = /raid|smart warning|server room|power supply|fails to post|drive bay|pos terminal|exchange database|mail server/;
 const HIGH = /locked|mfa|otp|sso|invalid credential|unauthorized|malicious|suspicious|brute force|port scan|credential|disk|overheat|blue screen|crash|corrupt|failure|failed|rejected|cannot|denied|down/;
 const LOW = /slow|occasionally|intermittent|quota|invite|extension|fan|mouse|webcam|search|cosmetic|minor|warning|pending|request/;
+/** Single-user, non-blocking annoyances: cosmetic or degraded, but the user keeps working. */
+const NUISANCE = /flicker|sticking|sticky keys|not recognized|not detected|does not detect|upside down|pink tint|duplicate meetings|not visible|keeps asking|asks for the password again|prompting|pending|not applied|bookmarks|loops forever|wrong device|still says empty|clicks by itself|wobbles|expires every|blocked by (trust center )?policy|prevents the app from closing|toner|captive portal|macro|add-in|certificate error|archive not opening|signature image|contact groups|scanner|audio output|activesync/;
 
 export function heuristicClassify(text:string){
   const t=text.toLowerCase(); const nt=normText(text); let best:any={category:"Software",score:0};
@@ -45,6 +47,7 @@ export function heuristicClassify(text:string){
   }
   let sev = BASE_SEVERITY[best.category] ?? 2;
   if(CRITICAL.test(t)||ASSET_CRITICAL.test(t)||SECURITY_CRITICAL.test(t)) sev = 4;
+  else if(NUISANCE.test(t)) sev = 1;
   else { if(HIGH.test(t)) sev = Math.min(3, sev + 1); if(LOW.test(t)) sev = Math.max(1, sev - 1); }
   const priority = sev >= 4 ? "CRITICAL" : sev === 3 ? "HIGH" : sev === 2 ? "MEDIUM" : "LOW";
   const matched = (RULES.find(r => r.category === best.category)?.k ?? []).filter(k => termHit(nt,k)).slice(0, 5);

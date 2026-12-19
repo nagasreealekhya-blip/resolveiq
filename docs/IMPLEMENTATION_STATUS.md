@@ -350,7 +350,8 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 
 ## AI classifier severity rules (2026-12-19, verified)
 - The documented heuristic now recognises outage/scope language ("no internet", "all staff", "dirty shutdown", "disk is full"…), security-compromise events (malware, leaked credentials, stolen data, critical CVE, public bucket…) and business-critical asset failures (RAID, SMART, server room, power supply, POS…).
-- Re-ran the 304-case evaluation (`pnpm ai:eval`, floors pass): **CRITICAL recall 27.0% → 100% (37/37)**, precision 90.9% → 97.4%; priority exact **45.1% → 53.9%**, within one level **91.8% → 96.4%**, severe recall **65.4% → 75.9%**. Category metrics unchanged (70.1% accuracy, 71.5% macro F1).
+- A nuisance rule likewise covers single-user, non-blocking issues (cosmetic or degraded, user keeps working).
+- Re-ran the 304-case evaluation (`pnpm ai:eval`, floors pass): **CRITICAL recall 27.0% → 100% (37/37)**, precision 90.9% → 97.4%; **LOW recall 17.2% → 72.4%**; priority exact **45.1% → 62.8%**, within one level **91.8% → 97.7%**, severe recall **65.4% → 75.9%**. Category metrics unchanged (70.1% accuracy, 71.5% macro F1).
 - Full API suite **409 passed / 4 skipped**; report regenerated at `docs/performance/ai-eval-report.md`.
 
 ## Known limitations
