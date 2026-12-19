@@ -25,9 +25,9 @@ IT teams in mid-size organizations juggle incidents, service requests, assets, r
 Browser ── Next.js 15 (app router, React 19, TanStack Query)
             │  httpOnly cookie auth, /api/v1
             ▼
-NestJS 10 API ── PermissionsGuard (DB-reloaded claims) ── DTO validation
+NestJS 11 API ── PermissionsGuard (DB-reloaded claims) ── DTO validation
             │
-            ├── Prisma ── PostgreSQL 16 (32 models)
+            ├── Prisma ── PostgreSQL 16 (40 models)
             ├── Ollama (optional, timeout + schema-validated fallback)
             └── local storage/uploads (attachments, never public)
 ```
@@ -57,9 +57,11 @@ DTO allowlists on every write endpoint (mass-assignment closed), internal notes 
 | Docker fresh stack (migrate deploy → prod seed → login → restart persistence) | Verified |
 | Backup → restore into scratch DB | Verified (contents matched) |
 
+Current figures are maintained in `docs/PROJECT_GUIDE.md` and `docs/testing.md` (unit **409 passed / 4 skipped**, E2E **107 passed / 1 skipped** across Chromium/Firefox/WebKit, coverage thresholds met); the table above is the 2026-12-17 snapshot.
+
 ## Known limitations (stated plainly)
 
-Single-tenant only · Ollama live generation is slow on CPU (fallback-first by design) · analytics endpoint aggregates in memory (first optimisation target at larger data volumes) · in-memory rate limiting assumes one API instance · no full accessibility audit yet.
+Single-tenant only · Ollama live generation is slow on CPU (fallback-first by design) · no full manual accessibility audit yet · Redis failover behavior under a live outage is unverified.
 
 ## Demo walkthrough (5 minutes)
 

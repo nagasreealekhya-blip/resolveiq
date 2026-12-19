@@ -73,10 +73,10 @@ Demo logins after seed (development only):
 
 Run the suites:
 ```powershell
-corepack pnpm --filter @apps/api test           # 401 tests
+corepack pnpm --filter @apps/api test           # 409 passed, 4 opt-in DB tests skipped
 corepack pnpm --filter @apps/api build
 corepack pnpm --filter @apps/web build
-corepack pnpm --filter @apps/web exec playwright install chromium
+corepack pnpm --filter @apps/web exec playwright install chromium firefox webkit
 corepack pnpm --filter @apps/web exec playwright test --config ../../playwright.config.ts   # servers must be running
 ```
 

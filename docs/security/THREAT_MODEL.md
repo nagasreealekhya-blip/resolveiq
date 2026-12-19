@@ -37,11 +37,11 @@ deployment. Method: STRIDE over documented trust boundaries, checked against the
 | T7 | Stale privileges after demotion | Claims reloaded from DB (15s cache), epoch invalidation | Implemented, tested |
 | T8 | CSRF | SameSite=lax cookies + Origin check on mutations | Implemented, probed |
 | T9 | XSS | React escaping, CSP (enforced in production, report-only in development) | Implemented, CSP E2E under enforcement |
-| T10 | Malicious upload | MIME allow-list, 10 MB limit, random names, authorized download | Implemented; fuzzing pending |
+| T10 | Malicious upload | MIME allow-list, 10 MB limit, random names, authorized download | Implemented, fuzz-tested (`incident-upload.spec.ts`) |
 | T11 | SQL injection | Prisma parameterization; raw full-text query parameterized | Implemented, probed |
-| T12 | Prompt injection via incident text | Zod validation of output; AI never executes privileged operations | Partial: injection tests pending |
-| T13 | Secret leakage in repo/logs | `.env` gitignored, logs structured without secrets | Implemented; push protection not enabled |
-| T14 | Supply chain | Lockfile, audit gate in CI, Dependabot, 0 critical/high | Implemented; 4 moderate accepted |
+| T12 | Prompt injection via incident text | Zod validation of output; AI never executes privileged operations | Implemented, injection-tested (`ai-injection.spec.ts`) |
+| T13 | Secret leakage in repo/logs | `.env` gitignored, logs structured without secrets | Implemented; GitHub push protection not enabled |
+| T14 | Supply chain | Lockfile, audit gate in CI, Dependabot, 0 critical/high | Implemented; 1 dev-only moderate accepted |
 | T15 | Brute force of MFA codes | Attempt counter with exponential lockout | Implemented, tested |
 | T16 | Audit tampering / gaps | AuditService on sensitive actions; DB-only writers | Retention policy enforced (docs/retention.md); AuditLog never auto-deleted |
 
@@ -51,8 +51,6 @@ deployment. Method: STRIDE over documented trust boundaries, checked against the
 - Denial of service at network layer (deployment concern).
 
 ## Open actions
-1. Add prompt-injection regression tests and upload fuzzing.
-2. Enable GitHub secret scanning + push protection.
-3. Run ZAP baseline and an external review.
-4. Verify Redis failover behavior under a live outage.
-5. Define audit-log retention.
+1. Enable GitHub secret scanning + push protection.
+2. Independent penetration test / external review (ZAP baseline on the public web surface already run: 0 failures, 64 pass, 4 reviewed warnings).
+3. Verify Redis failover behavior under a live outage.

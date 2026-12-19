@@ -35,7 +35,7 @@ platform for that, with AI triage that degrades gracefully when the model is una
 - Open `docs/performance/ai-eval-report.md`: "AI quality is measured, not claimed" (304 labeled
   cases, per-class F1, confusion matrix, honest provider section).
 - Open `docs/audit/SECURITY_VALIDATION.md`: permission matrix, 22/22 security checks, ZAP baseline.
-- Terminal: `corepack pnpm --filter @apps/api test` → 401 tests pass.
+- Terminal: `corepack pnpm --filter @apps/api test` → 409 tests pass (4 opt-in DB tests skipped).
 - If tracing is on: make a login request and show the single trace with `prisma.User.findUnique`
   as a child span, then the matching `traceId` in the JSON log line.
 
