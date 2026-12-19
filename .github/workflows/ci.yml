@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       # pnpm version comes from package.json "packageManager" (pnpm@9.0.0) — do not duplicate here
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       # Fail the build on any high or critical advisory (moderates are tracked separately).
@@ -86,7 +86,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @resolveiq/shared build
