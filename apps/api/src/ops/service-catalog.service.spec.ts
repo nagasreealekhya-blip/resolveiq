@@ -1,0 +1,66 @@
+import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { ServiceCatalogService } from "./service-catalog.service";
+
+function setup(over: any = {}) {
+  const db: any = {
+    serviceCatalogItem: {
+      findMany: jest.fn(async () => []), count: jest.fn(async () => 0), findUnique: jest.fn(async () => null),
+      create: jest.fn(async ({ data }: any) => ({ id: "c1", ...data })), update: jest.fn(async ({ data }: any) => ({ id: "c1", ...data })),
+      ...(over.item || {}),
+    },
+    team: { findUnique: jest.fn(async () => null), ...(over.team || {}) },
+  };
+  const audit = { log: jest.fn(async () => {}) };
+  const actor: any = { sub: "a1", email: "a@x", roles: ["MANAGER"], permissions: ["catalog:manage"] };
+  return { s: new ServiceCatalogService(db, audit as any), db, audit, actor, req: { ip: "127.0.0.1" } as any };
+}
+
+describe("ServiceCatalogService behaviour", () => {
+  it("hides inactive items from non-managers", async () => {
+    const { s, db } = setup();
+    const employee: any = { sub: "e1", roles: ["EMPLOYEE"], permissions: ["catalog:read"] };
+    await s.list({ includeInactive: "true" } as any, employee);
+    expect(db.serviceCatalogItem.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: expect.objectContaining({ isActive: true }) }));
+  });
+  it("lets managers include inactive items and filters by category/search", async () => {
+    const { s, db, actor } = setup();
+    await s.list({ includeInactive: "true", category: "Hardware", search: "vpn" } as any, actor);
+    const arg = db.serviceCatalogItem.findMany.mock.calls[0][0];
+    expect(arg.where.isActive).toBeUndefined();
+    expect(arg.where.category).toBe("Hardware");
+    expect(arg.where.OR).toHaveLength(2);
+  });
+  it("rejects blank and duplicate names", async () => {
+    const { s, db, actor, req } = setup();
+    await expect(s.create({ name: " " } as any, actor, req)).rejects.toBeInstanceOf(BadRequestException);
+    expect(db.serviceCatalogItem.create).not.toHaveBeenCalled();
+    const dup = setup({ item: { findUnique: jest.fn(async () => ({ id: "x" })) } });
+    await expect(dup.s.create({ name: "Laptop" } as any, dup.actor, dup.req)).rejects.toThrow("name already exists");
+  });
+  it("rejects an unknown fulfillment team", async () => {
+    const { s, actor, req } = setup();
+    await expect(s.create({ name: "X", fulfillmentTeamId: "nope" } as any, actor, req)).rejects.toThrow("fulfillmentTeamId does not exist");
+  });
+  it("creates an item with defaults and audits it", async () => {
+    const { s, audit, actor, req } = setup();
+    const out: any = await s.create({ name: "Printer setup" } as any, actor, req);
+    expect(out).toMatchObject({ name: "Printer setup", category: "General", defaultPriority: "MEDIUM", isActive: true });
+    expect(audit.log).toHaveBeenCalledWith("a1", "CATALOG_ITEM_CREATED", "ServiceCatalogItem", "c1", { name: "Printer setup" }, req);
+  });
+  it("404s detail and update for a missing item", async () => {
+    const { s, actor, req } = setup();
+    await expect(s.get("missing")).rejects.toBeInstanceOf(NotFoundException);
+    await expect(s.update("missing", { name: "x" } as any, actor, req)).rejects.toBeInstanceOf(NotFoundException);
+  });
+  it("updates only allowlisted fields", async () => {
+    const { s, db, actor, req } = setup({ item: { findUnique: jest.fn(async ({ where }: any) => where.name ? null : ({ id: "c1", name: "Old" })) } });
+    await s.update("c1", { name: "New", hacker: "x", id: "evil" } as any, actor, req);
+    expect(db.serviceCatalogItem.update).toHaveBeenCalledWith(expect.objectContaining({ data: { name: "New" } }));
+  });
+  it("soft-deletes (retires) instead of destroying request history", async () => {
+    const { s, db, audit, actor, req } = setup({ item: { findUnique: jest.fn(async () => ({ id: "c1", name: "Old" })) } });
+    await expect(s.remove("c1", actor, req)).resolves.toEqual({ success: true });
+    expect(db.serviceCatalogItem.update).toHaveBeenCalledWith({ where: { id: "c1" }, data: { isActive: false } });
+    expect(audit.log).toHaveBeenCalledWith("a1", "CATALOG_ITEM_RETIRED", "ServiceCatalogItem", "c1", { name: "Old" }, req);
+  });
+});

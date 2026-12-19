@@ -360,6 +360,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 ## Three-browser E2E green in CI (2026-12-19, verified)
 - Run #115 (`d496c11`) is fully green: `build` (409 unit tests + coverage gate), `e2e` (the full Playwright Chromium/Firefox/WebKit matrix), and `docker` (both images built + Trivy HIGH/CRITICAL gate). The E2E failures in runs 107-112 were two locators that the accessible-name improvements had made ambiguous; both were fixed and verified locally before the green run.
 
+## Service-catalog extraction + controller/Prisma ratchet (2026-12-19, verified)
+- `ServiceCatalogController` (12 inline DB calls) now delegates to `ServiceCatalogService`; the permission-metadata spec stays on the controller and the behaviour tests moved to the service spec.
+- `architecture.spec.ts` gained a ratchet rule: controllers may not call `this.db` unless listed in an explicit debt ledger (10 remaining after this extraction). A new controller fails immediately; the ledger can only shrink.
+- API build OK; service-catalog + architecture specs **14/14**.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
