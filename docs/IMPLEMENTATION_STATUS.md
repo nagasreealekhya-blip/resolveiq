@@ -357,6 +357,9 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 ## Notifications service extraction (2026-12-19, verified)
 - `NotificationsController` (18 lines, 7 DB calls) now delegates to `NotificationsService` (list, unread count, mark read/all, preferences, delete); the module provides it and the spec targets the service (2 preference tests). API build OK; misc + architecture specs **16/16**.
 
+## Three-browser E2E green in CI (2026-12-19, verified)
+- Run #115 (`d496c11`) is fully green: `build` (409 unit tests + coverage gate), `e2e` (the full Playwright Chromium/Firefox/WebKit matrix), and `docker` (both images built + Trivy HIGH/CRITICAL gate). The E2E failures in runs 107-112 were two locators that the accessible-name improvements had made ambiguous; both were fixed and verified locally before the green run.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
