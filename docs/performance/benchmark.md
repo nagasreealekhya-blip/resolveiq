@@ -81,3 +81,18 @@ single-machine measurement, not a capacity promise.
   identical content. Local filesystem storage remains the default.
 - Backup/restore: `pg_dump` custom format ? `pg_restore` into a scratch DB ? 80 incidents and
   41 users match the source exactly.
+
+## SLA compliance: SQL aggregate vs row transfer (2026-12-19)
+
+`SlaService.compliance()` used to load every resolved incident with a deadline into Node and
+filter there. It now runs one aggregate. Measured against the existing `resolveiq_perf`
+database (100,000 incidents; 31,818 resolved with a deadline) with the Prisma client in-process
+on this Windows host, five runs after warm-up:
+
+| Approach | Rows transferred | Median | Runs (ms) |
+|---|---|---|---|
+| `findMany` + JS filter (old) | 31,818 | 230.8 ms | 226.9, 230.8, 234.6, 240.6, 221.0 |
+| SQL aggregate (new) | 1 | 16.6 ms | 16.6, 20.4, 16.4, 18.1, 16.0 |
+
+Both return identical counts (31,818 due, 30,592 within deadline → 96.15%). About 14x faster,
+and the row transfer is gone; the gap grows with the number of resolved incidents.
