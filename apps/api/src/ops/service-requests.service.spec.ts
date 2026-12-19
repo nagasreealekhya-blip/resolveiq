@@ -10,7 +10,7 @@ function setup(opts: { approver?: any; pending?: number } = {}) {
     user: { findFirst: jest.fn(async () => opts.approver ?? null) },
     $transaction: jest.fn(async (fn: any) => fn(tx)),
   };
-  return { svc: new ServiceRequestsService(db), db, tx };
+  return { svc: new ServiceRequestsService(db, { log: jest.fn() } as any, { create: jest.fn() } as any), db, tx };
 }
 
 describe("ServiceRequestsService", () => {

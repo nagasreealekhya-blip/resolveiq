@@ -52,7 +52,6 @@ describe("architecture dependency rules", () => {
     const ALLOWED = new Set([
       "ai/ai.controller.ts",
       "auth/auth.controller.ts",
-      "ops/service-requests.controller.ts",
     ]);
     const offenders = sources
       .filter(f => f.endsWith(".controller.ts"))
