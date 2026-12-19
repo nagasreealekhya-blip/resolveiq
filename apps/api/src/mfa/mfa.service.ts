@@ -1,6 +1,8 @@
 import { BadRequestException, HttpException, HttpStatus, Injectable, UnauthorizedException } from "@nestjs/common";
 import * as crypto from "crypto";
+import * as bcrypt from "bcryptjs";
 import { PrismaService } from "../prisma.service";
+import { invalidateClaimsCache } from "../common/auth";
 import { MfaCryptoService } from "./mfa-crypto.service";
 import { base32Decode, generateSecret, verifyTotp } from "./totp";
 
@@ -18,6 +20,18 @@ export function generateRecoveryCodes(n = RECOVERY_CODE_COUNT): string[] {
 
 @Injectable() export class MfaService {
   constructor(private db: PrismaService, private crypto: MfaCryptoService) {}
+
+  /** Re-authentication for MFA lifecycle changes: the caller must prove the account password. */
+  async checkPassword(userId: string, password: string) {
+    const u = await this.db.user.findUnique({ where: { id: userId }, select: { passwordHash: true } });
+    if (!u || !(await bcrypt.compare(password, u.passwordHash))) throw new BadRequestException("Invalid password");
+  }
+
+  /** Any MFA lifecycle change revokes existing sessions; the current access token expires naturally. */
+  async revokeSessions(userId: string) {
+    await this.db.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+    invalidateClaimsCache(userId);
+  }
 
   private provisioningUri(secret: string, email: string) {
     return `otpauth://totp/${encodeURIComponent("ResolveIQ:" + email)}?secret=${secret}&issuer=ResolveIQ&algorithm=SHA1&digits=6&period=30`;

@@ -1,5 +1,4 @@
 import { BadRequestException } from "@nestjs/common";
-import * as bcrypt from "bcryptjs";
 import { MfaController } from "./mfa.controller";
 import { verifyStepUp } from "../common/step-up";
 
@@ -8,10 +7,11 @@ const u = { sub: "u1", email: "u1@example.com", roles: ["AGENT"], permissions: [
 const req = { ip: "127.0.0.1", headers: { "user-agent": "jest" } };
 
 async function setup(opts: { mfaEnabled?: boolean } = {}) {
-  const passwordHash = await bcrypt.hash("pw", 4); // low cost: same compare path, fast under CI load
-  const db: any = { user: { findUnique: jest.fn(async () => ({ passwordHash })) }, refreshToken: { updateMany: jest.fn(async () => ({ count: 1 })) } };
+  const db: any = { refreshToken: { updateMany: jest.fn(async () => ({ count: 1 })) } };
   const audit = { log: jest.fn(async () => {}) };
   const mfa: any = {
+    checkPassword: jest.fn(async (_id: string, pw: string) => { if (pw !== "pw") throw new BadRequestException("Invalid password"); }),
+    revokeSessions: jest.fn(async () => { await db.refreshToken.updateMany({ where: { userId: "u1", revokedAt: null }, data: { revokedAt: new Date() } }); }),
     status: jest.fn(async () => ({ enabled: !!opts.mfaEnabled })),
     enroll: jest.fn(async () => ({ otpauthUri: "otpauth://totp/x?secret=ABC" })),
     activate: jest.fn(async () => ({ recoveryCodes: ["A"] })),
@@ -19,7 +19,7 @@ async function setup(opts: { mfaEnabled?: boolean } = {}) {
     disable: jest.fn(async () => {}),
     regenerateRecoveryCodes: jest.fn(async () => ({ recoveryCodes: ["B"] })),
   };
-  return { c: new MfaController(db, audit as any, mfa), db, audit, mfa };
+  return { c: new MfaController(mfa, audit as any), db, audit, mfa };
 }
 
 describe("MfaController", () => {
