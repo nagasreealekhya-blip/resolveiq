@@ -52,4 +52,51 @@ describe("SlaScheduler.tick", () => {
     await s.tick();
     expect(tx.sLAEvent.create).not.toHaveBeenCalled();
   });
+
+  it("queries only unbreached incidents, oldest deadline first, within the batch limit", async () => {
+    const { s, tx } = setup();
+    await s.tick();
+    expect(tx.incident.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ slaEvents: { none: { type: "RESOLUTION_BREACH" } } }),
+      orderBy: [{ resolutionDueAt: "asc" }, { id: "asc" }],
+      take: 50,
+    }));
+  });
+
+  it("eventually records exactly one breach for every overdue incident across ticks (no starvation)", async () => {
+    const base = Date.now();
+    const rows = Array.from({ length: 120 }, (_, i) => ({
+      id: `i${String(i).padStart(3, "0")}`, title: `inc ${i}`, slaPolicyId: null, assigneeId: null,
+      resolutionDueAt: new Date(base + i * 1000), breached: i < 60,
+    }));
+    const created: string[] = [];
+    const tx: any = {
+      $queryRaw: jest.fn(async () => [{ locked: true }]),
+      incident: {
+        // Mirrors the production query: honour the slaEvents filter and the ordering it is given.
+        findMany: jest.fn(async ({ where, orderBy, take }: any) => {
+          let out = rows.filter(r => !(where?.slaEvents?.none?.type === "RESOLUTION_BREACH" && r.breached));
+          for (const o of [...(orderBy || [])].reverse()) {
+            const [key, dir] = Object.entries(o)[0] as [string, string];
+            out.sort((a: any, b: any) => {
+              const av = key === "resolutionDueAt" ? a[key].getTime() : a[key];
+              const bv = key === "resolutionDueAt" ? b[key].getTime() : b[key];
+              return (av < bv ? -1 : av > bv ? 1 : 0) * (dir === "desc" ? -1 : 1);
+            });
+          }
+          return out.slice(0, take);
+        }),
+      },
+      sLAEvent: {
+        findFirst: jest.fn(async ({ where: { incidentId } }: any) => rows.find(r => r.id === incidentId)?.breached ? { id: "e" } : null),
+        create: jest.fn(async ({ data: { incidentId } }: any) => { rows.find(r => r.id === incidentId)!.breached = true; created.push(incidentId); return {}; }),
+      },
+    };
+    const db: any = { $transaction: jest.fn(async (fn: any) => fn(tx)) };
+    const s = new SlaScheduler(db, { create: jest.fn(async () => ({})) } as any);
+    for (let i = 0; i < 5; i++) await s.tick();
+    expect(created).toHaveLength(60);
+    expect(new Set(created).size).toBe(60);
+    expect(rows.every(r => r.breached)).toBe(true);
+  });
 });

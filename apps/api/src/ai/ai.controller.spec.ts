@@ -61,6 +61,18 @@ describe("AiController prediction history scoping", () => {
   });
 });
 
+describe("AiController trends", () => {
+  it("applies the soft-delete filter to counts and category aggregation alike", async () => {
+    const incident = { count: jest.fn(async () => 4), groupBy: jest.fn(async () => [{ categoryId: "c1", _count: 4 }]) };
+    const { c, db } = setup({ incident });
+    const out: any = await c.trends();
+    expect(db.incident.count.mock.calls[0][0].where.deletedAt).toBeNull();
+    expect(db.incident.count.mock.calls[1][0].where.deletedAt).toBeNull();
+    expect(db.incident.groupBy.mock.calls[0][0].where).toMatchObject({ deletedAt: null });
+    expect(out.last30Days).toBe(4);
+  });
+});
+
 describe("AiController feedback (accept/reject outcomes)", () => {
   it("records ACCEPTED and REJECTED for the prediction owner", async () => {
     const { c, db } = setup();

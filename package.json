@@ -16,7 +16,7 @@
   },
   "keywords": ["it-service-management","incident-resolution","ai-powered","nextjs","nestjs"],
   "license": "MIT",
-  "engines": { "node": ">=18.0.0" },
+  "engines": { "node": ">=20.0.0" },
   "packageManager": "pnpm@9.0.0",
   "devDependencies": { "@prisma/client": "^5.22.0", "prisma": "^5.22.0" },
   "pnpm": {

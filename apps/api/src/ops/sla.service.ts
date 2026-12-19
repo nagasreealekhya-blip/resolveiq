@@ -33,9 +33,13 @@ export class SlaService {
     return paged(data, total, page, limit);
   }
   async compliance() {
-    const due = await this.db.incident.count({ where: { resolutionDueAt: { not: null }, deletedAt: null, resolvedAt: { not: null } } });
-    const all = await this.db.incident.findMany({ where: { resolutionDueAt: { not: null }, resolvedAt: { not: null }, deletedAt: null }, select: { resolvedAt: true, resolutionDueAt: true } });
-    const ok = all.filter(i => i.resolvedAt && i.resolutionDueAt && i.resolvedAt <= i.resolutionDueAt).length;
+    // Aggregate in the database instead of streaming every resolved incident into Node.
+    const [row] = await this.db.$queryRaw<{ due: bigint; ok: bigint }[]>`
+      SELECT count(*) AS due,
+             count(*) FILTER (WHERE "resolvedAt" <= "resolutionDueAt") AS ok
+      FROM "Incident"
+      WHERE "resolutionDueAt" IS NOT NULL AND "resolvedAt" IS NOT NULL AND "deletedAt" IS NULL`;
+    const due = Number(row?.due ?? 0), ok = Number(row?.ok ?? 0);
     return { resolvedWithDeadline: due, withinDeadline: ok, compliance: due ? +(ok / due * 100).toFixed(2) : 100 };
   }
 

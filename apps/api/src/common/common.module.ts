@@ -23,7 +23,13 @@ import { metrics } from "./metrics";
         // so it is safe with a connection pool and works for one or many instances.
         const lock=await tx.$queryRaw<any[]>`SELECT pg_try_advisory_xact_lock(${SlaScheduler.LOCK_KEY}) AS locked`;
         if(!lock?.[0]?.locked) return 0;
-        const overdue=await tx.incident.findMany({where:{deletedAt:null,resolvedAt:null,closedAt:null,resolutionDueAt:{lt:now}},take:50});
+        // Only incidents without a resolution-breach event, oldest deadline first: the
+        // batch limit can then never starve later incidents (each processed row drops out).
+        const overdue=await tx.incident.findMany({
+          where:{deletedAt:null,resolvedAt:null,closedAt:null,resolutionDueAt:{lt:now},slaEvents:{none:{type:"RESOLUTION_BREACH"}}},
+          orderBy:[{resolutionDueAt:"asc"},{id:"asc"}],
+          take:50,
+        });
         let n=0;
         for(const inc of overdue){
           const exists=await tx.sLAEvent.findFirst({where:{incidentId:inc.id,type:"RESOLUTION_BREACH"}});

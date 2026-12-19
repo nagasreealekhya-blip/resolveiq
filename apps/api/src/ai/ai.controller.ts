@@ -32,7 +32,7 @@ import { assertAccess } from "../incidents/incident-access";
     const since=new Date(Date.now()-30*864e5);
     const recent=await this.db.incident.count({where:{createdAt:{gte:since},deletedAt:null}});
     const prev=await this.db.incident.count({where:{createdAt:{gte:new Date(since.getTime()-30*864e5),lt:since},deletedAt:null}});
-    const byCat=await this.db.incident.groupBy({by:["categoryId"],where:{createdAt:{gte:since}},_count:true});
+    const byCat=await this.db.incident.groupBy({by:["categoryId"],where:{createdAt:{gte:since},deletedAt:null},_count:true});
     return {last30Days:recent,previous30Days:prev,change:prev?+(((recent-prev)/prev)*100).toFixed(1):null,byCategory:byCat,
       summary:`Incidents ${recent} in last 30d vs ${prev} prior (${prev?(((recent-prev)/prev)*100).toFixed(1)+"%": "n/a"}). Review top categories in dashboard.`,aiGenerated:false,source:"rule-based"};
   }

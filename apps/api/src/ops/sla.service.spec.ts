@@ -16,13 +16,10 @@ function setup(over: any = {}) {
       findUnique: jest.fn(async () => ({ id: "pol1", responseMinutes: 60, resolutionMinutes: 480, businessHoursOnly: false })),
     },
     sLAEvent: { findMany: jest.fn(async () => [{ id: "e1" }]), count: jest.fn(async () => 1) },
+    $queryRaw: jest.fn(async () => [{ due: 3n, ok: 2n }]),
     incident: {
       count: jest.fn(async () => 3),
-      findMany: jest.fn(async () => [
-        { resolvedAt: new Date(1000), resolutionDueAt: new Date(2000) },
-        { resolvedAt: new Date(3000), resolutionDueAt: new Date(2000) },
-        { resolvedAt: new Date(500), resolutionDueAt: new Date(2000) },
-      ]),
+      findMany: jest.fn(async () => []),
       findUnique: jest.fn(async () => ({ id: "inc1", slaPolicyId: "pol1", createdAt: new Date("2026-01-07T10:00:00") })),
       update: jest.fn(async ({ data }: any) => ({ id: "inc1", ...data })),
     },
@@ -61,11 +58,13 @@ describe("SlaService policies", () => {
     expect(db.sLAEvent.findMany.mock.calls[0][0].where.type.in).toEqual(["RESPONSE_BREACH", "RESOLUTION_BREACH"]);
     expect(out.meta.total).toBe(1);
   });
-  it("compliance computes within-deadline percentage and defaults to 100 with no data", async () => {
-    const { svc } = setup();
+  it("compliance aggregates within-deadline counts in SQL and defaults to 100 with no data", async () => {
+    const { svc, db } = setup();
     await expect(svc.compliance()).resolves.toEqual({ resolvedWithDeadline: 3, withinDeadline: 2, compliance: 66.67 });
-    const { svc: s2 } = setup({ incident: { count: jest.fn(async () => 0), findMany: jest.fn(async () => []) } });
-    await expect(s2.compliance()).resolves.toMatchObject({ compliance: 100 });
+    expect(db.$queryRaw).toHaveBeenCalled();
+    expect(db.incident.findMany).not.toHaveBeenCalled();
+    const { svc: s2 } = setup({ $queryRaw: jest.fn(async () => [{ due: 0n, ok: 0n }]) });
+    await expect(s2.compliance()).resolves.toMatchObject({ resolvedWithDeadline: 0, withinDeadline: 0, compliance: 100 });
   });
 });
 

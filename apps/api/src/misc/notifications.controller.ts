@@ -11,7 +11,7 @@ import { UpdateNotificationPrefsDto } from "../common/dtos";
   @Get("unread-count") @Permissions("notifications:read") async count(@CurrentUser() u:JwtUser){ return {unread:await this.db.notification.count({where:{userId:u.sub,isRead:false}})}; }
   @Patch(":id/read") @Permissions("notifications:read") async read(@Param("id") id:string,@CurrentUser() u:JwtUser){ return this.db.notification.updateMany({where:{id,userId:u.sub},data:{isRead:true,readAt:new Date()}}); }
   @Patch("read-all") @Permissions("notifications:read") async readAll(@CurrentUser() u:JwtUser){ await this.db.notification.updateMany({where:{userId:u.sub,isRead:false},data:{isRead:true,readAt:new Date()}}); return {success:true}; }
-  @Get("preferences") @Permissions("notifications:read") async prefs(@CurrentUser() u:JwtUser){ return this.db.notificationPreference.findUnique({where:{userId:u.sub}}) || {userId:u.sub,inApp:true,email:false}; }
+  @Get("preferences") @Permissions("notifications:read") async prefs(@CurrentUser() u:JwtUser){ const preference=await this.db.notificationPreference.findUnique({where:{userId:u.sub}}); return preference ?? {userId:u.sub,inApp:true,email:false}; }
   @Patch("preferences") @Permissions("notifications:read")
   async updatePrefs(@Body() dto:UpdateNotificationPrefsDto,@CurrentUser() u:JwtUser){ return this.db.notificationPreference.upsert({where:{userId:u.sub},update:{inApp:dto.inApp,email:dto.email,preferences:dto.preferences},create:{userId:u.sub,inApp:dto.inApp!==false,email:!!dto.email,preferences:dto.preferences}}); }
   @Delete(":id") @Permissions("notifications:read") async remove(@Param("id") id:string,@CurrentUser() u:JwtUser){ await this.db.notification.deleteMany({where:{id,userId:u.sub}}); return {success:true}; }
