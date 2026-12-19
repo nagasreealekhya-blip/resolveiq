@@ -52,7 +52,6 @@ describe("architecture dependency rules", () => {
     const ALLOWED = new Set([
       "ai/ai.controller.ts",
       "auth/auth.controller.ts",
-      "domain/infrastructure.controller.ts",
       "mfa/mfa.controller.ts",
       "ops/service-requests.controller.ts",
     ]);
