@@ -2,9 +2,13 @@ import { BadRequestException, HttpException, HttpStatus, Injectable, Unauthorize
 import * as bcrypt from "bcryptjs";
 import * as crypto from "crypto";
 import { PrismaService } from "../prisma.service";
-import { AuditService, durationMs } from "../common/helpers";
-import { signAccess } from "../common/auth";
+import { AuditService, durationMs, pagination, paged } from "../common/helpers";
+import { signAccess, JwtUser } from "../common/auth";
 import { EmailService, Templates, smtpConfigured } from "../common/email.service";
+import { MfaService } from "../mfa/mfa.service";
+import { signMfaChallenge, verifyMfaChallenge } from "../mfa/mfa-challenge";
+import { VerifyMfaDto } from "../mfa/dto";
+import { LoginDto, ProfileDto, RegisterDto } from "./dto";
 
 /** Refresh/reset tokens are stored hashed (SHA-256); they are 48+ random bytes, so no password KDF is needed. */
 export const hashToken = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
@@ -17,7 +21,7 @@ const refreshMaxAge = () => Math.max(1, parseInt(process.env.REFRESH_TOKEN_DAYS 
   /** Per-account brute-force window, complementary to the IP rate limiter. */
   static readonly LOGIN_WINDOW_MS = 15 * 60_000;
   static readonly MAX_FAILED_LOGINS = 10;
-  constructor(private db: PrismaService, private audit: AuditService, private email: EmailService) {}
+  constructor(private db: PrismaService, private audit: AuditService, private email: EmailService, private mfa: MfaService) {}
 
   /**
    * Rejects further attempts for an account with too many recent failures. The message is
@@ -123,5 +127,68 @@ const refreshMaxAge = () => Math.max(1, parseInt(process.env.REFRESH_TOKEN_DAYS 
     await this.db.user.update({ where: { id: userId }, data: { passwordHash: await bcrypt.hash(newPassword, 10) } });
     await this.audit.log(userId, "PASSWORD_CHANGED", "User", userId, null, req);
     return { success: true };
+  }
+
+  async register(dto: RegisterDto, res: any, req: any) {
+    if (await this.db.user.findUnique({ where: { email: dto.email } })) throw new BadRequestException("Email already registered");
+    const role = await this.db.role.findUniqueOrThrow({ where: { name: "EMPLOYEE" } });
+    const user = await this.db.user.create({ data: { email: dto.email, firstName: dto.firstName, lastName: dto.lastName, phone: dto.phone, passwordHash: await bcrypt.hash(dto.password, 10), userRoles: { create: { roleId: role.id } } } });
+    await this.audit.log(user.id, "USER_REGISTERED", "User", user.id, null, req);
+    const full = await this.loadUser(user.id); await this.issue(full, res);
+    return { user: full };
+  }
+
+  async login(dto: LoginDto, res: any, req: any) {
+    await this.assertLoginAllowed(dto.email);
+    const user = await this.db.user.findUnique({ where: { email: dto.email } });
+    const ok = user && user.deletedAt === null && user.isActive && await bcrypt.compare(dto.password, user.passwordHash);
+    await this.db.loginHistory.create({ data: { userId: user?.id, email: dto.email, success: !!ok, ipAddress: req.ip, userAgent: req.headers["user-agent"] } }).catch(() => {});
+    if (!ok) { await this.audit.log(user?.id || null, "LOGIN_FAILED", "User", user?.id, { email: dto.email }, req); throw new UnauthorizedException("Invalid credentials"); }
+    // Password accepted but a second factor is required: no session cookies are issued yet.
+    const mfa = await this.mfa.status(user!.id);
+    if (mfa.enabled) { await this.audit.log(user!.id, "MFA_CHALLENGE_ISSUED", "User", user!.id, null, req); return { mfaRequired: true, challengeToken: signMfaChallenge(user!.id) }; }
+    await this.db.user.update({ where: { id: user!.id }, data: { lastLoginAt: new Date() } });
+    await this.audit.log(user!.id, "LOGIN", "User", user!.id, null, req);
+    const full = await this.loadUser(user!.id); await this.issue(full, res);
+    return { user: full };
+  }
+
+  async verifyMfa(dto: VerifyMfaDto, res: any, req: any) {
+    // The challenge token only proves the password step; it is not an access token (JwtAuthGuard rejects it).
+    const { sub } = verifyMfaChallenge(dto.challengeToken);
+    if (dto.recoveryCode) await this.mfa.consumeRecoveryCode(sub, dto.recoveryCode);
+    else if (dto.code) await this.mfa.verify(sub, dto.code);
+    else throw new BadRequestException("code or recoveryCode required");
+    const full = await this.loadUser(sub); if (!full) throw new UnauthorizedException("Account not found");
+    // A recovery-code login invalidates every other session before issuing this one.
+    if (dto.recoveryCode) await this.db.refreshToken.updateMany({ where: { userId: sub, revokedAt: null }, data: { revokedAt: new Date() } });
+    await this.db.user.update({ where: { id: sub }, data: { lastLoginAt: new Date() } });
+    await this.issue(full, res);
+    await this.audit.log(sub, dto.recoveryCode ? "MFA_RECOVERY_LOGIN" : "MFA_LOGIN", "User", sub, null, req);
+    return { user: full };
+  }
+
+  async logout(req: any, res: any, u: JwtUser) {
+    const raw = req.cookies?.refresh_token;
+    if (raw) await this.db.refreshToken.updateMany({ where: { tokenHash: hashToken(raw) }, data: { revokedAt: new Date() } });
+    res.clearCookie("access_token"); res.clearCookie("refresh_token");
+    await this.audit.log(u.sub, "LOGOUT", "User", u.sub, null, req);
+    return { success: true };
+  }
+
+  async profile(u: JwtUser, dto: ProfileDto) {
+    const { passwordHash, ...safe } = await this.db.user.update({ where: { id: u.sub }, data: dto }) as any;
+    return { ...safe, roles: u.roles };
+  }
+
+  async sessions(u: JwtUser, q: any) {
+    const p = pagination(q); const where = { userId: u.sub, revokedAt: null, expiresAt: { gt: new Date() } };
+    const [data, total] = await Promise.all([this.db.refreshToken.findMany({ where, skip: p.skip, take: p.take, orderBy: { createdAt: "desc" }, select: { id: true, createdAt: true, expiresAt: true, device: true } }), this.db.refreshToken.count({ where })]);
+    return paged(data, total, p.page, p.limit);
+  }
+
+  async revokeAll(u: JwtUser, req: any) {
+    await this.db.refreshToken.updateMany({ where: { userId: u.sub, revokedAt: null }, data: { revokedAt: new Date() } });
+    await this.audit.log(u.sub, "SESSIONS_REVOKED", "User", u.sub, null, req); return { success: true };
   }
 }

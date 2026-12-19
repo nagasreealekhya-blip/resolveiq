@@ -49,9 +49,7 @@ describe("architecture dependency rules", () => {
   it("controllers delegate to services instead of querying Prisma directly", () => {
     // Ratchet: this is the remaining debt ledger. Extract one controller, remove it here.
     // A new controller that calls this.db fails immediately.
-    const ALLOWED = new Set([
-      "auth/auth.controller.ts",
-    ]);
+    const ALLOWED = new Set<string>([]);
     const offenders = sources
       .filter(f => f.endsWith(".controller.ts"))
       .filter(f => /this\.db\./.test(read(f)))

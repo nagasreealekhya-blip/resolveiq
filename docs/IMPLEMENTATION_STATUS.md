@@ -366,8 +366,8 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - API build OK; service-catalog + architecture specs **14/14**.
 
 ## Architecture completion: controller/Prisma ratchet (2026-12-19, verified)
-- Every controller except `auth` now delegates to a service: notifications, problems, service-catalog, categories, priorities, permissions, audit-log reads, infrastructure, service-request flows, AI endpoints and MFA guards were extracted, each with a spec.
-- `architecture.spec.ts` fails if a controller outside the ledger calls `this.db`; the ledger now holds only `auth.controller.ts`, kept deliberately because it is the most security-sensitive flow.
+- Every controller now delegates to a service: notifications, problems, service-catalog, categories, priorities, permissions, audit-log reads, infrastructure, service-request flows, AI endpoints and MFA guards were extracted, and finally the auth flows (register, login, MFA verify, logout, profile, sessions) moved into `AuthService`.
+- `architecture.spec.ts` fails if any controller calls `this.db`; the allowlist is now **empty**.
 - Each extraction was built and tested locally before push; CI runs #120, #123 and #124 were green.
 
 ## Known limitations

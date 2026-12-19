@@ -13,7 +13,7 @@ evidence. Status values: `DONE`, `IN PROGRESS`, `BLOCKED` (needs an external inp
 
 ## 1. Architecture and design
 Criteria: every module is controller → service; one API envelope; OpenAPI artifact published.
-- [x] Extract services for all named modules — incidents, SLA+KB, assets/risks, users (2026-12-18), then notifications, problems, service-catalog, categories, priorities, permissions, audit-log reads, infrastructure, service-request flows, AI endpoints and MFA guards (2026-12-19). `architecture.spec.ts` enforces the rule with an explicit ledger; only `auth.controller.ts` remains, as a documented security exception
+- [x] Extract services for all named modules — incidents, SLA+KB, assets/risks, users (2026-12-18), then notifications, problems, service-catalog, categories, priorities, permissions, audit-log reads, infrastructure, service-request flows, AI endpoints and MFA guards (2026-12-19). `architecture.spec.ts` enforces the rule with an explicit ledger that is now empty (auth flows moved into `AuthService`)
 - [x] Standardize list responses to `{data, meta}` across all endpoints (2026-12-18: permissions/roles/teams/categories/priorities/SLA policies+holidays/KB categories/AI predictions/auth sessions/incidents-related converted + web consumers updated)
 - [x] Publish generated `openapi.json` as a CI artifact (committed `docs/openapi.json`, CI regenerates + drift-checks + uploads; 95 paths)
 - [x] Remove `packages/config` (empty stub deleted 2026-12-18; Dockerfiles/lockfile updated)

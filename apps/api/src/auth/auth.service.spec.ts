@@ -31,7 +31,8 @@ function setup(opts: { user?: any; stored?: any } = {}) {
   };
   const audit = { log: jest.fn(async () => {}) };
   const email = { sendTemplate: jest.fn(async () => ({ sent: true })) };
-  return { svc: new AuthService(db, audit as any, email as any), db, audit, email, res };
+  const mfa = { status: jest.fn(async () => ({ enabled: false })), verify: jest.fn(async () => true), consumeRecoveryCode: jest.fn(async () => true) };
+  return { svc: new AuthService(db, audit as any, email as any, mfa as any), db, audit, email, mfa, res };
 }
 
 describe("AuthService", () => {
