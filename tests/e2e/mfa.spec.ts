@@ -1,5 +1,6 @@
 import { test, expect, Page } from "@playwright/test";
 import crypto from "crypto";
+import { waitForApp } from "./helpers";
 
 /**
  * MFA end-to-end: admin creates a throwaway user -> user enrolls TOTP in Settings ->
@@ -29,6 +30,7 @@ const counterNow = () => Math.floor(Date.now() / 1000 / 30);
 
 async function login(page: Page, email: string, password: string) {
   await page.goto("/login");
+  await waitForApp(page);
   await page.getByLabel(/email/i).fill(email);
   await page.getByLabel(/password/i).fill(password);
   await page.getByRole("button", { name: /sign in/i }).click();

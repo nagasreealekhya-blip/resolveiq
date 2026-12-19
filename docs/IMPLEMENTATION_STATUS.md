@@ -319,6 +319,21 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - The guarded row write and its history rows now run in one `$transaction` (`IncidentsService.tx()`); notifications and `AuditService.log` stay after commit by the same rule used elsewhere. The P2025→409 mapping still happens outside the transaction, so a lost race has no side effects.
 - Tests: 3 new in `incidents/incidents.service.spec.ts` (tx ordering begin→update→history→commit; history failure rejects and skips audit; assign/status/escalate each transactional). Full suite **404/404** (47 suites + 1 skipped, 4 opt-in DB tests skipped), coverage thresholds met (exit 0); API build OK; live probes re-run (smoke, security-checks 22/22, idempotency, version).
 
+## Review remediation: backend correctness + CI config (2026-12-19, verified)
+- **SLA sweep starvation:** the breach query now filters `slaEvents: { none: { type: "RESOLUTION_BREACH" } }` and orders by `resolutionDueAt, id`, so the `take: 50` batch can never re-read the same incidents forever. The advisory-lock transaction is unchanged. Tests: query shape + a 120-incident multi-tick simulation asserting exactly one breach per incident.
+- **Notification preferences:** the fallback now applies to the awaited row (`await findUnique(...) ?? default`) instead of the always-truthy Promise. New spec: stored row and default row.
+- **AI trends:** the category aggregation now also filters `deletedAt: null`, matching the 30-day counts. Spec asserts the filter on both counts and the groupBy.
+- **SLA compliance:** computed with one SQL aggregate (`count(*) FILTER`) instead of loading every resolved incident into Node. Spec asserts the raw query is used and `findMany` is not.
+- **CI config:** the E2E job installs `chromium firefox webkit` (the three configured Playwright projects); root `engines.node` corrected to `>=20`.
+- Verified locally: full API suite **409 passed / 4 skipped** (48 suites passed + 1 skipped), coverage thresholds met on Node 24 and Node 22 (`test:coverage` exit 0; statements 88.82, branches 74.64, functions 80.58, lines 93.36); API build OK. Playwright E2E not run here. GitHub run #89's coverage-step log is admin-only; the failure was not reproducible locally and needs a CI re-run.
+
+## Cross-browser E2E matrix (Milestone 1, 2026-12-19, verified)
+- Playwright now runs **Chromium + Firefox + WebKit** (`playwright.config.ts` projects; CI already installs all three). Full suite serial: **107 passed, 1 skipped, 0 failed** in 6.4 min against API :4000 + web :3000.
+- Root cause of the initial 24 WebKit failures (60s timeouts): WebKit hydrates several seconds after `load` on this host and clicks before hydration are silently dropped. Fixed with a `data-hydrated` marker set in `Providers` and a shared `tests/e2e/helpers.ts` that waits for it (no arbitrary sleeps).
+- New `tests/e2e/workflows.spec.ts` (8 scenarios): admin SLA/roles/teams/audit-log pages, notifications, profile + active sessions, analytics/scorecards, problem/change registers, incident status/priority filters, public auth forms, logout. It caught a real a11y bug: unassociated labels on `/forgot-password` and `/reset-password` (fixed with `htmlFor`/`id`; both pages added to the axe scan).
+- One documented skip: WebKit does not Tab to links by default (Safari convention unless Full Keyboard Access is enabled); the link-navigation keyboard test runs on Chromium/Firefox.
+- Tracker for the remaining 10/10 program milestones: `docs/MILESTONES_10_10.md`.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

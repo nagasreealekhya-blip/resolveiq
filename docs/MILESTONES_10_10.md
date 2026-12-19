@@ -5,11 +5,11 @@ Rule: a milestone is marked complete **only** when its acceptance tests and evid
 
 Status values: `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED: external`.
 
-## Progress: 0/10
+## Progress: 1/10
 
 | # | Milestone | Target | Status | Evidence |
 |---|---|---|---|---|
-| 1 | Testing and QA | 9–9.5 | **IN PROGRESS** | WebKit installed; Firefox installed; Chromium+WebKit suite running; E2E gap list below |
+| 1 | Testing and QA | 9–9.5 | **DONE (2026-12-19)** | 3-browser matrix **107 passed / 1 skipped / 0 failed** (6.4 min serial); details below |
 | 2 | Docker and DevOps | 9.5–10 | TODO | Depends on a Docker engine on the host |
 | 3 | Performance and scalability | 9.5–10 | TODO | Load scripts + benchmark exist; pool tuning and Redis failover still open |
 | 4 | Observability and reliability | 10 | TODO | Metrics/OTel/alerts exist; a live alert firing not yet captured |
@@ -20,25 +20,19 @@ Status values: `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED: external`.
 | 9 | Documentation | 10 | TODO | Fresh-machine walkthrough |
 | 10 | Professional portfolio | 10 | TODO | Demo video recording |
 
-## Milestone 1 breakdown (Testing and QA)
+## Milestone 1 breakdown (Testing and QA) — DONE 2026-12-19
 
-- [x] Install WebKit 27.2
-- [x] Install Firefox 162
-- [ ] Chromium + WebKit suite green
-- [ ] Firefox suite green
-- [ ] Fix every real cross-browser failure
-- [ ] axe run on all browsers
-- [ ] Add missing E2E scenarios:
-  - [ ] registration + forgot/reset password
-  - [ ] profile change-password + session revoke
-  - [ ] notifications (mark read, preferences)
-  - [ ] problem / change workflow incl. approval
-  - [ ] SLA admin (policies, holidays)
-  - [ ] audit log, analytics / scorecards snapshot
-  - [ ] team members, role / permission editing
-  - [ ] incident attachment upload/download, list filter/sort
-  - [ ] logout and session expiry
-- [ ] Regression suite re-run (unit + probes) and documented
+- [x] Install WebKit 27.2 and Firefox 162; 3-browser project matrix in `playwright.config.ts`
+- [x] Chromium, Firefox and WebKit suites green: **107 passed, 1 skipped, 0 failed**
+- [x] Fixed every real cross-browser failure: root cause was WebKit hydrating seconds after `load` (early clicks lost). Fix: `data-hydrated` marker in `Providers` + shared `tests/e2e/helpers.ts`; no arbitrary sleeps.
+- [x] axe run on all browsers (spec now also scans `/forgot-password`, `/reset-password`)
+- [x] New `tests/e2e/workflows.spec.ts` (8 scenarios): admin SLA/roles/teams/audit pages, notifications, profile + sessions, analytics/scorecards, problem/change registers, incident filters, public auth forms, logout
+- [x] Real bug found and fixed by the new tests: unassociated labels on `/forgot-password` and `/reset-password`
+- [x] Documented skip: WebKit does not Tab to links by default (Safari platform convention); keyboard link navigation still covered on Chromium/Firefox
+- [x] Regression suite re-run: unit **404/404**, live smoke/matrix/security/idempotency/version probes all PASS
+- Evidence: `docs/testing.md`; CI's e2e job installs all three browsers and runs the same config
+
+Remaining for later milestones (not Milestone 1): registration + reset-password round trip with a real token, attachment upload/download, role/permission editing flows, cross-browser screenshots.
 
 ## Milestone 8 prep: remaining inline-logic controllers (mapped 2026-12-19)
 

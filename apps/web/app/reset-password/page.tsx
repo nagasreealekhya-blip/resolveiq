@@ -6,6 +6,6 @@ function Inner(){
   const submit=async(e:any)=>{e.preventDefault(); try{ await post("/auth/reset-password",{token,password:pw}); setDone(true);}catch(x:any){setErr(x.message)}};
   return <Card className="w-full max-w-sm"><h1 className="text-xl font-bold mb-3">Reset password</h1><ErrorBox msg={err}/>
   {done?<p className="text-green-700">Password updated. <Link className="text-indigo-600" href="/login">Login</Link></p>:
-  <form onSubmit={submit} className="space-y-3"><div><label>Token</label><input value={token} readOnly/></div><div><label>New password</label><input type="password" required minLength={8} value={pw} onChange={e=>setPw(e.target.value)}/></div><Button type="submit">Reset</Button></form>}</Card>;
+  <form onSubmit={submit} className="space-y-3"><div><label htmlFor="reset-token">Token</label><input id="reset-token" value={token} readOnly/></div><div><label htmlFor="reset-password">New password</label><input id="reset-password" type="password" required minLength={8} value={pw} onChange={e=>setPw(e.target.value)}/></div><Button type="submit">Reset</Button></form>}</Card>;
 }
 export default function Reset(){ return <div className="min-h-screen flex items-center justify-center bg-slate-900 p-4"><Suspense><Inner/></Suspense></div>; }

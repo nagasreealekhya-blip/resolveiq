@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { CREDS, login } from "./helpers";
 
 /**
  * Milestone 1 (10/10): additional E2E coverage for back-office pages and
@@ -6,21 +7,6 @@ import { test, expect } from "@playwright/test";
  * Read-only where possible so the suite can run against the seeded dev DB
  * repeatedly without drifting its state.
  */
-
-const CREDS = {
-  admin: { email: "admin@resolveiq.local", password: "Admin@12345" },
-  manager: { email: "manager@resolveiq.local", password: "Manager@123" },
-  agent: { email: "agent@resolveiq.local", password: "Agent@12345" },
-  employee: { email: "employee@resolveiq.local", password: "Employee@123" },
-};
-
-async function login(page: any, who: keyof typeof CREDS) {
-  await page.goto("/login");
-  await page.getByLabel(/email/i).fill(CREDS[who].email);
-  await page.getByLabel(/password/i).fill(CREDS[who].password);
-  await page.getByRole("button", { name: /sign in/i }).click();
-  await page.waitForURL("**/dashboard");
-}
 
 test.describe("back-office pages", () => {
   test("admin: SLA, roles, teams and audit log render", async ({ page }) => {
@@ -47,7 +33,7 @@ test.describe("back-office pages", () => {
     await login(page, "employee");
     await page.goto("/profile");
     await expect(page.getByRole("heading", { name: /^profile$/i })).toBeVisible();
-    await expect(page.getByText(CREDS.employee.email)).toBeVisible();
+    await expect(page.getByText(CREDS.employee.email, { exact: true })).toBeVisible();
     await expect(page.getByText(/active sessions/i)).toBeVisible();
     await expect(page.getByText(/session .* expires/i).first()).toBeVisible();
   });

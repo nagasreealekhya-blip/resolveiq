@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { waitForApp } from "./helpers";
 
 const nonceOf = (header: string | undefined) => header?.match(/'nonce-([^']+)'/)?.[1];
 // The policy is served report-only by default and enforcing when CSP_ENFORCE=true.
@@ -44,6 +45,7 @@ test("no unexpected CSP violations during a core workflow", async ({ page }) => 
     });
   });
   await page.goto("/login");
+  await waitForApp(page);
   await page.getByLabel(/email/i).fill("employee@resolveiq.local");
   await page.getByLabel(/password/i).fill("Employee@123");
   await page.getByRole("button", { name: /sign in/i }).click();

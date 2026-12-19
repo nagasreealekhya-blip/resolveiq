@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { login as appLogin, waitForApp } from "./helpers";
 
 /**
  * Keyboard-only and responsive evidence for the UX workstream.
@@ -10,13 +11,7 @@ import { test, expect } from "@playwright/test";
 
 const CREDS = { email: "admin@resolveiq.local", password: "Admin@12345" };
 
-async function login(page: any) {
-  await page.goto("/login");
-  await page.getByLabel(/email/i).fill(CREDS.email);
-  await page.getByLabel(/password/i).fill(CREDS.password);
-  await page.getByRole("button", { name: /sign in/i }).click();
-  await page.waitForURL("**/dashboard");
-}
+const login = (page: any) => appLogin(page, "admin");
 
 /** Press Tab until the focused element's accessible text/placeholder contains `needle`. */
 async function tabUntil(page: any, needle: string, max = 120) {
@@ -59,8 +54,12 @@ async function tabToInput(page: any, placeholder: string, max = 160) {
   return false;
 }
 
-test("keyboard only: sign in, navigate to incidents and search", async ({ page }) => {
+test("keyboard only: sign in, navigate to incidents and search", async ({ page, browserName }) => {
+  // Safari's default Tab order only reaches form controls, not links (Full Keyboard Access is
+  // an OS setting). Form-control keyboard access still runs on WebKit via the other UX tests.
+  test.skip(browserName === "webkit", "WebKit/Safari does not tab to links by default; covered on Chromium and Firefox.");
   await page.goto("/login");
+  await waitForApp(page);
   await page.keyboard.press("Tab");
   await expect(page.getByLabel(/email/i)).toBeFocused();
   await page.keyboard.type(CREDS.email);

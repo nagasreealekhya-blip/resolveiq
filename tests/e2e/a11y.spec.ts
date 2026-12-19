@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { login } from "./helpers";
 
 /**
  * Automated accessibility audit (axe-core) for WCAG 2.x A/AA.
@@ -11,10 +12,6 @@ import AxeBuilder from "@axe-core/playwright";
  * Run against a live stack:
  *   WEB=http://localhost:3000 pnpm --filter @apps/web exec playwright test --config ../../playwright.config.ts a11y
  */
-
-const CREDS = {
-  admin: { email: "admin@resolveiq.local", password: "Admin@12345" },
-};
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -30,16 +27,8 @@ function summarize(name: string, results: any) {
   return `${name}: ${results.violations.length} violation type(s)\n${lines.join("\n")}`;
 }
 
-async function login(page: any) {
-  await page.goto("/login");
-  await page.getByLabel(/email/i).fill(CREDS.admin.email);
-  await page.getByLabel(/password/i).fill(CREDS.admin.password);
-  await page.getByRole("button", { name: /sign in/i }).click();
-  await page.waitForURL("**/dashboard");
-}
-
 test("a11y: public auth pages", async ({ page }) => {
-  for (const path of ["/login", "/register"]) {
+  for (const path of ["/login", "/register", "/forgot-password", "/reset-password"]) {
     await page.goto(path);
     const results = await scan(page);
     expect(results.violations, summarize(path, results)).toEqual([]);
@@ -47,7 +36,7 @@ test("a11y: public auth pages", async ({ page }) => {
 });
 
 test("a11y: authenticated core pages (admin)", async ({ page }) => {
-  await login(page);
+  await login(page, "admin");
   // /dashboard renders widgets asynchronously; wait for the heading/data region.
   await page.getByText(/total incidents/i).first().waitFor();
   const paths = ["/dashboard", "/incidents", "/analytics", "/admin/users", "/knowledge-base", "/service-catalog",
