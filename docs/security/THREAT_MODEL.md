@@ -40,7 +40,7 @@ deployment. Method: STRIDE over documented trust boundaries, checked against the
 | T10 | Malicious upload | MIME allow-list, 10 MB limit, random names, authorized download | Implemented, fuzz-tested (`incident-upload.spec.ts`) |
 | T11 | SQL injection | Prisma parameterization; raw full-text query parameterized | Implemented, probed |
 | T12 | Prompt injection via incident text | Zod validation of output; AI never executes privileged operations | Implemented, injection-tested (`ai-injection.spec.ts`) |
-| T13 | Secret leakage in repo/logs | `.env` gitignored, logs structured without secrets | Implemented; GitHub push protection not enabled |
+| T13 | Secret leakage in repo/logs | `.env` gitignored, logs structured without secrets | Implemented; GitHub secret scanning + push protection enabled |
 | T14 | Supply chain | Lockfile, audit gate in CI, Dependabot, 0 critical/high | Implemented; 1 dev-only moderate accepted |
 | T15 | Brute force of MFA codes | Attempt counter with exponential lockout | Implemented, tested |
 | T16 | Audit tampering / gaps | AuditService on sensitive actions; DB-only writers | Retention policy enforced (docs/retention.md); AuditLog never auto-deleted |
@@ -51,6 +51,5 @@ deployment. Method: STRIDE over documented trust boundaries, checked against the
 - Denial of service at network layer (deployment concern).
 
 ## Open actions
-1. Enable GitHub secret scanning + push protection.
-2. Independent penetration test / external review (ZAP baseline on the public web surface already run: 0 failures, 64 pass, 4 reviewed warnings).
-3. Verify Redis failover behavior under a live outage.
+1. Independent penetration test / external review (ZAP baseline on the public web surface already run: 0 failures, 64 pass, 4 reviewed warnings).
+2. Verify Redis failover behavior under a live outage.
