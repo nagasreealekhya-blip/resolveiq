@@ -54,9 +54,7 @@ describe("architecture dependency rules", () => {
       "auth/auth.controller.ts",
       "domain/infrastructure.controller.ts",
       "mfa/mfa.controller.ts",
-      "misc/audit.controller.ts",
       "ops/service-requests.controller.ts",
-      "users/permissions.controller.ts",
     ]);
     const offenders = sources
       .filter(f => f.endsWith(".controller.ts"))
