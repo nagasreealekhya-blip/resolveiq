@@ -26,4 +26,9 @@ export async function login(page: Page, who: keyof typeof CREDS) {
   await page.getByLabel(/password/i).fill(CREDS[who].password);
   await page.getByRole("button", { name: /sign in/i }).click();
   await page.waitForURL("**/dashboard");
+  // The URL commits before the document finishes loading (and before the shell's /auth/me
+  // bootstrap). Navigating away in that window aborts the pending navigation or an in-flight
+  // token refresh (observed on WebKit), so wait for load and the authenticated shell.
+  await page.waitForLoadState("load");
+  await page.getByPlaceholder(/search incidents/i).waitFor({ state: "visible" });
 }

@@ -70,10 +70,10 @@ jobs:
       - name: Build web image
         run: docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1 -t resolveiq-web:ci .
       - name: Trivy scan (API)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with: { image-ref: "resolveiq-api:ci", format: table, exit-code: "1", severity: "HIGH,CRITICAL", ignore-unfixed: true }
       - name: Trivy scan (web)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with: { image-ref: "resolveiq-web:ci", format: table, exit-code: "1", severity: "HIGH,CRITICAL", ignore-unfixed: true }
 
   e2e:

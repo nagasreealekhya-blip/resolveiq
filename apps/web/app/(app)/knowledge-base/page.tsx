@@ -19,12 +19,12 @@ export default function KB(){
     <ErrorBox msg={err}/>
     {q.isLoading?<Spinner/>:rows.length===0?<Card><Empty msg="No articles. Create the first one!"/></Card>:
     <div className="grid md:grid-cols-2 gap-4">{rows.map((a:any)=><Card key={a.id}>
-      <div className="flex justify-between gap-2"><h3 className="font-semibold">{a.title}</h3><Badge value={a.status}/></div>
-      <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 line-clamp-3">{a.summary||a.body}</p>
+      <div className="flex justify-between gap-2"><h3 className="min-w-0 break-words font-semibold">{a.title}</h3><Badge value={a.status}/></div>
+      <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 line-clamp-3 break-words">{a.summary||a.body}</p>
       <div className="mt-2 flex flex-wrap gap-1">{(a.tags||[]).map((t:string)=><span key={t} className="rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs">{t}</span>)}</div>
-      <div className="mt-3 flex items-center justify-between text-xs text-slate-500"><span>{a.category?.name||""} · {a.views} views · 👍{a.helpfulCount} 👎{a.unhelpfulCount}</span>
-      <span className="flex gap-1"><Button variant="ghost" onClick={()=>fb(a,true)}>👍 Helpful</Button><Button variant="ghost" onClick={()=>fb(a,false)}>👎</Button><Button variant="ghost" onClick={()=>{setEditing(a);setF(a);setOpen(true)}}>Edit</Button></span></div>
-      <details className="mt-2"><summary className="cursor-pointer text-sm text-indigo-600">Read article</summary><p className="mt-2 text-sm whitespace-pre-wrap">{a.body}</p></details>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><span className="min-w-0 break-words">{a.category?.name||""} · {a.views} views · 👍{a.helpfulCount} 👎{a.unhelpfulCount}</span>
+      <span className="flex flex-wrap gap-1"><Button variant="ghost" onClick={()=>fb(a,true)}>👍 Helpful</Button><Button variant="ghost" onClick={()=>fb(a,false)}>👎</Button><Button variant="ghost" onClick={()=>{setEditing(a);setF(a);setOpen(true)}}>Edit</Button></span></div>
+      <details className="mt-2"><summary className="cursor-pointer text-sm text-indigo-600">Read article</summary><p className="mt-2 text-sm whitespace-pre-wrap break-words">{a.body}</p></details>
     </Card>)}</div>}
     <div className="mt-3 flex gap-2 text-sm"><Button variant="secondary" disabled={page<=1} onClick={()=>setPage(page-1)}>Prev</Button><span>Page {page}</span><Button variant="secondary" disabled={rows.length<20} onClick={()=>setPage(page+1)}>Next</Button></div>
     <Modal open={open} onClose={()=>setOpen(false)} title={editing?"Edit article":"New article"}>
