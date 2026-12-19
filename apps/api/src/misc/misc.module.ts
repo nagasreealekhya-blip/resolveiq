@@ -4,7 +4,8 @@ import { ChangesController } from "./changes.controller";
 import { ChangesService } from "./changes.service";
 import { NotificationsController } from "./notifications.controller";
 import { NotificationsService } from "./notifications.service";
+import { ProblemsService } from "./problems.service";
 import { AuditController } from "./audit.controller";
 
-@Module({ controllers: [ProblemsController, ChangesController, NotificationsController, AuditController], providers: [ChangesService, NotificationsService] })
+@Module({ controllers: [ProblemsController, ChangesController, NotificationsController, AuditController], providers: [ChangesService, NotificationsService, ProblemsService] })
 export class MiscModule {}
