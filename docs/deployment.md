@@ -76,3 +76,25 @@ renders all 12 resources. A cluster-level `apply` is **not** verified here.
 - **Rollback drill** on the fresh containerized DB (`resolveiq_rollback`): **PASS** (40 tables / 7 migrations ? all DOWNs ? re-deploy ? 40 / 7).
 - **Security regression** against the containerized API: `scripts/security-checks.mjs` **22/22 ALL PASS**.
 - **Not verified locally:** Trivy image scan (tool not installed here; wired into CI), the `deploy.yml` deployment (no staging host/secrets), and the CI Docker job itself. These are implemented and statically reviewed, not claimed as executed.
+
+## Staging run record (template - NOT executed)
+
+`deploy.yml` and `docker-compose.prod.yml` were re-reviewed statically on 2026-12-20. Nothing below
+has been run on a staging host; fill this in only with real evidence, then move it out of the
+template section.
+
+| Check | Evidence to attach | Result |
+|---|---|---|
+| Deploy with `DEPLOY_ENABLED=true` | workflow run URL | _not run_ |
+| `prisma migrate deploy` on staging DB | migrate log + `migrate status` | _not run_ |
+| `/health/ready` 200 after deploy | curl output | _not run_ |
+| Prometheus alert actually fires | Alertmanager/Prometheus screenshot + rule name | _not run_ |
+| Readiness failure triggers rollback | workflow run showing the failed check + rollback step | _not run_ |
+| Graceful shutdown (SIGTERM) | container log showing teardown | _not run_ |
+| Multi-instance (2 API replicas + Redis) | `scripts/multi-instance-check.mjs` output | _not run_ |
+
+Static review notes (not defects proven in a run):
+- SSH host keys are trusted via `ssh-keyscan` (TOFU) in `deploy.yml`; pinning a known host key
+  through a secret would remove that trust-on-first-use step.
+- Rollback redeploys the previous **image tag** only; migrations are forward-only, so a deploy whose
+  migration succeeded is not fully reverted by the workflow (restore from backup is the documented path).
