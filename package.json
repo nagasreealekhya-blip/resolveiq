@@ -12,7 +12,8 @@
     "db:migrate": "corepack pnpm --filter @apps/api db:migrate",
     "db:push": "corepack pnpm --filter @apps/api db:push",
     "db:generate": "corepack pnpm --filter @apps/api db:generate",
-    "db:seed": "corepack pnpm --filter @apps/api db:seed"
+    "db:seed": "corepack pnpm --filter @apps/api db:seed",
+    "db:restore-verify": "node scripts/restore-verify.mjs"
   },
   "keywords": ["it-service-management","incident-resolution","ai-powered","nextjs","nestjs"],
   "license": "MIT",
