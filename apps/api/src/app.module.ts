@@ -11,6 +11,7 @@ import { AiModule } from "./ai/ai.module";
 import { MiscModule } from "./misc/misc.module";
 import { AnalyticsModule } from "./analytics/analytics.module";
 import { DomainModule } from "./domain/domain.module";
+import { WorkflowsModule } from "./workflows/workflows.module";
 import { PrismaService } from "./prisma.service";
 import { metrics, metricsAuthorized } from "./common/metrics";
 
@@ -44,7 +45,7 @@ import { metrics, metricsAuthorized } from "./common/metrics";
   }
 }
 @Module({
-  imports:[CommonModule,AuthModule,UsersModule,IncidentsModule,OpsModule,AiModule,MiscModule,AnalyticsModule,DomainModule],
+  imports:[CommonModule,AuthModule,UsersModule,IncidentsModule,OpsModule,AiModule,MiscModule,AnalyticsModule,DomainModule,WorkflowsModule],
   controllers:[HealthController],
   providers:[{provide:APP_GUARD,useClass:JwtAuthGuard},{provide:APP_GUARD,useClass:PermissionsGuard},{provide:APP_GUARD,useClass:StepUpGuard}],
 })

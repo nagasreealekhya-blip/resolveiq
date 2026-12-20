@@ -8,6 +8,7 @@ import { assertAccess, history, myTeamIds, scrubInternalComments } from "./incid
 import { uploadRootDir, validateUploadFile, storedNameFor } from "./incident-upload";
 import { getAttachmentStorage, AttachmentPathError } from "./attachment-storage";
 import { findPolicy } from "./sla-policy";
+import { WorkflowsService } from "../workflows/workflows.service";
 
 /**
  * Incident business rules (extracted from IncidentsController, 10/10 Phase 2):
@@ -19,7 +20,7 @@ import { findPolicy } from "./sla-policy";
  */
 @Injectable()
 export class IncidentsService {
-  constructor(private db: PrismaService, private audit: AuditService, private notify: NotificationService) {}
+  constructor(private db: PrismaService, private audit: AuditService, private notify: NotificationService, private workflow: WorkflowsService) {}
 
   private incInclude = { category: true, reporter: { select: { id: true, firstName: true, lastName: true, email: true } }, assignee: { select: { id: true, firstName: true, lastName: true, email: true } }, team: true, problem: true, slaPolicy: true, comments: { include: { author: { select: { id: true, firstName: true, lastName: true } } } }, attachments: true, _count: { select: { comments: true, attachments: true } } };
   // Slimmer include for list endpoints (detail uses incInclude): avoids loading every comment/attachment per row.
@@ -79,6 +80,9 @@ export class IncidentsService {
     await history(this.db, inc.id, u.sub, "CREATED");
     if (dto.assigneeId) { await history(this.db, inc.id, u.sub, "ASSIGNED", "assigneeId", "", dto.assigneeId); await this.notify.create(dto.assigneeId, "INCIDENT_ASSIGNED", `Assigned: ${inc.title}`, "You were assigned an incident", "/incidents/" + inc.id); }
     await this.audit.log(u.sub, "INCIDENT_CREATED", "Incident", inc.id, { title: dto.title }, req);
+    // Automation runs after the business write; a workflow failure never fails the request.
+    await this.workflow.dispatch("incident.created", { entityType: "Incident", entityId: inc.id, eventKey: "created", actorId: u.sub,
+      context: { priority: inc.priority, category: inc.category?.name, teamId: inc.teamId ?? undefined } }).catch(() => {});
     return inc;
   }
 
@@ -118,8 +122,9 @@ export class IncidentsService {
         return updated;
       });
     } catch (e) { conflictOrThrow(e); }
-    await this.audit.log(u.sub, "INCIDENT_UPDATED", "Incident", id, data, req); return scrubInternalComments(upd, u);
-  }
+    await this.audit.log(u.sub, "INCIDENT_UPDATED", "Incident", id, data, req);
+    if (data.priority !== undefined && String(data.priority) !== String(inc.priority)) await this.workflow.dispatch("incident.priority_changed", { entityType: "Incident", entityId: id, eventKey: `priority:${data.priority}`, actorId: u.sub, context: { priority: data.priority, teamId: inc.teamId ?? undefined } }).catch(() => {});
+    return scrubInternalComments(upd, u);  }
 
   async assign(id: string, dto: AssignIncidentDto, u: JwtUser, req: any) {
     const inc = await assertAccess(this.db, u, id);
@@ -154,7 +159,9 @@ export class IncidentsService {
     } catch (e) { conflictOrThrow(e); }
     const targets = [inc.reporterId, inc.assigneeId].filter(x => x && x !== u.sub);
     for (const t of [...new Set(targets)]) await this.notify.create(t!, "INCIDENT_STATUS", `${inc.title} → ${dto.status}`, "Status changed", "/incidents/" + id);
-    await this.audit.log(u.sub, "INCIDENT_STATUS_CHANGED", "Incident", id, { from: inc.status, to: dto.status }, req); return scrubInternalComments(upd, u);
+    await this.audit.log(u.sub, "INCIDENT_STATUS_CHANGED", "Incident", id, { from: inc.status, to: dto.status }, req);
+    await this.workflow.dispatch("incident.status_changed", { entityType: "Incident", entityId: id, eventKey: `status:${dto.status}`, actorId: u.sub, context: { priority: inc.priority, status: dto.status, teamId: inc.teamId ?? undefined } }).catch(() => {});
+    return scrubInternalComments(upd, u);
   }
 
   async escalate(id: string, u: JwtUser) {

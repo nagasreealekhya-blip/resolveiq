@@ -34,6 +34,22 @@ export class UpdateIncidentDto {
   @IsOptional() @IsUUID() assetId?: string | null;
   @IsOptional() @IsUUID() kbArticleId?: string | null;
 }
+export class CreateWorkflowDto {
+  @IsString() @MinLength(1) @MaxLength(120) name!: string;
+  @IsOptional() @IsString() @MaxLength(500) description?: string;
+  @IsString() @MaxLength(60) trigger!: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(10) conditions?: any[];
+  @IsArray() @ArrayMaxSize(10) actions!: any[];
+  @IsOptional() @IsBoolean() enabled?: boolean;
+}
+export class UpdateWorkflowDto {
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(120) name?: string;
+  @IsOptional() @IsString() @MaxLength(500) description?: string;
+  @IsOptional() @IsString() @MaxLength(60) trigger?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(10) conditions?: any[];
+  @IsOptional() @IsArray() @ArrayMaxSize(10) actions?: any[];
+  @IsOptional() @IsBoolean() enabled?: boolean;
+}
 export class AssignIncidentDto {
   @IsOptional() @IsUUID() assigneeId?: string | null;
   @IsOptional() @IsUUID() teamId?: string;

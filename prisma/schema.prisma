@@ -94,6 +94,7 @@ model User {
   teamMembers  TeamMember[]
   managedTeams Team[]     @relation("TeamManager")
   reportedIncidents Incident[] @relation("Reporter")
+  workflowRules WorkflowRule[] @relation("WorkflowCreator")
   assignedIncidents Incident[] @relation("Assignee")
   incidentComments IncidentComment[]
   attachments  IncidentAttachment[]
@@ -701,4 +702,54 @@ model IdempotencyKey {
   expiresAt DateTime
   @@unique([userId, endpoint, key])
   @@index([expiresAt])
+}
+
+enum WorkflowRunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+  DEAD_LETTER
+  SKIPPED
+}
+
+/// No-code automation: an allowlisted trigger, declarative conditions and an
+/// allowlisted action list. Never stores or executes user-supplied code.
+model WorkflowRule {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  trigger     String
+  conditions  Json?
+  actions     Json
+  enabled     Boolean  @default(true)
+  version     Int      @default(1)
+  createdById String?
+  createdBy   User?    @relation("WorkflowCreator", fields:[createdById], references:[id], onDelete:SetNull)
+  runs        WorkflowRun[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([trigger, enabled])
+}
+
+/// One execution of one rule for one event. The unique idempotency key makes a
+/// replayed event a no-op, and the log keeps each action's outcome.
+model WorkflowRun {
+  id             String   @id @default(uuid())
+  ruleId         String
+  rule           WorkflowRule @relation(fields:[ruleId], references:[id], onDelete:Cascade)
+  trigger        String
+  entityType     String?
+  entityId       String?
+  status         WorkflowRunStatus @default(RUNNING)
+  attempts       Int @default(0)
+  depth          Int @default(0)
+  idempotencyKey String @unique
+  context        Json?
+  log            Json?
+  error          String?
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  createdAt      DateTime @default(now())
+  @@index([ruleId, createdAt])
+  @@index([status])
 }

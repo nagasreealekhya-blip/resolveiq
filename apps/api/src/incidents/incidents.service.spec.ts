@@ -56,7 +56,8 @@ function setup(over: any = {}) {
   db.$transaction = jest.fn(async (fn: any) => fn(db)); // interactive tx: the callback receives the same mock client
   const audit: any = { log: jest.fn(async () => {}) };
   const notify: any = { create: jest.fn(async () => {}) };
-  return { svc: new IncidentsService(db, audit, notify), db, audit, notify };
+  const workflow: any = { dispatch: jest.fn(async () => ({ matched: 0 })) };
+  return { svc: new IncidentsService(db, audit, notify, workflow as any), db, audit, notify, workflow };
 }
 
 // ---------- Slice 1: read paths ----------
@@ -342,7 +343,6 @@ describe("transaction boundaries", () => {
 });
 
 // ---------- Slice 9: unified timeline + link validation ----------
-
 describe("unified timeline", () => {
   const at = (d: string) => new Date(d);
   const richIncident = () => baseIncident({
@@ -402,5 +402,27 @@ describe("unified timeline", () => {
     const { svc: s2, db: db2 } = setup({ changeRequest: { findUnique: jest.fn(async () => ({ id: "ch1" })) } });
     await s2.update("inc1", { changeId: "ch1" } as any, manager, req);
     expect(db2.incident.update.mock.calls[0][0].data.changeId).toBe("ch1");
+  });
+});
+
+// ---------- Slice 10: workflow automation hooks ----------
+
+describe("workflow automation hooks", () => {
+  it("dispatches incident.created after a successful create", async () => {
+    const { svc, workflow } = setup();
+    await svc.create({ title: "VPN drops", description: "d" } as any, employee, req);
+    expect(workflow.dispatch).toHaveBeenCalledWith("incident.created", expect.objectContaining({ entityType: "Incident", entityId: "inc9", eventKey: "created" }));
+  });
+  it("dispatches priority_changed only when the priority actually changes", async () => {
+    const { svc, workflow } = setup();
+    await svc.update("inc1", { title: "x" } as any, manager, req);
+    expect(workflow.dispatch).not.toHaveBeenCalled();
+    await svc.update("inc1", { priority: "HIGH" } as any, manager, req);
+    expect(workflow.dispatch).toHaveBeenCalledWith("incident.priority_changed", expect.objectContaining({ eventKey: "priority:HIGH" }));
+  });
+  it("dispatches status_changed on a transition", async () => {
+    const { svc, workflow } = setup();
+    await svc.setStatus("inc1", { status: "ASSIGNED" } as any, manager, req);
+    expect(workflow.dispatch).toHaveBeenCalledWith("incident.status_changed", expect.objectContaining({ eventKey: "status:ASSIGNED" }));
   });
 });
