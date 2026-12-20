@@ -62,7 +62,7 @@ Evidence: matrix output, ZAP report, remediation log.
 ## 7. AI engineering
 Criteria: per-class precision/recall/F1, provider comparison, injection suite, human approval.
 - [x] 300–500 labeled cases incl. ambiguous ones; confusion matrix (304 cases; per-class P/R/F1 in `docs/performance/ai-eval-report.md`)
-- [ ] Heuristic vs Ollama comparison with latency/fallback recorded (needs a host where Ollama answers within the eval window; `AI_EVAL_OLLAMA=1`)
+- [x] Heuristic vs Ollama comparison with latency/fallback recorded (2026-12-20: `AI_EVAL_OLLAMA=1`, qwen2.5:3b, 3 cases, AI_TIMEOUT_MS=120000 -> 3/3 valid answers, 0 fallbacks, avg generation **45.5 s** on this CPU; the sample is too small for quality claims, but the latency confirms the 5 s interactive timeout falls back. `docs/performance/ai-eval-report.md`)
 - [x] KB-grounded recommendations (authorized content only)
 - [x] Prompt-injection tests (`ai-injection.spec.ts`)
 Evidence: `pnpm ai:eval` report committed under `docs/performance/`.

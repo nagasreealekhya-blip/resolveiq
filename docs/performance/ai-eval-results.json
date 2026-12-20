@@ -305,7 +305,7 @@
         "categoryAccuracy": 0.2
       }
     },
-    "avgLatencyMs": 0.089,
+    "avgLatencyMs": 0.052,
     "misses": [
       {
         "text": "Cannot reach the shared drive from the branch office",
@@ -1060,7 +1060,7 @@
         "categoryAccuracy": 0.5
       }
     },
-    "avgLatencyMs": 0.063,
+    "avgLatencyMs": 0.043,
     "misses": [
       {
         "text": "Cannot reach the shared drive from the branch office",
@@ -1615,7 +1615,7 @@
         "categoryAccuracy": 0
       }
     },
-    "avgLatencyMs": 0.052,
+    "avgLatencyMs": 0.049,
     "misses": [
       {
         "text": "Desktop overheating and shutting down under load",
@@ -1799,5 +1799,78 @@
       }
     ]
   },
-  "comparison": null
+  "comparison": {
+    "subset": 3,
+    "valid": 3,
+    "fallback": 0,
+    "avgLatencyMs": 45495.9,
+    "report": {
+      "n": 3,
+      "category": {
+        "accuracy": 1,
+        "macroF1": 1,
+        "weightedF1": 1,
+        "perClass": {
+          "Network": {
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "support": 3
+          }
+        },
+        "confusion": {
+          "Network": {
+            "Network": 3
+          }
+        }
+      },
+      "priority": {
+        "accuracy": 0.6667,
+        "macroF1": 0.5556,
+        "weightedF1": 0.5556,
+        "perClass": {
+          "HIGH": {
+            "precision": 0.5,
+            "recall": 1,
+            "f1": 0.6667,
+            "support": 1
+          },
+          "CRITICAL": {
+            "precision": 0,
+            "recall": 0,
+            "f1": 0,
+            "support": 1
+          },
+          "MEDIUM": {
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "support": 1
+          }
+        },
+        "confusion": {
+          "HIGH": {
+            "HIGH": 1,
+            "CRITICAL": 0,
+            "MEDIUM": 0
+          },
+          "CRITICAL": {
+            "HIGH": 1,
+            "CRITICAL": 0,
+            "MEDIUM": 0
+          },
+          "MEDIUM": {
+            "HIGH": 0,
+            "CRITICAL": 0,
+            "MEDIUM": 1
+          }
+        }
+      },
+      "priorityWithinOneLevel": 1,
+      "severeRecall": 1,
+      "bySubcategory": {},
+      "avgLatencyMs": 0.076,
+      "misses": []
+    }
+  }
 }
