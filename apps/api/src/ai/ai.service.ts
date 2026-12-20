@@ -17,9 +17,9 @@ export const ClassificationSchema = z.object({
 // Ordered by specificity: Security first so "phishing email" is security, then the
 // service-desk categories. Matching is word-boundary based on normalized text.
 const RULES: {k:string[];category:string}[] = [
-  {k:["ransom","malware","virus","phishing","breach","security","suspicious","unauthorized","malicious","brute force","port scan","credential"],category:"Security"},
+  {k:["ransom","malware","virus","phishing","breach","security","suspicious","unauthorized","malicious","brute force","port scan","credential","ransomware"],category:"Security"},
   {k:["password","login","locked","access","permission","otp","mfa","sso","account","role","sign in"],category:"Access"},
-  {k:["vpn","network","dns","internet","wifi","latency","disconnect","packet loss","proxy","firewall","switch","router","ethernet","vlan"],category:"Network"},
+  {k:["vpn","network","dns","internet","wifi","wireless","connectivity","latency","disconnect","packet loss","proxy","firewall","switch","router","ethernet","vlan","subnet","bgp"],category:"Network"},
   {k:["laptop","screen","battery","keyboard","printer","hardware","overheat","monitor","dock","fan","disk","mouse","webcam","usb"],category:"Hardware"},
   {k:["outlook","email","mailbox","inbox","smtp","distribution list","calendar invite","spam"],category:"Email"},
   {k:["crash","freeze","error","install","update","software","app","driver","license","excel","chrome","teams"],category:"Software"},

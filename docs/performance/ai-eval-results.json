@@ -4,14 +4,14 @@
   "heuristic": {
     "n": 304,
     "category": {
-      "accuracy": 0.7007,
-      "macroF1": 0.7153,
-      "weightedF1": 0.7145,
+      "accuracy": 0.7204,
+      "macroF1": 0.7307,
+      "weightedF1": 0.7306,
       "perClass": {
         "Network": {
-          "precision": 0.9091,
-          "recall": 0.7547,
-          "f1": 0.8247,
+          "precision": 0.9,
+          "recall": 0.8491,
+          "f1": 0.8738,
           "support": 53
         },
         "Access": {
@@ -21,21 +21,21 @@
           "support": 50
         },
         "Software": {
-          "precision": 0.4261,
+          "precision": 0.4537,
           "recall": 0.9074,
-          "f1": 0.5799,
+          "f1": 0.6049,
           "support": 54
         },
         "Hardware": {
-          "precision": 0.8421,
-          "recall": 0.6531,
-          "f1": 0.7356,
+          "precision": 0.8378,
+          "recall": 0.6327,
+          "f1": 0.7209,
           "support": 49
         },
         "Security": {
-          "precision": 0.8966,
-          "recall": 0.52,
-          "f1": 0.6582,
+          "precision": 0.9032,
+          "recall": 0.56,
+          "f1": 0.6914,
           "support": 50
         },
         "Email": {
@@ -47,9 +47,9 @@
       },
       "confusion": {
         "Network": {
-          "Network": 40,
+          "Network": 45,
           "Access": 1,
-          "Software": 12,
+          "Software": 7,
           "Hardware": 0,
           "Security": 0,
           "Email": 0
@@ -71,19 +71,19 @@
           "Email": 1
         },
         "Hardware": {
-          "Network": 2,
+          "Network": 3,
           "Access": 0,
           "Software": 15,
-          "Hardware": 32,
+          "Hardware": 31,
           "Security": 0,
           "Email": 0
         },
         "Security": {
           "Network": 1,
           "Access": 4,
-          "Software": 16,
+          "Software": 14,
           "Hardware": 2,
-          "Security": 26,
+          "Security": 28,
           "Email": 1
         },
         "Email": {
@@ -98,13 +98,13 @@
     },
     "priority": {
       "accuracy": 0.6283,
-      "macroF1": 0.6984,
-      "weightedF1": 0.6247,
+      "macroF1": 0.6965,
+      "weightedF1": 0.6231,
       "perClass": {
         "HIGH": {
-          "precision": 0.5207,
-          "recall": 0.6563,
-          "f1": 0.5806,
+          "precision": 0.5238,
+          "recall": 0.6875,
+          "f1": 0.5946,
           "support": 96
         },
         "CRITICAL": {
@@ -114,23 +114,23 @@
           "support": 37
         },
         "MEDIUM": {
-          "precision": 0.5444,
-          "recall": 0.4336,
-          "f1": 0.4828,
+          "precision": 0.5465,
+          "recall": 0.4159,
+          "f1": 0.4724,
           "support": 113
         },
         "LOW": {
-          "precision": 0.7636,
-          "recall": 0.7241,
-          "f1": 0.7434,
+          "precision": 0.7593,
+          "recall": 0.7069,
+          "f1": 0.7321,
           "support": 58
         }
       },
       "confusion": {
         "HIGH": {
-          "HIGH": 63,
+          "HIGH": 66,
           "CRITICAL": 1,
-          "MEDIUM": 30,
+          "MEDIUM": 27,
           "LOW": 2
         },
         "CRITICAL": {
@@ -140,21 +140,21 @@
           "LOW": 0
         },
         "MEDIUM": {
-          "HIGH": 53,
+          "HIGH": 55,
           "CRITICAL": 0,
-          "MEDIUM": 49,
+          "MEDIUM": 47,
           "LOW": 11
         },
         "LOW": {
           "HIGH": 5,
           "CRITICAL": 0,
-          "MEDIUM": 11,
-          "LOW": 42
+          "MEDIUM": 12,
+          "LOW": 41
         }
       }
     },
     "priorityWithinOneLevel": 0.977,
-    "severeRecall": 0.7594,
+    "severeRecall": 0.782,
     "bySubcategory": {
       "Account": {
         "n": 6,
@@ -182,7 +182,7 @@
       },
       "DHCP": {
         "n": 2,
-        "categoryAccuracy": 0.5
+        "categoryAccuracy": 1
       },
       "DNS": {
         "n": 3,
@@ -222,7 +222,7 @@
       },
       "Malware": {
         "n": 9,
-        "categoryAccuracy": 0.4444
+        "categoryAccuracy": 0.5556
       },
       "MFA": {
         "n": 6,
@@ -250,7 +250,7 @@
       },
       "Peripherals": {
         "n": 10,
-        "categoryAccuracy": 0.7
+        "categoryAccuracy": 0.6
       },
       "Permissions": {
         "n": 6,
@@ -282,7 +282,7 @@
       },
       "Switching": {
         "n": 5,
-        "categoryAccuracy": 0.6
+        "categoryAccuracy": 0.8
       },
       "VoIP": {
         "n": 2,
@@ -298,14 +298,14 @@
       },
       "WAN": {
         "n": 6,
-        "categoryAccuracy": 0.6667
+        "categoryAccuracy": 0.8333
       },
       "WiFi": {
         "n": 5,
-        "categoryAccuracy": 0.2
+        "categoryAccuracy": 0.6
       }
     },
-    "avgLatencyMs": 0.052,
+    "avgLatencyMs": 0.068,
     "misses": [
       {
         "text": "Cannot reach the shared drive from the branch office",
@@ -348,34 +348,9 @@
         "predicted": "Access"
       },
       {
-        "text": "Ransomware note on the file server",
-        "expected": "Security",
-        "predicted": "Software"
-      },
-      {
-        "text": "Users on floor 3 lose connectivity after a power blip",
-        "expected": "Network",
-        "predicted": "Software"
-      },
-      {
-        "text": "Wireless controller reports high channel utilization",
-        "expected": "Network",
-        "predicted": "Software"
-      },
-      {
         "text": "Guest Wi-Fi asks for the password again every hour",
         "expected": "Network",
         "predicted": "Access"
-      },
-      {
-        "text": "BGP session to the ISP keeps flapping",
-        "expected": "Network",
-        "predicted": "Software"
-      },
-      {
-        "text": "Duplicate IP conflict on the 10.20.0.0 subnet",
-        "expected": "Network",
-        "predicted": "Software"
       },
       {
         "text": "Load balancer marks the primary node unhealthy",
@@ -394,11 +369,6 @@
       },
       {
         "text": "Captive portal certificate error on the guest SSID",
-        "expected": "Network",
-        "predicted": "Software"
-      },
-      {
-        "text": "Wireless AP in the boardroom keeps rebooting",
         "expected": "Network",
         "predicted": "Software"
       },
@@ -446,6 +416,11 @@
         "text": "Graphics card artifacts on the design workstation",
         "expected": "Hardware",
         "predicted": "Software"
+      },
+      {
+        "text": "Wireless mouse lag on the conference desk",
+        "expected": "Hardware",
+        "predicted": "Network"
       },
       {
         "text": "Headset microphone picks up static",
@@ -674,11 +649,6 @@
       },
       {
         "text": "Sensitive spreadsheet shared with an external address",
-        "expected": "Security",
-        "predicted": "Software"
-      },
-      {
-        "text": "Ransomware extension appears on shared files",
         "expected": "Security",
         "predicted": "Software"
       },
@@ -767,14 +737,14 @@
   "dev": {
     "n": 186,
     "category": {
-      "accuracy": 0.7043,
-      "macroF1": 0.719,
-      "weightedF1": 0.7201,
+      "accuracy": 0.7151,
+      "macroF1": 0.7251,
+      "weightedF1": 0.7273,
       "perClass": {
         "Network": {
-          "precision": 0.931,
-          "recall": 0.7714,
-          "f1": 0.8438,
+          "precision": 0.9063,
+          "recall": 0.8286,
+          "f1": 0.8657,
           "support": 35
         },
         "Access": {
@@ -784,21 +754,21 @@
           "support": 29
         },
         "Software": {
-          "precision": 0.4348,
+          "precision": 0.4545,
           "recall": 0.8824,
-          "f1": 0.5825,
+          "f1": 0.6,
           "support": 34
         },
         "Hardware": {
-          "precision": 0.7727,
-          "recall": 0.6296,
-          "f1": 0.6939,
+          "precision": 0.7619,
+          "recall": 0.5926,
+          "f1": 0.6667,
           "support": 27
         },
         "Security": {
-          "precision": 0.9048,
-          "recall": 0.6333,
-          "f1": 0.7451,
+          "precision": 0.9091,
+          "recall": 0.6667,
+          "f1": 0.7692,
           "support": 30
         },
         "Email": {
@@ -810,9 +780,9 @@
       },
       "confusion": {
         "Network": {
-          "Network": 27,
+          "Network": 29,
           "Access": 1,
-          "Software": 7,
+          "Software": 5,
           "Hardware": 0,
           "Security": 0,
           "Email": 0
@@ -834,19 +804,19 @@
           "Email": 1
         },
         "Hardware": {
-          "Network": 2,
+          "Network": 3,
           "Access": 0,
           "Software": 8,
-          "Hardware": 17,
+          "Hardware": 16,
           "Security": 0,
           "Email": 0
         },
         "Security": {
           "Network": 0,
           "Access": 3,
-          "Software": 7,
+          "Software": 6,
           "Hardware": 1,
-          "Security": 19,
+          "Security": 20,
           "Email": 0
         },
         "Email": {
@@ -860,14 +830,14 @@
       }
     },
     "priority": {
-      "accuracy": 0.6452,
-      "macroF1": 0.7112,
-      "weightedF1": 0.6394,
+      "accuracy": 0.6505,
+      "macroF1": 0.7124,
+      "weightedF1": 0.6439,
       "perClass": {
         "HIGH": {
-          "precision": 0.5897,
-          "recall": 0.7077,
-          "f1": 0.6434,
+          "precision": 0.6,
+          "recall": 0.7385,
+          "f1": 0.6621,
           "support": 65
         },
         "CRITICAL": {
@@ -877,23 +847,23 @@
           "support": 18
         },
         "MEDIUM": {
-          "precision": 0.5556,
+          "precision": 0.566,
           "recall": 0.4478,
-          "f1": 0.4959,
+          "f1": 0.5,
           "support": 67
         },
         "LOW": {
-          "precision": 0.7429,
-          "recall": 0.7222,
-          "f1": 0.7324,
+          "precision": 0.7353,
+          "recall": 0.6944,
+          "f1": 0.7143,
           "support": 36
         }
       },
       "confusion": {
         "HIGH": {
-          "HIGH": 46,
+          "HIGH": 48,
           "CRITICAL": 1,
-          "MEDIUM": 16,
+          "MEDIUM": 14,
           "LOW": 2
         },
         "CRITICAL": {
@@ -911,13 +881,13 @@
         "LOW": {
           "HIGH": 2,
           "CRITICAL": 0,
-          "MEDIUM": 8,
-          "LOW": 26
+          "MEDIUM": 9,
+          "LOW": 25
         }
       }
     },
     "priorityWithinOneLevel": 0.9785,
-    "severeRecall": 0.7831,
+    "severeRecall": 0.8072,
     "bySubcategory": {
       "Account": {
         "n": 2,
@@ -945,7 +915,7 @@
       },
       "DHCP": {
         "n": 2,
-        "categoryAccuracy": 0.5
+        "categoryAccuracy": 1
       },
       "DNS": {
         "n": 2,
@@ -981,7 +951,7 @@
       },
       "Malware": {
         "n": 4,
-        "categoryAccuracy": 0.25
+        "categoryAccuracy": 0.5
       },
       "MFA": {
         "n": 4,
@@ -1009,7 +979,7 @@
       },
       "Peripherals": {
         "n": 7,
-        "categoryAccuracy": 0.7143
+        "categoryAccuracy": 0.5714
       },
       "Permissions": {
         "n": 3,
@@ -1053,14 +1023,14 @@
       },
       "WAN": {
         "n": 4,
-        "categoryAccuracy": 0.75
+        "categoryAccuracy": 1
       },
       "WiFi": {
         "n": 2,
         "categoryAccuracy": 0.5
       }
     },
-    "avgLatencyMs": 0.043,
+    "avgLatencyMs": 0.056,
     "misses": [
       {
         "text": "Cannot reach the shared drive from the branch office",
@@ -1096,16 +1066,6 @@
         "text": "Guest Wi-Fi asks for the password again every hour",
         "expected": "Network",
         "predicted": "Access"
-      },
-      {
-        "text": "BGP session to the ISP keeps flapping",
-        "expected": "Network",
-        "predicted": "Software"
-      },
-      {
-        "text": "Duplicate IP conflict on the 10.20.0.0 subnet",
-        "expected": "Network",
-        "predicted": "Software"
       },
       {
         "text": "Load balancer marks the primary node unhealthy",
@@ -1151,6 +1111,11 @@
         "text": "RAM upgrade causes random restarts",
         "expected": "Hardware",
         "predicted": "Software"
+      },
+      {
+        "text": "Wireless mouse lag on the conference desk",
+        "expected": "Hardware",
+        "predicted": "Network"
       },
       {
         "text": "Headset microphone picks up static",
@@ -1298,11 +1263,6 @@
         "predicted": "Software"
       },
       {
-        "text": "Ransomware extension appears on shared files",
-        "expected": "Security",
-        "predicted": "Software"
-      },
-      {
         "text": "Failed logins from many countries on one account",
         "expected": "Security",
         "predicted": "Access"
@@ -1342,20 +1302,20 @@
   "test": {
     "n": 118,
     "category": {
-      "accuracy": 0.6949,
-      "macroF1": 0.6973,
-      "weightedF1": 0.6995,
+      "accuracy": 0.7288,
+      "macroF1": 0.7289,
+      "weightedF1": 0.7299,
       "perClass": {
         "Network": {
-          "precision": 0.8667,
-          "recall": 0.7222,
-          "f1": 0.7879,
+          "precision": 0.8889,
+          "recall": 0.8889,
+          "f1": 0.8889,
           "support": 18
         },
         "Software": {
-          "precision": 0.413,
+          "precision": 0.4524,
           "recall": 0.95,
-          "f1": 0.5758,
+          "f1": 0.6129,
           "support": 20
         },
         "Hardware": {
@@ -1377,16 +1337,16 @@
           "support": 17
         },
         "Security": {
-          "precision": 0.875,
-          "recall": 0.35,
-          "f1": 0.5,
+          "precision": 0.8889,
+          "recall": 0.4,
+          "f1": 0.5517,
           "support": 20
         }
       },
       "confusion": {
         "Network": {
-          "Network": 13,
-          "Software": 5,
+          "Network": 16,
+          "Software": 2,
           "Hardware": 0,
           "Access": 0,
           "Email": 0,
@@ -1426,29 +1386,29 @@
         },
         "Security": {
           "Network": 1,
-          "Software": 9,
+          "Software": 8,
           "Hardware": 1,
           "Access": 1,
           "Email": 1,
-          "Security": 7
+          "Security": 8
         }
       }
     },
     "priority": {
-      "accuracy": 0.6017,
-      "macroF1": 0.6712,
-      "weightedF1": 0.6044,
+      "accuracy": 0.5932,
+      "macroF1": 0.665,
+      "weightedF1": 0.5937,
       "perClass": {
         "MEDIUM": {
-          "precision": 0.5278,
-          "recall": 0.413,
-          "f1": 0.4634,
+          "precision": 0.5152,
+          "recall": 0.3696,
+          "f1": 0.4304,
           "support": 46
         },
         "HIGH": {
-          "precision": 0.3953,
-          "recall": 0.5484,
-          "f1": 0.4595,
+          "precision": 0.3913,
+          "recall": 0.5806,
+          "f1": 0.4675,
           "support": 31
         },
         "LOW": {
@@ -1466,14 +1426,14 @@
       },
       "confusion": {
         "MEDIUM": {
-          "MEDIUM": 19,
-          "HIGH": 23,
+          "MEDIUM": 17,
+          "HIGH": 25,
           "LOW": 4,
           "CRITICAL": 0
         },
         "HIGH": {
-          "MEDIUM": 14,
-          "HIGH": 17,
+          "MEDIUM": 13,
+          "HIGH": 18,
           "LOW": 0,
           "CRITICAL": 0
         },
@@ -1492,7 +1452,7 @@
       }
     },
     "priorityWithinOneLevel": 0.9746,
-    "severeRecall": 0.72,
+    "severeRecall": 0.74,
     "bySubcategory": {
       "Account": {
         "n": 4,
@@ -1596,7 +1556,7 @@
       },
       "Switching": {
         "n": 2,
-        "categoryAccuracy": 0.5
+        "categoryAccuracy": 1
       },
       "VPN": {
         "n": 2,
@@ -1612,10 +1572,10 @@
       },
       "WiFi": {
         "n": 3,
-        "categoryAccuracy": 0
+        "categoryAccuracy": 0.6667
       }
     },
-    "avgLatencyMs": 0.049,
+    "avgLatencyMs": 0.042,
     "misses": [
       {
         "text": "Desktop overheating and shutting down under load",
@@ -1628,32 +1588,12 @@
         "predicted": "Software"
       },
       {
-        "text": "Ransomware note on the file server",
-        "expected": "Security",
-        "predicted": "Software"
-      },
-      {
-        "text": "Users on floor 3 lose connectivity after a power blip",
-        "expected": "Network",
-        "predicted": "Software"
-      },
-      {
-        "text": "Wireless controller reports high channel utilization",
-        "expected": "Network",
-        "predicted": "Software"
-      },
-      {
         "text": "Site-to-site tunnel to the warehouse is down",
         "expected": "Network",
         "predicted": "Software"
       },
       {
         "text": "Captive portal certificate error on the guest SSID",
-        "expected": "Network",
-        "predicted": "Software"
-      },
-      {
-        "text": "Wireless AP in the boardroom keeps rebooting",
         "expected": "Network",
         "predicted": "Software"
       },
@@ -1799,78 +1739,5 @@
       }
     ]
   },
-  "comparison": {
-    "subset": 3,
-    "valid": 3,
-    "fallback": 0,
-    "avgLatencyMs": 45495.9,
-    "report": {
-      "n": 3,
-      "category": {
-        "accuracy": 1,
-        "macroF1": 1,
-        "weightedF1": 1,
-        "perClass": {
-          "Network": {
-            "precision": 1,
-            "recall": 1,
-            "f1": 1,
-            "support": 3
-          }
-        },
-        "confusion": {
-          "Network": {
-            "Network": 3
-          }
-        }
-      },
-      "priority": {
-        "accuracy": 0.6667,
-        "macroF1": 0.5556,
-        "weightedF1": 0.5556,
-        "perClass": {
-          "HIGH": {
-            "precision": 0.5,
-            "recall": 1,
-            "f1": 0.6667,
-            "support": 1
-          },
-          "CRITICAL": {
-            "precision": 0,
-            "recall": 0,
-            "f1": 0,
-            "support": 1
-          },
-          "MEDIUM": {
-            "precision": 1,
-            "recall": 1,
-            "f1": 1,
-            "support": 1
-          }
-        },
-        "confusion": {
-          "HIGH": {
-            "HIGH": 1,
-            "CRITICAL": 0,
-            "MEDIUM": 0
-          },
-          "CRITICAL": {
-            "HIGH": 1,
-            "CRITICAL": 0,
-            "MEDIUM": 0
-          },
-          "MEDIUM": {
-            "HIGH": 0,
-            "CRITICAL": 0,
-            "MEDIUM": 1
-          }
-        }
-      },
-      "priorityWithinOneLevel": 1,
-      "severeRecall": 1,
-      "bySubcategory": {},
-      "avgLatencyMs": 0.076,
-      "misses": []
-    }
-  }
+  "comparison": null
 }

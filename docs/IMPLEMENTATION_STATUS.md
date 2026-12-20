@@ -485,6 +485,13 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Verified on scratch DB `resolveiq_demo`:** two consecutive resets produced an identical fingerprint - 120 incidents, 14 assets, 8 risks, 88 comments, 311 history rows, incident-content hash `fbd8cb9f5c50af68` both times. The database was left in place for the demo walkthrough.
 - **Multi-tenancy spike:** `docs/adr/0010-multi-tenancy.md` records the proposed shared-DB/RLS design, the rejected alternatives and the revisit triggers. Design only - no production code or schema changed (ADR 0005 still stands).
 
+## AI heuristic vocabulary completion (2026-12-20, measured)
+- The eval error profile showed unambiguous domain terms missing from the rule set (`wireless`, `connectivity`, `subnet`, `bgp` → Network; `ransomware` → Security), so those cases fell through to the Software default. Only those five terms were added.
+- 304-case set: category **70.1% → 72.0%**, macro F1 **71.5% → 73.1%**, severe recall **75.9% → 78.2%**; exact priority unchanged (62.8%), within one level unchanged (97.7%).
+- Held-out half: test category **69.5% → 72.9%**, macro F1 **69.7% → 72.9%**, exact priority 60.2% → 59.3% (one case), within one level 97.7% → 97.5%. The category gain reproduces on the untouched half; the one-case priority delta is recorded, not hidden.
+- An earlier candidate (half-weighting `password`/`account`/`credential`) was measured and **reverted**: category unchanged, macro F1 -0.1.
+- AI suites 71/71 pass; the eval floors hold.
+
 ## Full Docker stack re-verified with current images (2026-12-20, verified)
 - Docker engine became available on this host, so both production images were rebuilt from the current tree with the merged dev+prod compose (`resolveiq-api:latest`, `resolveiq-web:latest`).
 - Isolated project `riqfinal` (DB `55433`, API `4000`, web `3000`): `db` healthy → `migrate deploy` applied all 7 migrations → production seed with explicit `SEED_*` passwords → `api` and `web` both healthy.

@@ -38,7 +38,7 @@ Docker alternative: `docker compose up -d db` then same commands. Full stack (db
 ## AI configuration
 `OLLAMA_URL=http://localhost:11434`, `OLLAMA_MODEL=qwen2.5:3b` in .env (qwen3.5:9b also present locally). Measured on this CPU: live classify ≈19–25s → with the shipped `AI_TIMEOUT_MS=5000` the validated heuristic fallback answers interactively; raise the timeout on faster hardware for live generation. App works fully offline. Never expose Ollama publicly. In Docker, host Ollama must bind beyond loopback (`OLLAMA_HOST=0.0.0.0`) or the fallback stays active.
 
-AI quality is **measured, not claimed**: on the 304-case labeled set the heuristic fallback scores category accuracy **70.1%** (macro F1 71.5%), exact priority **62.8%**, severe-priority recall 75.9%, with a held-out 40% test split reported separately — see `docs/performance/ai-eval-report.md`. Treat AI output as advisory: it is Zod-validated and never executes privileged actions.
+AI quality is **measured, not claimed**: on the 304-case labeled set the heuristic fallback scores category accuracy **72.0%** (macro F1 73.1%), exact priority **62.8%**, severe-priority recall 78.2%, with a held-out 40% test split reported separately (test half: category 72.9%, macro F1 72.9%) — see `docs/performance/ai-eval-report.md`. Treat AI output as advisory: it is Zod-validated and never executes privileged actions.
 
 ## Testing
 ```powershell
