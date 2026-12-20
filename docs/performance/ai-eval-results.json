@@ -4,107 +4,107 @@
   "heuristic": {
     "n": 304,
     "category": {
-      "accuracy": 0.7204,
-      "macroF1": 0.7307,
-      "weightedF1": 0.7306,
+      "accuracy": 0.8224,
+      "macroF1": 0.823,
+      "weightedF1": 0.8228,
       "perClass": {
         "Network": {
-          "precision": 0.9,
-          "recall": 0.8491,
-          "f1": 0.8738,
+          "precision": 0.8889,
+          "recall": 0.9057,
+          "f1": 0.8972,
           "support": 53
         },
         "Access": {
-          "precision": 0.7917,
-          "recall": 0.76,
-          "f1": 0.7755,
+          "precision": 0.7833,
+          "recall": 0.94,
+          "f1": 0.8545,
           "support": 50
         },
         "Software": {
-          "precision": 0.4537,
-          "recall": 0.9074,
-          "f1": 0.6049,
+          "precision": 0.662,
+          "recall": 0.8704,
+          "f1": 0.752,
           "support": 54
         },
         "Hardware": {
-          "precision": 0.8378,
-          "recall": 0.6327,
-          "f1": 0.7209,
+          "precision": 0.8864,
+          "recall": 0.7959,
+          "f1": 0.8387,
           "support": 49
         },
         "Security": {
-          "precision": 0.9032,
-          "recall": 0.56,
-          "f1": 0.6914,
+          "precision": 0.9189,
+          "recall": 0.68,
+          "f1": 0.7816,
           "support": 50
         },
         "Email": {
-          "precision": 0.9333,
-          "recall": 0.5833,
-          "f1": 0.7179,
+          "precision": 0.9211,
+          "recall": 0.7292,
+          "f1": 0.814,
           "support": 48
         }
       },
       "confusion": {
         "Network": {
-          "Network": 45,
-          "Access": 1,
-          "Software": 7,
+          "Network": 48,
+          "Access": 2,
+          "Software": 3,
           "Hardware": 0,
           "Security": 0,
           "Email": 0
         },
         "Access": {
           "Network": 0,
-          "Access": 38,
-          "Software": 10,
-          "Hardware": 1,
+          "Access": 47,
+          "Software": 2,
+          "Hardware": 0,
           "Security": 1,
           "Email": 0
         },
         "Software": {
           "Network": 1,
-          "Access": 0,
-          "Software": 49,
+          "Access": 1,
+          "Software": 47,
           "Hardware": 2,
           "Security": 1,
-          "Email": 1
+          "Email": 2
         },
         "Hardware": {
           "Network": 3,
           "Access": 0,
-          "Software": 15,
-          "Hardware": 31,
+          "Software": 7,
+          "Hardware": 39,
           "Security": 0,
           "Email": 0
         },
         "Security": {
-          "Network": 1,
-          "Access": 4,
-          "Software": 14,
+          "Network": 2,
+          "Access": 3,
+          "Software": 8,
           "Hardware": 2,
-          "Security": 28,
+          "Security": 34,
           "Email": 1
         },
         "Email": {
           "Network": 0,
-          "Access": 5,
-          "Software": 13,
+          "Access": 7,
+          "Software": 4,
           "Hardware": 1,
           "Security": 1,
-          "Email": 28
+          "Email": 35
         }
       }
     },
     "priority": {
-      "accuracy": 0.6283,
-      "macroF1": 0.6965,
-      "weightedF1": 0.6231,
+      "accuracy": 0.6316,
+      "macroF1": 0.6964,
+      "weightedF1": 0.6222,
       "perClass": {
         "HIGH": {
-          "precision": 0.5238,
-          "recall": 0.6875,
-          "f1": 0.5946,
+          "precision": 0.5182,
+          "recall": 0.7396,
+          "f1": 0.6094,
           "support": 96
         },
         "CRITICAL": {
@@ -114,9 +114,9 @@
           "support": 37
         },
         "MEDIUM": {
-          "precision": 0.5465,
-          "recall": 0.4159,
-          "f1": 0.4724,
+          "precision": 0.5733,
+          "recall": 0.3805,
+          "f1": 0.4574,
           "support": 113
         },
         "LOW": {
@@ -128,9 +128,9 @@
       },
       "confusion": {
         "HIGH": {
-          "HIGH": 66,
+          "HIGH": 71,
           "CRITICAL": 1,
-          "MEDIUM": 27,
+          "MEDIUM": 22,
           "LOW": 2
         },
         "CRITICAL": {
@@ -140,41 +140,41 @@
           "LOW": 0
         },
         "MEDIUM": {
-          "HIGH": 55,
+          "HIGH": 59,
           "CRITICAL": 0,
-          "MEDIUM": 47,
+          "MEDIUM": 43,
           "LOW": 11
         },
         "LOW": {
-          "HIGH": 5,
+          "HIGH": 7,
           "CRITICAL": 0,
-          "MEDIUM": 12,
+          "MEDIUM": 10,
           "LOW": 41
         }
       }
     },
-    "priorityWithinOneLevel": 0.977,
-    "severeRecall": 0.782,
+    "priorityWithinOneLevel": 0.9704,
+    "severeRecall": 0.8195,
     "bySubcategory": {
       "Account": {
         "n": 6,
-        "categoryAccuracy": 0.8333
+        "categoryAccuracy": 1
       },
       "Browser": {
         "n": 5,
-        "categoryAccuracy": 1
+        "categoryAccuracy": 0.8
       },
       "Data": {
         "n": 8,
-        "categoryAccuracy": 0.125
+        "categoryAccuracy": 0.25
       },
       "Deliverability": {
         "n": 7,
-        "categoryAccuracy": 0.2857
+        "categoryAccuracy": 0.5714
       },
       "Desktop": {
         "n": 7,
-        "categoryAccuracy": 0.2857
+        "categoryAccuracy": 0.8571
       },
       "Developer tools": {
         "n": 4,
@@ -190,7 +190,7 @@
       },
       "Exchange": {
         "n": 11,
-        "categoryAccuracy": 0.5455
+        "categoryAccuracy": 0.8182
       },
       "Firewall": {
         "n": 2,
@@ -198,7 +198,7 @@
       },
       "Identity": {
         "n": 18,
-        "categoryAccuracy": 0.3889
+        "categoryAccuracy": 0.7778
       },
       "Laptop": {
         "n": 6,
@@ -210,7 +210,7 @@
       },
       "Line of business": {
         "n": 8,
-        "categoryAccuracy": 1
+        "categoryAccuracy": 0.875
       },
       "Lists": {
         "n": 1,
@@ -218,19 +218,19 @@
       },
       "Load balancing": {
         "n": 1,
-        "categoryAccuracy": 0
+        "categoryAccuracy": 1
       },
       "Malware": {
         "n": 9,
-        "categoryAccuracy": 0.5556
+        "categoryAccuracy": 0.7778
       },
       "MFA": {
         "n": 6,
-        "categoryAccuracy": 0.5
+        "categoryAccuracy": 1
       },
       "Mobile": {
         "n": 3,
-        "categoryAccuracy": 0
+        "categoryAccuracy": 0.6667
       },
       "Office": {
         "n": 9,
@@ -242,7 +242,7 @@
       },
       "Outlook": {
         "n": 12,
-        "categoryAccuracy": 0.5833
+        "categoryAccuracy": 0.6667
       },
       "Password": {
         "n": 5,
@@ -250,7 +250,7 @@
       },
       "Peripherals": {
         "n": 10,
-        "categoryAccuracy": 0.6
+        "categoryAccuracy": 0.8
       },
       "Permissions": {
         "n": 6,
@@ -262,7 +262,7 @@
       },
       "Printing": {
         "n": 5,
-        "categoryAccuracy": 0.8
+        "categoryAccuracy": 1
       },
       "Proxy": {
         "n": 2,
@@ -278,15 +278,15 @@
       },
       "Storage": {
         "n": 3,
-        "categoryAccuracy": 0.3333
+        "categoryAccuracy": 0.6667
       },
       "Switching": {
         "n": 5,
-        "categoryAccuracy": 0.8
+        "categoryAccuracy": 1
       },
       "VoIP": {
         "n": 2,
-        "categoryAccuracy": 0
+        "categoryAccuracy": 1
       },
       "VPN": {
         "n": 5,
@@ -294,18 +294,18 @@
       },
       "Vulnerability": {
         "n": 6,
-        "categoryAccuracy": 0.1667
+        "categoryAccuracy": 0.3333
       },
       "WAN": {
         "n": 6,
-        "categoryAccuracy": 0.8333
+        "categoryAccuracy": 0.6667
       },
       "WiFi": {
         "n": 5,
         "categoryAccuracy": 0.6
       }
     },
-    "avgLatencyMs": 0.068,
+    "avgLatencyMs": 0.148,
     "misses": [
       {
         "text": "Cannot reach the shared drive from the branch office",
@@ -348,19 +348,19 @@
         "predicted": "Access"
       },
       {
+        "text": "Outlook profile corrupted after Windows update",
+        "expected": "Email",
+        "predicted": "Access"
+      },
+      {
         "text": "Guest Wi-Fi asks for the password again every hour",
         "expected": "Network",
         "predicted": "Access"
       },
       {
-        "text": "Load balancer marks the primary node unhealthy",
+        "text": "BGP session to the ISP keeps flapping",
         "expected": "Network",
-        "predicted": "Software"
-      },
-      {
-        "text": "Port channel between core switches is down",
-        "expected": "Network",
-        "predicted": "Software"
+        "predicted": "Access"
       },
       {
         "text": "Site-to-site tunnel to the warehouse is down",
@@ -373,19 +373,14 @@
         "predicted": "Software"
       },
       {
-        "text": "Jitter makes the IP phone calls choppy",
-        "expected": "Network",
-        "predicted": "Software"
-      },
-      {
-        "text": "Softphone cannot register with the SIP server",
-        "expected": "Network",
-        "predicted": "Software"
-      },
-      {
         "text": "Outlook add-in prevents the app from closing",
         "expected": "Software",
         "predicted": "Email"
+      },
+      {
+        "text": "Firefox profile lost bookmarks after the refresh",
+        "expected": "Software",
+        "predicted": "Access"
       },
       {
         "text": "Docker image pull fails behind the proxy",
@@ -398,19 +393,14 @@
         "predicted": "Security"
       },
       {
+        "text": "Antivirus quarantines the finance plugin",
+        "expected": "Software",
+        "predicted": "Email"
+      },
+      {
         "text": "Microsoft Teams screen sharing is black",
         "expected": "Software",
         "predicted": "Hardware"
-      },
-      {
-        "text": "Desktop beeps repeatedly at boot",
-        "expected": "Hardware",
-        "predicted": "Software"
-      },
-      {
-        "text": "RAM upgrade causes random restarts",
-        "expected": "Hardware",
-        "predicted": "Software"
       },
       {
         "text": "Graphics card artifacts on the design workstation",
@@ -423,29 +413,9 @@
         "predicted": "Network"
       },
       {
-        "text": "Headset microphone picks up static",
-        "expected": "Hardware",
-        "predicted": "Software"
-      },
-      {
-        "text": "Scanner produces vertical streaks",
-        "expected": "Hardware",
-        "predicted": "Software"
-      },
-      {
-        "text": "UPS beeps and shuts down under load",
-        "expected": "Hardware",
-        "predicted": "Software"
-      },
-      {
         "text": "External SSD disconnects randomly",
         "expected": "Hardware",
         "predicted": "Network"
-      },
-      {
-        "text": "RAID controller shows a degraded array",
-        "expected": "Hardware",
-        "predicted": "Software"
       },
       {
         "text": "Server drive bay light is red",
@@ -454,16 +424,6 @@
       },
       {
         "text": "Projector does not detect HDMI input",
-        "expected": "Hardware",
-        "predicted": "Software"
-      },
-      {
-        "text": "Barcode scanner stops reading after an hour",
-        "expected": "Hardware",
-        "predicted": "Software"
-      },
-      {
-        "text": "Workstation power supply trips the breaker",
         "expected": "Hardware",
         "predicted": "Software"
       },
@@ -483,72 +443,17 @@
         "predicted": "Software"
       },
       {
-        "text": "Authenticator codes always invalid",
-        "expected": "Access",
-        "predicted": "Software"
-      },
-      {
-        "text": "Recovery code already used",
-        "expected": "Access",
-        "predicted": "Software"
-      },
-      {
-        "text": "Guest user invitation link is invalid",
-        "expected": "Access",
-        "predicted": "Software"
-      },
-      {
-        "text": "Fingerprint reader fails after the update",
-        "expected": "Access",
-        "predicted": "Software"
-      },
-      {
-        "text": "Smart card certificate is not recognized",
-        "expected": "Access",
-        "predicted": "Software"
-      },
-      {
-        "text": "Kerberos ticket errors on the file share",
-        "expected": "Access",
-        "predicted": "Software"
-      },
-      {
         "text": "LDAP bind fails after the certificate renewal",
         "expected": "Access",
         "predicted": "Software"
       },
       {
-        "text": "User sees another person's name in the profile",
-        "expected": "Access",
-        "predicted": "Software"
-      },
-      {
-        "text": "Conditional access blocks the new laptop",
-        "expected": "Access",
-        "predicted": "Hardware"
-      },
-      {
-        "text": "Session expires every five minutes",
-        "expected": "Access",
-        "predicted": "Software"
-      },
-      {
-        "text": "Sent items missing after the migration",
+        "text": "Outlook stuck on loading profile",
         "expected": "Email",
-        "predicted": "Software"
+        "predicted": "Access"
       },
       {
         "text": "Mail flow delayed by hours",
-        "expected": "Email",
-        "predicted": "Software"
-      },
-      {
-        "text": "Attachment blocked with a transport rule error",
-        "expected": "Email",
-        "predicted": "Software"
-      },
-      {
-        "text": "ActiveSync fails on Android",
         "expected": "Email",
         "predicted": "Software"
       },
@@ -563,27 +468,12 @@
         "predicted": "Software"
       },
       {
-        "text": "Meeting invites go to the wrong time zone",
-        "expected": "Email",
-        "predicted": "Software"
-      },
-      {
         "text": "Phishing report add-in is missing",
         "expected": "Email",
         "predicted": "Security"
       },
       {
         "text": "Exchange database is in dirty shutdown state",
-        "expected": "Email",
-        "predicted": "Software"
-      },
-      {
-        "text": "SPF failure for the marketing domain",
-        "expected": "Email",
-        "predicted": "Software"
-      },
-      {
-        "text": "DKIM signature invalid on newsletters",
         "expected": "Email",
         "predicted": "Software"
       },
@@ -598,34 +488,14 @@
         "predicted": "Access"
       },
       {
-        "text": "Outbox is stuck with one message",
-        "expected": "Email",
-        "predicted": "Software"
-      },
-      {
-        "text": "Contact groups disappeared after sync",
-        "expected": "Email",
-        "predicted": "Software"
-      },
-      {
         "text": "Mails from the scanner land in junk",
         "expected": "Email",
-        "predicted": "Software"
+        "predicted": "Hardware"
       },
       {
         "text": "MFA prompt appears when adding an email account",
         "expected": "Email",
         "predicted": "Access"
-      },
-      {
-        "text": "Mail server disk is full and delivery stopped",
-        "expected": "Email",
-        "predicted": "Hardware"
-      },
-      {
-        "text": "Endpoint protection flags a trojan in the download folder",
-        "expected": "Security",
-        "predicted": "Software"
       },
       {
         "text": "USB drive found in the parking lot",
@@ -645,7 +515,7 @@
       {
         "text": "Weak TLS version enabled on the load balancer",
         "expected": "Security",
-        "predicted": "Software"
+        "predicted": "Network"
       },
       {
         "text": "Sensitive spreadsheet shared with an external address",
@@ -658,22 +528,7 @@
         "predicted": "Access"
       },
       {
-        "text": "Failed logins from many countries on one account",
-        "expected": "Security",
-        "predicted": "Access"
-      },
-      {
         "text": "Database backup stored unencrypted on a share",
-        "expected": "Security",
-        "predicted": "Software"
-      },
-      {
-        "text": "Macro-enabled document received from a supplier",
-        "expected": "Security",
-        "predicted": "Software"
-      },
-      {
-        "text": "Server has a critical CVE without a patch",
         "expected": "Security",
         "predicted": "Software"
       },
@@ -708,11 +563,6 @@
         "predicted": "Software"
       },
       {
-        "text": "Password spray detected against OWA",
-        "expected": "Security",
-        "predicted": "Access"
-      },
-      {
         "text": "Certificate private key found on a shared drive",
         "expected": "Security",
         "predicted": "Software"
@@ -723,121 +573,116 @@
         "predicted": "Software"
       },
       {
-        "text": "Data loss prevention blocked a large upload",
-        "expected": "Security",
-        "predicted": "Software"
-      },
-      {
         "text": "Stolen session cookie used from another device",
         "expected": "Security",
-        "predicted": "Software"
+        "predicted": "Access"
       }
     ]
   },
   "dev": {
     "n": 186,
     "category": {
-      "accuracy": 0.7151,
-      "macroF1": 0.7251,
-      "weightedF1": 0.7273,
+      "accuracy": 0.8763,
+      "macroF1": 0.8758,
+      "weightedF1": 0.8764,
       "perClass": {
         "Network": {
-          "precision": 0.9063,
-          "recall": 0.8286,
-          "f1": 0.8657,
+          "precision": 0.9143,
+          "recall": 0.9143,
+          "f1": 0.9143,
           "support": 35
         },
         "Access": {
-          "precision": 0.76,
-          "recall": 0.6552,
-          "f1": 0.7037,
+          "precision": 0.8,
+          "recall": 0.9655,
+          "f1": 0.875,
           "support": 29
         },
         "Software": {
-          "precision": 0.4545,
-          "recall": 0.8824,
-          "f1": 0.6,
+          "precision": 0.8485,
+          "recall": 0.8235,
+          "f1": 0.8358,
           "support": 34
         },
         "Hardware": {
-          "precision": 0.7619,
-          "recall": 0.5926,
-          "f1": 0.6667,
+          "precision": 0.8519,
+          "recall": 0.8519,
+          "f1": 0.8519,
           "support": 27
         },
         "Security": {
-          "precision": 0.9091,
-          "recall": 0.6667,
-          "f1": 0.7692,
+          "precision": 0.9286,
+          "recall": 0.8667,
+          "f1": 0.8966,
           "support": 30
         },
         "Email": {
-          "precision": 0.95,
-          "recall": 0.6129,
-          "f1": 0.7451,
+          "precision": 0.9286,
+          "recall": 0.8387,
+          "f1": 0.8814,
           "support": 31
         }
       },
       "confusion": {
         "Network": {
-          "Network": 29,
-          "Access": 1,
-          "Software": 5,
+          "Network": 32,
+          "Access": 2,
+          "Software": 1,
           "Hardware": 0,
           "Security": 0,
           "Email": 0
         },
         "Access": {
           "Network": 0,
-          "Access": 19,
-          "Software": 8,
-          "Hardware": 1,
+          "Access": 28,
+          "Software": 0,
+          "Hardware": 0,
           "Security": 1,
           "Email": 0
         },
         "Software": {
           "Network": 0,
-          "Access": 0,
-          "Software": 30,
+          "Access": 1,
+          "Software": 28,
           "Hardware": 2,
           "Security": 1,
-          "Email": 1
+          "Email": 2
         },
         "Hardware": {
           "Network": 3,
           "Access": 0,
-          "Software": 8,
-          "Hardware": 16,
+          "Software": 1,
+          "Hardware": 23,
           "Security": 0,
           "Email": 0
         },
         "Security": {
           "Network": 0,
-          "Access": 3,
-          "Software": 6,
+          "Access": 1,
+          "Software": 2,
           "Hardware": 1,
-          "Security": 20,
+          "Security": 26,
           "Email": 0
         },
         "Email": {
           "Network": 0,
-          "Access": 2,
-          "Software": 9,
+          "Access": 3,
+          "Software": 1,
           "Hardware": 1,
           "Security": 0,
-          "Email": 19
+          "Email": 26
         }
       }
     },
     "priority": {
-      "accuracy": 0.6505,
-      "macroF1": 0.7124,
-      "weightedF1": 0.6439,
+      "accuracy": 0.6559,
+      "macroF1": 0.7123,
+      "weightedF1": 0.6436,
       "perClass": {
         "HIGH": {
-          "precision": 0.6,
-          "recall": 0.7385,
-          "f1": 0.6621,
+          "precision": 0.5843,
+          "recall": 0.8,
+          "f1": 0.6753,
           "support": 65
         },
         "CRITICAL": {
@@ -847,9 +692,9 @@
           "support": 18
         },
         "MEDIUM": {
-          "precision": 0.566,
-          "recall": 0.4478,
-          "f1": 0.5,
+          "precision": 0.6136,
+          "recall": 0.403,
+          "f1": 0.4865,
           "support": 67
         },
         "LOW": {
@@ -861,9 +706,9 @@
       },
       "confusion": {
         "HIGH": {
-          "HIGH": 48,
+          "HIGH": 52,
           "CRITICAL": 1,
-          "MEDIUM": 14,
+          "MEDIUM": 10,
           "LOW": 2
         },
         "CRITICAL": {
@@ -873,41 +718,41 @@
           "LOW": 0
         },
         "MEDIUM": {
-          "HIGH": 30,
+          "HIGH": 33,
           "CRITICAL": 0,
-          "MEDIUM": 30,
+          "MEDIUM": 27,
           "LOW": 7
         },
         "LOW": {
-          "HIGH": 2,
+          "HIGH": 4,
           "CRITICAL": 0,
-          "MEDIUM": 9,
+          "MEDIUM": 7,
           "LOW": 25
         }
       }
     },
-    "priorityWithinOneLevel": 0.9785,
-    "severeRecall": 0.8072,
+    "priorityWithinOneLevel": 0.9677,
+    "severeRecall": 0.8554,
     "bySubcategory": {
       "Account": {
         "n": 2,
-        "categoryAccuracy": 0.5
+        "categoryAccuracy": 1
       },
       "Browser": {
         "n": 5,
-        "categoryAccuracy": 1
+        "categoryAccuracy": 0.8
       },
       "Data": {
         "n": 4,
-        "categoryAccuracy": 0.25
+        "categoryAccuracy": 0.5
       },
       "Deliverability": {
         "n": 4,
-        "categoryAccuracy": 0.25
+        "categoryAccuracy": 0.5
       },
       "Desktop": {
         "n": 5,
-        "categoryAccuracy": 0.4
+        "categoryAccuracy": 1
       },
       "Developer tools": {
         "n": 3,
@@ -923,7 +768,7 @@
       },
       "Exchange": {
         "n": 7,
-        "categoryAccuracy": 0.5714
+        "categoryAccuracy": 1
       },
       "Firewall": {
         "n": 1,
@@ -931,7 +776,7 @@
       },
       "Identity": {
         "n": 12,
-        "categoryAccuracy": 0.3333
+        "categoryAccuracy": 0.9167
       },
       "Laptop": {
         "n": 4,
@@ -939,7 +784,7 @@
       },
       "Line of business": {
         "n": 7,
-        "categoryAccuracy": 1
+        "categoryAccuracy": 0.8571
       },
       "Lists": {
         "n": 1,
@@ -947,19 +792,19 @@
       },
       "Load balancing": {
         "n": 1,
-        "categoryAccuracy": 0
+        "categoryAccuracy": 1
       },
       "Malware": {
         "n": 4,
-        "categoryAccuracy": 0.5
+        "categoryAccuracy": 1
       },
       "MFA": {
         "n": 4,
-        "categoryAccuracy": 0.25
+        "categoryAccuracy": 1
       },
       "Mobile": {
         "n": 2,
-        "categoryAccuracy": 0
+        "categoryAccuracy": 1
       },
       "Office": {
         "n": 6,
@@ -971,7 +816,7 @@
       },
       "Outlook": {
         "n": 5,
-        "categoryAccuracy": 0.6
+        "categoryAccuracy": 1
       },
       "Password": {
         "n": 2,
@@ -979,7 +824,7 @@
       },
       "Peripherals": {
         "n": 7,
-        "categoryAccuracy": 0.5714
+        "categoryAccuracy": 0.8571
       },
       "Permissions": {
         "n": 3,
@@ -991,7 +836,7 @@
       },
       "Printing": {
         "n": 3,
-        "categoryAccuracy": 0.6667
+        "categoryAccuracy": 1
       },
       "Proxy": {
         "n": 1,
@@ -1003,15 +848,15 @@
       },
       "Storage": {
         "n": 3,
-        "categoryAccuracy": 0.3333
+        "categoryAccuracy": 0.6667
       },
       "Switching": {
         "n": 3,
-        "categoryAccuracy": 0.6667
+        "categoryAccuracy": 1
       },
       "VoIP": {
         "n": 2,
-        "categoryAccuracy": 0
+        "categoryAccuracy": 1
       },
       "VPN": {
         "n": 3,
@@ -1019,18 +864,18 @@
       },
       "Vulnerability": {
         "n": 3,
-        "categoryAccuracy": 0.3333
+        "categoryAccuracy": 0.6667
       },
       "WAN": {
         "n": 4,
-        "categoryAccuracy": 1
+        "categoryAccuracy": 0.75
       },
       "WiFi": {
         "n": 2,
         "categoryAccuracy": 0.5
       }
     },
-    "avgLatencyMs": 0.056,
+    "avgLatencyMs": 0.095,
     "misses": [
       {
         "text": "Cannot reach the shared drive from the branch office",
@@ -1063,29 +908,19 @@
         "predicted": "Access"
       },
       {
+        "text": "Outlook profile corrupted after Windows update",
+        "expected": "Email",
+        "predicted": "Access"
+      },
+      {
         "text": "Guest Wi-Fi asks for the password again every hour",
         "expected": "Network",
         "predicted": "Access"
       },
       {
-        "text": "Load balancer marks the primary node unhealthy",
+        "text": "BGP session to the ISP keeps flapping",
         "expected": "Network",
-        "predicted": "Software"
-      },
-      {
-        "text": "Port channel between core switches is down",
-        "expected": "Network",
-        "predicted": "Software"
-      },
-      {
-        "text": "Jitter makes the IP phone calls choppy",
-        "expected": "Network",
-        "predicted": "Software"
-      },
-      {
-        "text": "Softphone cannot register with the SIP server",
-        "expected": "Network",
-        "predicted": "Software"
+        "predicted": "Access"
       },
       {
         "text": "Outlook add-in prevents the app from closing",
@@ -1093,9 +928,19 @@
         "predicted": "Email"
       },
       {
+        "text": "Firefox profile lost bookmarks after the refresh",
+        "expected": "Software",
+        "predicted": "Access"
+      },
+      {
         "text": "Git credential helper keeps prompting",
         "expected": "Software",
         "predicted": "Security"
+      },
+      {
+        "text": "Antivirus quarantines the finance plugin",
+        "expected": "Software",
+        "predicted": "Email"
       },
       {
         "text": "Microsoft Teams screen sharing is black",
@@ -1103,34 +948,9 @@
         "predicted": "Hardware"
       },
       {
-        "text": "Desktop beeps repeatedly at boot",
-        "expected": "Hardware",
-        "predicted": "Software"
-      },
-      {
-        "text": "RAM upgrade causes random restarts",
-        "expected": "Hardware",
-        "predicted": "Software"
-      },
-      {
         "text": "Wireless mouse lag on the conference desk",
         "expected": "Hardware",
         "predicted": "Network"
-      },
-      {
-        "text": "Headset microphone picks up static",
-        "expected": "Hardware",
-        "predicted": "Software"
-      },
-      {
-        "text": "Scanner produces vertical streaks",
-        "expected": "Hardware",
-        "predicted": "Software"
-      },
-      {
-        "text": "UPS beeps and shuts down under load",
-        "expected": "Hardware",
-        "predicted": "Software"
       },
       {
         "text": "External SSD disconnects randomly",
@@ -1138,89 +958,9 @@
         "predicted": "Network"
       },
       {
-        "text": "RAID controller shows a degraded array",
-        "expected": "Hardware",
-        "predicted": "Software"
-      },
-      {
-        "text": "Barcode scanner stops reading after an hour",
-        "expected": "Hardware",
-        "predicted": "Software"
-      },
-      {
         "text": "Ethernet adapter missing from device manager",
         "expected": "Hardware",
         "predicted": "Network"
-      },
-      {
-        "text": "Authenticator codes always invalid",
-        "expected": "Access",
-        "predicted": "Software"
-      },
-      {
-        "text": "Recovery code already used",
-        "expected": "Access",
-        "predicted": "Software"
-      },
-      {
-        "text": "Guest user invitation link is invalid",
-        "expected": "Access",
-        "predicted": "Software"
-      },
-      {
-        "text": "Fingerprint reader fails after the update",
-        "expected": "Access",
-        "predicted": "Software"
-      },
-      {
-        "text": "Smart card certificate is not recognized",
-        "expected": "Access",
-        "predicted": "Software"
-      },
-      {
-        "text": "Kerberos ticket errors on the file share",
-        "expected": "Access",
-        "predicted": "Software"
-      },
-      {
-        "text": "User sees another person's name in the profile",
-        "expected": "Access",
-        "predicted": "Software"
-      },
-      {
-        "text": "Conditional access blocks the new laptop",
-        "expected": "Access",
-        "predicted": "Hardware"
-      },
-      {
-        "text": "Session expires every five minutes",
-        "expected": "Access",
-        "predicted": "Software"
-      },
-      {
-        "text": "Sent items missing after the migration",
-        "expected": "Email",
-        "predicted": "Software"
-      },
-      {
-        "text": "Attachment blocked with a transport rule error",
-        "expected": "Email",
-        "predicted": "Software"
-      },
-      {
-        "text": "ActiveSync fails on Android",
-        "expected": "Email",
-        "predicted": "Software"
-      },
-      {
-        "text": "Meeting invites go to the wrong time zone",
-        "expected": "Email",
-        "predicted": "Software"
-      },
-      {
-        "text": "SPF failure for the marketing domain",
-        "expected": "Email",
-        "predicted": "Software"
       },
       {
         "text": "Bulk mail from the ERP is throttled",
@@ -1228,29 +968,9 @@
         "predicted": "Software"
       },
       {
-        "text": "Outbox is stuck with one message",
-        "expected": "Email",
-        "predicted": "Software"
-      },
-      {
-        "text": "Contact groups disappeared after sync",
-        "expected": "Email",
-        "predicted": "Software"
-      },
-      {
         "text": "Mails from the scanner land in junk",
         "expected": "Email",
-        "predicted": "Software"
-      },
-      {
-        "text": "Mail server disk is full and delivery stopped",
-        "expected": "Email",
         "predicted": "Hardware"
-      },
-      {
-        "text": "Endpoint protection flags a trojan in the download folder",
-        "expected": "Security",
-        "predicted": "Software"
       },
       {
         "text": "SSL certificate on the payment gateway is expiring",
@@ -1263,21 +983,6 @@
         "predicted": "Software"
       },
       {
-        "text": "Failed logins from many countries on one account",
-        "expected": "Security",
-        "predicted": "Access"
-      },
-      {
-        "text": "Macro-enabled document received from a supplier",
-        "expected": "Security",
-        "predicted": "Software"
-      },
-      {
-        "text": "Server has a critical CVE without a patch",
-        "expected": "Security",
-        "predicted": "Software"
-      },
-      {
         "text": "Laptop stolen from a car with corporate data",
         "expected": "Security",
         "predicted": "Hardware"
@@ -1286,48 +991,38 @@
         "text": "Privileged account shares a password with three people",
         "expected": "Security",
         "predicted": "Access"
-      },
-      {
-        "text": "Password spray detected against OWA",
-        "expected": "Security",
-        "predicted": "Access"
-      },
-      {
-        "text": "Data loss prevention blocked a large upload",
-        "expected": "Security",
-        "predicted": "Software"
       }
     ]
   },
   "test": {
     "n": 118,
     "category": {
-      "accuracy": 0.7288,
-      "macroF1": 0.7289,
-      "weightedF1": 0.7299,
+      "accuracy": 0.7373,
+      "macroF1": 0.7309,
+      "weightedF1": 0.7325,
       "perClass": {
         "Network": {
-          "precision": 0.8889,
+          "precision": 0.8421,
           "recall": 0.8889,
-          "f1": 0.8889,
+          "f1": 0.8649,
           "support": 18
         },
         "Software": {
-          "precision": 0.4524,
+          "precision": 0.5,
           "recall": 0.95,
-          "f1": 0.6129,
+          "f1": 0.6552,
           "support": 20
         },
         "Hardware": {
-          "precision": 0.9375,
-          "recall": 0.6818,
-          "f1": 0.7895,
+          "precision": 0.9412,
+          "recall": 0.7273,
+          "f1": 0.8205,
           "support": 22
         },
         "Access": {
-          "precision": 0.8261,
+          "precision": 0.76,
           "recall": 0.9048,
-          "f1": 0.8636,
+          "f1": 0.8261,
           "support": 21
         },
         "Email": {
@@ -1362,8 +1057,8 @@
         },
         "Hardware": {
           "Network": 0,
-          "Software": 7,
-          "Hardware": 15,
+          "Software": 6,
+          "Hardware": 16,
           "Access": 0,
           "Email": 0,
           "Security": 0
@@ -1378,17 +1073,17 @@
         },
         "Email": {
           "Network": 0,
-          "Software": 4,
+          "Software": 3,
           "Hardware": 0,
-          "Access": 3,
+          "Access": 4,
           "Email": 9,
           "Security": 1
         },
         "Security": {
-          "Network": 1,
-          "Software": 8,
+          "Network": 2,
+          "Software": 6,
           "Hardware": 1,
-          "Access": 1,
+          "Access": 2,
           "Email": 1,
           "Security": 8
         }
@@ -1396,19 +1091,19 @@
     },
     "priority": {
       "accuracy": 0.5932,
-      "macroF1": 0.665,
-      "weightedF1": 0.5937,
+      "macroF1": 0.6646,
+      "weightedF1": 0.5914,
       "perClass": {
         "MEDIUM": {
-          "precision": 0.5152,
-          "recall": 0.3696,
-          "f1": 0.4304,
+          "precision": 0.5161,
+          "recall": 0.3478,
+          "f1": 0.4156,
           "support": 46
         },
         "HIGH": {
-          "precision": 0.3913,
-          "recall": 0.5806,
-          "f1": 0.4675,
+          "precision": 0.3958,
+          "recall": 0.6129,
+          "f1": 0.481,
           "support": 31
         },
         "LOW": {
@@ -1426,14 +1121,14 @@
       },
       "confusion": {
         "MEDIUM": {
-          "MEDIUM": 17,
-          "HIGH": 25,
+          "MEDIUM": 16,
+          "HIGH": 26,
           "LOW": 4,
           "CRITICAL": 0
         },
         "HIGH": {
-          "MEDIUM": 13,
-          "HIGH": 18,
+          "MEDIUM": 12,
+          "HIGH": 19,
           "LOW": 0,
           "CRITICAL": 0
         },
@@ -1452,7 +1147,7 @@
       }
     },
     "priorityWithinOneLevel": 0.9746,
-    "severeRecall": 0.74,
+    "severeRecall": 0.76,
     "bySubcategory": {
       "Account": {
         "n": 4,
@@ -1464,11 +1159,11 @@
       },
       "Deliverability": {
         "n": 3,
-        "categoryAccuracy": 0.3333
+        "categoryAccuracy": 0.6667
       },
       "Desktop": {
         "n": 2,
-        "categoryAccuracy": 0
+        "categoryAccuracy": 0.5
       },
       "Developer tools": {
         "n": 1,
@@ -1524,7 +1219,7 @@
       },
       "Outlook": {
         "n": 7,
-        "categoryAccuracy": 0.5714
+        "categoryAccuracy": 0.4286
       },
       "Password": {
         "n": 3,
@@ -1575,7 +1270,7 @@
         "categoryAccuracy": 0.6667
       }
     },
-    "avgLatencyMs": 0.042,
+    "avgLatencyMs": 0.089,
     "misses": [
       {
         "text": "Desktop overheating and shutting down under load",
@@ -1618,11 +1313,6 @@
         "predicted": "Software"
       },
       {
-        "text": "Workstation power supply trips the breaker",
-        "expected": "Hardware",
-        "predicted": "Software"
-      },
-      {
         "text": "Server room temperature alarm",
         "expected": "Hardware",
         "predicted": "Software"
@@ -1636,6 +1326,11 @@
         "text": "LDAP bind fails after the certificate renewal",
         "expected": "Access",
         "predicted": "Software"
+      },
+      {
+        "text": "Outlook stuck on loading profile",
+        "expected": "Email",
+        "predicted": "Access"
       },
       {
         "text": "Mail flow delayed by hours",
@@ -1663,11 +1358,6 @@
         "predicted": "Software"
       },
       {
-        "text": "DKIM signature invalid on newsletters",
-        "expected": "Email",
-        "predicted": "Software"
-      },
-      {
         "text": "Calendar sharing permission denied",
         "expected": "Email",
         "predicted": "Access"
@@ -1690,7 +1380,7 @@
       {
         "text": "Weak TLS version enabled on the load balancer",
         "expected": "Security",
-        "predicted": "Software"
+        "predicted": "Network"
       },
       {
         "text": "Impossible travel alert for the CEO account",
@@ -1735,7 +1425,7 @@
       {
         "text": "Stolen session cookie used from another device",
         "expected": "Security",
-        "predicted": "Software"
+        "predicted": "Access"
       }
     ]
   },

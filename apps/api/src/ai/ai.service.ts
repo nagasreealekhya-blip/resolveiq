@@ -19,11 +19,11 @@ export const ClassificationSchema = z.object({
 // Ordered by specificity: Security first so "phishing email" is security, then the
 // service-desk categories. Matching is word-boundary based on normalized text.
 const RULES: {k:string[];category:string}[] = [
-  {k:["ransom","malware","virus","phishing","breach","security","suspicious","unauthorized","malicious","brute force","port scan","credential","ransomware"],category:"Security"},
-  {k:["password","login","locked","access","permission","otp","mfa","sso","account","role","sign in"],category:"Access"},
-  {k:["vpn","network","dns","internet","wifi","wireless","connectivity","latency","disconnect","packet loss","proxy","firewall","switch","router","ethernet","vlan","subnet","bgp"],category:"Network"},
-  {k:["laptop","screen","battery","keyboard","printer","hardware","overheat","monitor","dock","fan","disk","mouse","webcam","usb"],category:"Hardware"},
-  {k:["outlook","email","mailbox","inbox","smtp","distribution list","calendar invite","spam"],category:"Email"},
+  {k:["ransom","malware","virus","phishing","breach","security","suspicious","unauthorized","malicious","brute force","port scan","credential","ransomware","trojan","cve","data loss prevention","dlp","exfiltration","password spray","failed login","privileged","macro-enabled"],category:"Security"},
+  {k:["password","login","locked","access","permission","otp","mfa","sso","account","role","sign in","authenticator","recovery code","kerberos","smart card","session","profile","invitation","fingerprint","2fa","totp","conditional access","identity"],category:"Access"},
+  {k:["vpn","network","dns","internet","wifi","wireless","connectivity","latency","disconnect","packet loss","proxy","firewall","switch","router","ethernet","vlan","subnet","bgp","sip","voip","jitter","load balancer","port channel","softphone","ip phone"],category:"Network"},
+  {k:["laptop","screen","battery","keyboard","printer","hardware","overheat","monitor","dock","fan","disk","mouse","webcam","usb","ram","ups","raid","headset","microphone","scanner","boot","ssd","power supply","controller","barcode","beep"],category:"Hardware"},
+  {k:["outlook","email","mailbox","inbox","smtp","distribution list","calendar invite","spam","imap","pop3","outbox","sent items","activesync","spf","dkim","transport rule","junk","quarantine","mail server","meeting invite","contact groups"],category:"Email"},
   {k:["crash","freeze","error","install","update","software","app","driver","license","excel","chrome","teams"],category:"Software"},
 ];
 /** Words that appear across many domains; they count half so a specific term wins. */

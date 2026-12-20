@@ -563,6 +563,15 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Same tree: unit **513 passed / 4 skipped**, API + web builds OK, web lint clean.
 - Release tags already exist: **v1.0.0** (`40502af`) and **v1.1.0** (`ae3f11d`). This final regression is on `main` (`25b137f`) and is not tagged; no published tag was moved.
 
+## AI vocabulary expansion under the held-out rule (2026-12-20, verified)
+- Added domain terms to the heuristic rule table (Email mail-flow: outbox/IMAP/SPF/DKIM/transport rule/ActiveSync…; Access identity: authenticator/recovery code/Kerberos/smart card/session…; Hardware devices: RAM/UPS/RAID/headset/scanner/boot…; Network telephony: SIP/VoIP/jitter/load balancer…; Security threats: trojan/CVE/DLP/password spray…). Tuning used **dev-half misses only**.
+- Result (`pnpm --filter @apps/api ai:eval`): overall category **72.0% → 82.2%** (macro F1 73.1% → 82.3%), exact priority 62.8% → 63.2%, severe recall 78.2% → 82.0%. Held-out test half: category **72.9% → 73.7%**, macro F1 72.9% → 73.1%, priority and within-one-level unchanged (59.3% / 97.5%).
+- **Honest caveat:** dev rose ~16pp while test rose ~1pp (one case) - the overfitting signal the split exists to catch. The change is kept only because the project rule is "accept iff test does not regress"; the test number is the trustworthy one and no further tuning was done after seeing it. AI suites 80/80 pass.
+
+## Production-mode run on this host (2026-12-20, verified)
+- Full production build (shared + API + web) booted without Docker: API from `dist` with `NODE_ENV=production` on :4000, web via `next start` on :3000. Health/live/ready 200, `/login` 200, metrics 404 without token (production rule), `smoke.mjs` PASS and `security-checks.mjs` ALL PASS against it. Evidence: `docs/verification/production-mode-local-2026-12-20.md`.
+- Still NOT a real deployment: no remote host, registry, TLS or secrets; the SSH deploy workflow remains unexecuted, and the Docker images could not be re-verified (engine unavailable on this host).
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
