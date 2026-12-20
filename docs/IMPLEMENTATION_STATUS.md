@@ -489,7 +489,7 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Full Playwright matrix (Chromium, Firefox, WebKit) against the built API on :4000 and `next start` on :3000: **146 passed / 37 skipped / 0 failed** in 3.5 min. The 37 skips are expected: 36 opt-in pixel-baseline tests (`VISUAL_REGRESSION` unset; baselines are renderer-specific) and the documented WebKit Tab-to-links platform skip.
 - Live probes on the same stack: `security-checks` **ALL PASS**, `permission-matrix` **PASS**, `smoke` **PASS**, `version-probe` **PASS** (stale replay → 409, row unchanged), `idempotency-probe` **PASS** (replay same id, different payload 409), `web-contract` **PASS** (69 paths used, 98 documented, 0 undocumented).
 - Same tree: unit **513 passed / 4 skipped**, API + web builds OK, web lint clean.
-- Release tagged **v1.0.0** on this commit.
+- Release tags already exist: **v1.0.0** (`40502af`) and **v1.1.0** (`ae3f11d`). This final regression is on `main` (`25b137f`) and is not tagged; no published tag was moved.
 
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
