@@ -23,6 +23,7 @@ corepack pnpm --version   # 9.x from package.json "packageManager"
 git clone <repository-url> "C:\xampp\htdocs\AI-Powered IT Service Management & Incident Resolution Platform"
 cd "C:\xampp\htdocs\AI-Powered IT Service Management & Incident Resolution Platform"
 corepack pnpm install
+corepack pnpm --filter @resolveiq/shared build   # workspace package the API/web import from dist
 ```
 
 ## 3. Database

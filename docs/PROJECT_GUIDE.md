@@ -51,9 +51,10 @@ ops/          Prometheus alert rules + Grafana dashboard/provisioning
 - Security: permission matrix PASS, `security-checks.mjs` 22/22, ZAP baseline 0 failures, Trivy secret scan clean, `pnpm audit` 1 dev-only moderate.
 - Multi-instance: shared Redis state, Redis outage/recovery, cross-instance sessions, S3 attachment storage and backup/restore verified (Phase 6 evidence).
 
-## Run it in 5 commands
+## Run it in 6 commands
 ```powershell
 corepack pnpm install
+corepack pnpm --filter @resolveiq/shared build   # workspace contracts are consumed from dist
 copy .env.example .env      # set DATABASE_URL + JWT_SECRET (and MFA_ENCRYPTION_KEY for MFA)
 corepack pnpm --filter @apps/api db:push; corepack pnpm --filter @apps/api db:seed
 corepack pnpm --filter @apps/api dev:server   # http://localhost:4000/api/v1

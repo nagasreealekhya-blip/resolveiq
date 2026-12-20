@@ -14,6 +14,7 @@ See `docs/architecture.md`, `docs/database-design.md`, `prisma/schema.prisma`. M
 ## Quick start (Windows)
 ```powershell
 corepack pnpm install
+corepack pnpm --filter @resolveiq/shared build   # required once: api/web import @resolveiq/shared from dist
 copy .env.example .env   # set DATABASE_URL (local PG: postgresql://postgres:<your-pg-password>@localhost:5432/resolveiq) + JWT_SECRET; also copy to apps\api\.env
 # create DB resolveiq in PostgreSQL first
 corepack pnpm --filter @apps/api db:generate

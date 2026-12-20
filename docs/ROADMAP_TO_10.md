@@ -95,7 +95,7 @@ Evidence: dashboard screenshots, staged alert firing.
 ## 12. Documentation
 - [x] Current-state docs regenerated from code; historical reports marked as snapshots (`docs/PROJECT_GUIDE.md` is the entry point; dated reports banner-marked)
 - [x] Architecture, data-flow, deployment, security diagrams current (`docs/architecture.md` Mermaid diagrams, `docs/observability.md`, `docs/security/THREAT_MODEL.md`)
-- [ ] Fresh-machine setup verified (walkthrough rewritten in `docs/installation.md`; an actual clean-machine run is still pending)
+- [x] Fresh-clone setup verified (2026-12-20: clean worktree + fresh node_modules + fresh database; install → migrate deploy → seed → build → boot → health → login all pass). The walkthrough docs now include the required shared-package build. A different physical machine remains external.
 Evidence: clean-clone walkthrough.
 
 ## 13. Portfolio and interview readiness

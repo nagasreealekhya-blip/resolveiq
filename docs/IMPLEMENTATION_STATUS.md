@@ -142,6 +142,42 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 ## 10/10 program — Phase 2 (part 1): Assets + Risks service extraction (2026-12-18, verified)
 - All business logic moved from `AssetsController`/`RisksController` into new `domain/assets.service.ts` + `domain/risks.service.ts` (status allow-list, P2002→400 serial mapping, server-computed risk scores with owner defaulting + recompute-from-stored on update, audit-after-write). Controllers are now ≤20-line HTTP delegates; `DomainModule` registers both providers (Prisma/Audit come from the global `CommonModule`).
 - New `domain/domain-services.spec.ts` (9 tests): pagination/filter pass-through, name/status/title validation, duplicate-serial 400 vs propagated errors, client-supplied scores ignored (4×4→16 CRITICAL), update recompute from stored base (stored impact 3 × new likelihood 5 = 15), 404s, audit action order.
+- Verified: API build OK; **235/235 tests (27 suites)**; coverage **88.96 / 75.24 / 74.82 / 92.98** (thresholds met, exit 0); live boot — security-checks **22/22 ALL PASS** + permission-matrix **PASS** (assets/risks rows included). **Committed on the upgrade branch.**
+
+## 10/10 program — Phase 2 (part 2): Users service extraction (2026-12-18, verified)
+- All user-administration logic moved from `UsersController` into `users/users.service.ts` (list/get, no-default-password create with role validation, allowlisted transactional update with claims-cache invalidation, self-deactivation ban, admin MFA reset with session revocation). Controller is now a 20-line HTTP delegate (step-up annotation preserved); `UsersModule` registers `UsersService`.
+- New `users/users.service.spec.ts` (8 tests): identity/password requirements, duplicate-email + unknown-role rejection, EMPLOYEE default role, bcrypt hashing, mass-assignment allowlist (deletedAt/id/passwordHash dropped), email-clash detection, transactional role replacement, self-deactivation ban, MFA-reset wipe + audit, 404s.
+- Verified: API build OK; **243/243 tests (28 suites)**; coverage **88.87 / 75.83 / 75.51 / 92.65** (thresholds met, exit 0); live boot — security-checks **22/22**, permission-matrix **PASS**. README count updated. **Committed on the upgrade branch.**
+
+## 10/10 program — Phase 2 (part 3): Incidents service extraction (2026-12-18, verified)
+- All incident logic moved from the 156-line `IncidentsController` into `incidents/incidents.service.ts`: visibility-scoped list (employee own / agent own+team+untriaged / manager all, `mine=true`), enum + sort allow-lists, create with staff-only assignment stripping, referential checks (category/team/assignee/team-membership), SLA policy+deadline computation, allowlisted update with per-field history, assign/status transitions (timestamps, reopen counter, deduped notifications skipping the actor), escalation cap, comments with staff-only internal notes, attachments, soft delete. Download containment/existence checks moved to `resolveDownload()` returning `{path, fileName}`; the controller only calls `res.download`. Behaviour and error messages unchanged (verbatim move).
+- New `incidents/incidents.service.spec.ts` (**23 tests**, grouped by slice: read scoping/get-scrubbing/related/history → create stripping+validation+notification → update allow-list/history/forbidden-agent → assign status behaviour → transition matrix/timestamps/escalate cap → comment rules → upload/download containment/delete).
+- Verified: API build OK; **266/266 tests (29 suites)**; coverage **89.46 / 76.65 / 77.52 / 93.49** (thresholds met, exit 0); live boot — security-checks **22/22 ALL PASS** + permission-matrix **PASS** (assets/risks rows included). **Committed on the upgrade branch.**
+
+## 10/10 program — Phase 2 (part 4): SLA + KB service extraction (2026-12-18, verified)
+- `SlaController` → `ops/sla.service.ts` (policies CRUD with numeric coercion/defaults, breaches, compliance math, holidays with `SLA_REGION` default, recalc via shared business-hours calculator). `KbController` → `ops/knowledge-base.service.ts` (staff-only drafts in list *and* detail, view increments, feedback one-vote counter moves, publish timestamps, tsvector full-text with contains fallback). Controllers are thin delegates; `OpsModule` registers both providers. Behaviour unchanged (verbatim moves).
+- New `ops/sla.service.spec.ts` (6 tests) + `ops/kb.service.spec.ts` (13 tests): draft-leak matrix, feedback duplicate/switch/new counter behaviour, compliance 66.67%/100%, recalc 404/400/deadlines, region defaulting, fulltext fallback.
+- Verified: API build OK; **285/285 tests (31 suites)**; coverage **89.5 / 77.79 / 77.27 / 93.33** (thresholds met, exit 0); live boot — security-checks **22/22**, permission-matrix **PASS**, smoke **PASS**. **Committed on the upgrade branch.**
+
+## 10/10 program — Phase 2 (part 5): optimistic concurrency (2026-12-18, verified)
+- Schema: `version Int @default(1)` added to Incident, ServiceRequest, ChangeRequest, Asset, Risk. Migration `20261218120000_add_version_columns` (additive, existing rows backfill to 1); applied to dev DB `resolveiq_fresh` via `migrate deploy` (`migrate status`: up to date, 5 migrations).
+- Guard: every read-then-write update now writes `where: {id, version: <readVersion>}` with `version: {increment: 1}` — incidents (update/assign/status/escalate/soft-delete), SLA recalc, assets + risks (update also loads first: missing asset now 404 instead of Prisma 500), changes (update + transactional approve), service requests (controller PATCH + transactional `recordDecision` re-reads inside the tx). Helpers `versionWhere()`/`conflictOrThrow()` in `common/helpers.ts`: a lost race surfaces as Prisma P2025 → **409 Conflict** (
+
+## 10/10 program — Phase 1 (part 1): NestJS 11 upgrade (2026-12-18, verified)
+- `@nestjs/common|core|platform-express|testing` 10.4.15 → **11.2.14**, `@nestjs/swagger` 8 → **11.4.8** (`apps/api/package.json` + lockfile).
+- `pnpm audit`: 4 moderate → **1 moderate** (dev-only `glob` via Jest). The `@nestjs/core` injection and both `file-type` advisories are gone. CI's `audit --audit-level=high` gate unaffected (still passing).
+- Verified on the Nest 11 build: `tsc` build OK; unit **205/205** (24 suites); `prisma validate` OK; live boot on :4499 — `/api/v1/health` 200 `database:up`, `/api/docs` 200; `scripts/security-checks.mjs` **22/22 ALL PASS** (incl. all MFA bypass probes). Scratch server stopped; :3000/:4000 untouched.
+- Docs updated: README/architecture/PORTFOLIO stack version, DECISIONS, `docs/security.md` dependency section, ROADMAP checkbox. **Committed on the upgrade branch.**
+
+## 10/10 program — Phase 1 (part 2): prompt-injection + upload-fuzz suites; upload extraction (2026-12-18, verified)
+- New `src/ai/ai-injection.spec.ts` (12 tests): 6 injection payloads stay schema-valid with no payload echo in explanations; instruction suffix cannot downgrade a CRITICAL outage; schema-violating/non-JSON provider output falls back to heuristic (nothing raw stored); chat performs no writes beyond its two conversation rows; summarize returns exactly the input sentences.
+- New `src/incidents/incident-upload.spec.ts` (9 tests): missing file, disallowed mimes (exe/php/html/svg…), extension↔mime spoofing, all allow-listed pairings, traversal stored-names cannot escape `UPLOAD_DIR`, allow-list/extension-map sync.
+- Extraction (Phase 2 pattern): validation moved from `IncidentsController.upload` into `validateUploadFile`/`storedNameFor`/`ALLOWED_UPLOAD_MIMES`/`UPLOAD_EXTENSIONS` in `incident-upload.ts`; controller delegates — behaviour and error messages unchanged. (First attempt imported the controller in tests, dragging uncovered lines into global coverage below CI thresholds; extraction restored coverage *and* is the architectural fix.)
+- Verified: API build OK; **226/226 tests (26 suites)**; coverage **89.53 / 76.66 / 73.76 / 93.44** (thresholds 86/69/70/91, exit 0); live boot + security-checks **22/22 ALL PASS** on the rebuilt dist. **Committed on the upgrade branch.**
+
+## 10/10 program — Phase 2 (part 1): Assets + Risks service extraction (2026-12-18, verified)
+- All business logic moved from `AssetsController`/`RisksController` into new `domain/assets.service.ts` + `domain/risks.service.ts` (status allow-list, P2002→400 serial mapping, server-computed risk scores with owner defaulting + recompute-from-stored on update, audit-after-write). Controllers are now ≤20-line HTTP delegates; `DomainModule` registers both providers (Prisma/Audit come from the global `CommonModule`).
+- New `domain/domain-services.spec.ts` (9 tests): pagination/filter pass-through, name/status/title validation, duplicate-serial 400 vs propagated errors, client-supplied scores ignored (4×4→16 CRITICAL), update recompute from stored base (stored impact 3 × new likelihood 5 = 15), 404s, audit action order.
 - Verified: API build OK; **235/235 tests (27 suites)**; coverage **88.96 / 75.24 / 74.82 / 92.98** (thresholds met, exit 0); live boot on :4499 — security-checks **22/22 ALL PASS** + permission-matrix **PASS** (assets/risks rows included). Behaviour/API contract unchanged. **Committed on the upgrade branch.**
 
 ## 10/10 program — Phase 2 (part 2): Users service extraction (2026-12-18, verified)
@@ -393,6 +429,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - New `.github/workflows/load-nightly.yml`: daily at 03:00 UTC (or manual dispatch with concurrency/request inputs) against a seeded Postgres service and the compiled API, uploading the JSON report as an artifact.
 - Verified locally against the running API: generous budgets → `BUDGET PASS`, exit 0; a 1 ms p50 budget → `BUDGET FAIL: p50 … > 1ms`, exit 1.
 - Budget rationale recorded in `docs/performance/benchmark.md` (single-runner regression ceilings, not capacity promises).
+
+## Fresh-clone setup verification (2026-12-20, verified)
+- Ran the documented walkthrough from a clean tree instead of the long-lived dev checkout: a detached git worktree with no `node_modules`/`dist`, a brand-new `resolveiq_installcheck` database, and a minimal `.env` in both documented locations.
+- Steps: `pnpm install --frozen-lockfile` (41s) → `db:generate` → `prisma migrate deploy` (all 7 migrations) → `db:seed` → API build → boot. `/health` returned `database:up` and an admin login returned 201.
+- **Gap found and fixed:** the per-app quick start never built `@resolveiq/shared`, so a fresh clone failed at runtime with `Cannot find module ...shared/dist/index.js` even though `tsc` had succeeded. README, PROJECT_GUIDE and installation.md now include the shared build step.
+- Cleanup: the scratch database was dropped and the worktree removed. This is a clean-clone run on this host, not a different physical machine.
 
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
