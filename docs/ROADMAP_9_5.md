@@ -16,10 +16,10 @@ Status: **active** - started 2026-12-20. Program roadmap: `docs/ROADMAP_TO_10.md
 | 1 | AI benchmark harness | Reproducible classifier comparison | **DONE** (2026-12-20) |
 | 2 | AI inference optimization | Faster AI with a safe fallback, measured | DONE (evidence) - 3-model sweep on this CPU: no model is both usable and under 5 s p95; heuristic stays. Revisit on faster hardware |
 | 3 | Accessibility | Manual WCAG 2.2 AA review + critical fixes | IN PROGRESS - automated axe coverage extended to 40+ routes (8/8 pass) and contrast/label defects fixed 2026-12-20; manual NVDA review still open |
-| 4 | Demo environment + video | Portfolio-ready seeded demo, 3-5 min video | TODO |
+| 4 | Demo environment + video | Portfolio-ready seeded demo, 3-5 min video | **IN PROGRESS** - demo data + one-command reset verified; video pending |
 | 5 | Independent security validation | External review + internal re-verification | BLOCKED (external) / partial |
 | 6 | Production deployment proof | Staging run with alerts, rollback, multi-instance | BLOCKED (host/secrets) |
-| 7 | Multi-tenancy spike (only if SaaS) | ADR + design, no code rewrite | TODO (decision) |
+| 7 | Multi-tenancy spike (only if SaaS) | ADR + design, no code rewrite | **DONE** - ADR 0010 recorded; product decision pending |
 
 ---
 

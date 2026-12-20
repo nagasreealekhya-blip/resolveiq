@@ -14,5 +14,6 @@ Format: context → decision → consequences, including the costs.
 | [0007](0007-ai-advisory-fallback.md) | AI is advisory, validated and falls back deterministically |
 | [0008](0008-concurrency-idempotency.md) | Optimistic version guards and idempotency keys |
 | [0009](0009-observability.md) | Prometheus metrics plus opt-in OpenTelemetry tracing |
+| [0010](0010-multi-tenancy.md) | Multi-tenancy design spike (proposed, not implemented) |
 
 Related detail: `docs/DECISIONS.md` (running list), `docs/audit/TRANSACTION_BOUNDARIES.md`, `docs/observability.md`, `docs/SAAS_ASSESSMENT.md`.
