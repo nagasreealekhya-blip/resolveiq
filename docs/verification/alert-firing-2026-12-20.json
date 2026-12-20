@@ -1,0 +1,49 @@
+﻿{
+    "capturedAt":  "2026-12-20T09:38:56.5877642Z",
+    "apiStoppedAt":  "2026-12-20T09:36:12Z",
+    "prometheus":  "prom/prometheus:latest (container riq-prom-test)",
+    "scrapeJob":  "resolveiq-api -\u003e host.docker.internal:4000/api/v1/metrics",
+    "alerts":  {
+                   "name":  "ResolveIQApiDown",
+                   "state":  "firing",
+                   "activeAt":  "2026-12-20T09:36:20.903950293Z",
+                   "labels":  {
+                                  "alertname":  "ResolveIQApiDown",
+                                  "instance":  "host.docker.internal:4000",
+                                  "job":  "resolveiq-api",
+                                  "severity":  "critical"
+                              },
+                   "annotations":  {
+                                       "description":  "The API has been unreachable for 2 minutes. Check the container/process and /api/v1/health/live.",
+                                       "runbook":  "docs/deployment.md",
+                                       "summary":  "ResolveIQ API is not scrapeable"
+                                   }
+               },
+    "ruleStates":  [
+                       {
+                           "name":  "ResolveIQApiDown",
+                           "state":  "firing",
+                           "health":  "ok"
+                       },
+                       {
+                           "name":  "ResolveIQDatabaseDown",
+                           "state":  "inactive",
+                           "health":  "ok"
+                       },
+                       {
+                           "name":  "ResolveIQHighErrorRate",
+                           "state":  "inactive",
+                           "health":  "ok"
+                       },
+                       {
+                           "name":  "ResolveIQSlowRequests",
+                           "state":  "inactive",
+                           "health":  "ok"
+                       },
+                       {
+                           "name":  "ResolveIQSlaBreaches",
+                           "state":  "inactive",
+                           "health":  "ok"
+                       }
+                   ]
+}

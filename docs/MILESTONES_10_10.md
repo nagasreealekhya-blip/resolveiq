@@ -12,7 +12,7 @@ Status values: `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED: external`.
 | 1 | Testing and QA | 9–9.5 | **DONE (2026-12-19)** | 3-browser matrix **107 passed / 1 skipped / 0 failed** (6.4 min serial); details below |
 | 2 | Docker and DevOps | 9.5–10 | IN PROGRESS | CI `docker` job green (images + Trivy); staging deploy execution still needs secrets |
 | 3 | Performance and scalability | 9.5–10 | IN PROGRESS | SLA-compliance 14x benchmark, pool comparison and backup/RPO evidence added; Redis failover still needs a second host |
-| 4 | Observability and reliability | 10 | IN PROGRESS | Metrics/OTel/alert rules exist; a live alert firing not yet captured |
+| 4 | Observability and reliability | 10 | IN PROGRESS | Metrics/OTel/alert rules exist; `ResolveIQApiDown` fired live 2026-12-20 (`docs/verification/alert-firing-2026-12-20.md`); Grafana dashboard not re-checked |
 | 5 | Frontend and accessibility | 10 | IN PROGRESS | ARIA/table/dialog fixes, bespoke role+user forms and 375/768/1280 screenshots; manual SR review still pending |
 | 6 | Advanced security | 10 | BLOCKED: external | ZAP baseline done, secret scanning on; independent pen test outstanding |
 | 7 | AI engineering | 10 | IN PROGRESS | Eval improved (CRITICAL recall 100%, priority 62.8%); live Ollama comparison needs capable hardware |

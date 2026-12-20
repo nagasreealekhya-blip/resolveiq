@@ -88,7 +88,7 @@ Evidence: pipeline runs, deploy record.
 ## 11. Observability and reliability
 - [x] Prometheus metrics + readiness/liveness probes (dependency-free registry, `/api/v1/metrics` token-gated, `/health/live` + `/health/ready`, 2026-12-18)
 - [x] OpenTelemetry traces (OTLP exporter; HTTP/Express/Prisma spans; correlation IDs)
-- [x] Alert rules (`ops/prometheus/alerts.yml`; `promtool check rules` passes — a live alert firing has not been captured yet)
+- [x] Alert rules (`ops/prometheus/alerts.yml`; `promtool check rules` passes; `ResolveIQApiDown` fired live 2026-12-20 - `docs/verification/alert-firing-2026-12-20.md`)
 - [x] Graceful shutdown (`enableShutdownHooks` → Prisma disconnect + scheduler/retention timers cleared, 2026-12-18)
 Evidence: dashboard screenshots, staged alert firing.
 

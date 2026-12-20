@@ -485,6 +485,10 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Verified on scratch DB `resolveiq_demo`:** two consecutive resets produced an identical fingerprint - 120 incidents, 14 assets, 8 risks, 88 comments, 311 history rows, incident-content hash `fbd8cb9f5c50af68` both times. The database was left in place for the demo walkthrough.
 - **Multi-tenancy spike:** `docs/adr/0010-multi-tenancy.md` records the proposed shared-DB/RLS design, the rejected alternatives and the revisit triggers. Design only - no production code or schema changed (ADR 0005 still stands).
 
+## Live alert firing (2026-12-20, verified)
+- Docker engine became available on this host, so the previously unverified alert path was exercised: the API ran natively on :4000 with the real `ops/prometheus/alerts.yml` loaded by a Prometheus container scraping `/api/v1/metrics` (target `health=up`). After the API was stopped, **`ResolveIQApiDown` transitioned pending → firing** (`for: 2m`, `activeAt 09:36:20Z`, observed firing at `09:38:56Z`); the other four rules stayed inactive and all rules reported `health: ok`.
+- Evidence: `docs/verification/alert-firing-2026-12-20.md` + `alert-firing-2026-12-20.json`. Not proven: delivery to Alertmanager or a notification channel (not configured).
+
 ## Final regression and v1.0.0 tag (2026-12-20, verified)
 - Full Playwright matrix (Chromium, Firefox, WebKit) against the built API on :4000 and `next start` on :3000: **146 passed / 37 skipped / 0 failed** in 3.5 min. The 37 skips are expected: 36 opt-in pixel-baseline tests (`VISUAL_REGRESSION` unset; baselines are renderer-specific) and the documented WebKit Tab-to-links platform skip.
 - Live probes on the same stack: `security-checks` **ALL PASS**, `permission-matrix` **PASS**, `smoke` **PASS**, `version-probe` **PASS** (stale replay → 409, row unchanged), `idempotency-probe` **PASS** (replay same id, different payload 409), `web-contract` **PASS** (69 paths used, 98 documented, 0 undocumented).
