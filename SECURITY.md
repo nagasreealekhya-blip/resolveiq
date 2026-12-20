@@ -32,10 +32,12 @@ anonymous.
 - Input validation with `class-validator` DTOs and Zod schemas for AI output.
 - Upload type/size validation, random stored filenames, storage outside public
   directories and authorization on download.
-- CSP (report-only by default, enforce via `CSP_ENFORCE=true`), CSRF origin
-  checks, Helmet headers, rate limiting (shared store when Redis is configured).
+- CSP (enforced in production by default; `CSP_ENFORCE=false` opts back to report-only, and development stays report-only for the Next dev overlay), CSRF origin checks, Helmet headers, rate limiting (shared store when Redis is configured).
 - Dependency audit gate in CI (`pnpm audit --audit-level=high`) plus Dependabot.
 - Security regression suite (`scripts/security-checks.mjs`) run in CI.
+- Independent review: the scope, test accounts, rules of engagement, severity rubric and report
+  template are prepared in [`docs/security/PEN_TEST_PACK.md`](docs/security/PEN_TEST_PACK.md)
+  (an external reviewer has not yet been engaged).
 
 ## Deployment Notes
 

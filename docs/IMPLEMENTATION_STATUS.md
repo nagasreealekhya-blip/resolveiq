@@ -485,6 +485,10 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Verified on scratch DB `resolveiq_demo`:** two consecutive resets produced an identical fingerprint - 120 incidents, 14 assets, 8 risks, 88 comments, 311 history rows, incident-content hash `fbd8cb9f5c50af68` both times. The database was left in place for the demo walkthrough.
 - **Multi-tenancy spike:** `docs/adr/0010-multi-tenancy.md` records the proposed shared-DB/RLS design, the rejected alternatives and the revisit triggers. Design only - no production code or schema changed (ADR 0005 still stands).
 
+## Independent security review pack (2026-12-20, prepared)
+- `docs/security/PEN_TEST_PACK.md`: scope and out-of-scope, staging/test-account setup, high-value entry points, rules of engagement, existing evidence, severity rubric with remediation targets, and report/remediation-log templates. Linked from `SECURITY.md`.
+- This unblocks an external reviewer; **no independent review has been performed**. Also corrected a stale `SECURITY.md` line that still described CSP as report-only by default (it is enforced in production since 2026-12-18).
+
 ## Pluggable AI provider (2026-12-20, verified)
 - `LLM_PROVIDER=openai-compatible` (with `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`) routes generation to any OpenAI-compatible chat endpoint (OpenAI, vLLM, LM Studio, llama.cpp); Ollama remains the default and the benchmark harness still targets Ollama directly.
 - The safety path is unchanged: same `AI_TIMEOUT_MS` abort, same `parseClassification` Zod validation and heuristic fallback. `source` now reports `openai-compatible`, and `aiGenerated` stays true only for real model output.
