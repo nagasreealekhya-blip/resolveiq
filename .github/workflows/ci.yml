@@ -55,6 +55,7 @@ jobs:
         env:
           POSTGRES_PASSWORD: ci-postgres-password
           JWT_SECRET: ci-test-secret-at-least-32-characters-long
+          GRAFANA_PASSWORD: ci-grafana-password
       - uses: actions/upload-artifact@v4
         with: { name: openapi, path: docs/openapi.json }
 

@@ -485,6 +485,10 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Verified on scratch DB `resolveiq_demo`:** two consecutive resets produced an identical fingerprint - 120 incidents, 14 assets, 8 risks, 88 comments, 311 history rows, incident-content hash `fbd8cb9f5c50af68` both times. The database was left in place for the demo walkthrough.
 - **Multi-tenancy spike:** `docs/adr/0010-multi-tenancy.md` records the proposed shared-DB/RLS design, the rejected alternatives and the revisit triggers. Design only - no production code or schema changed (ADR 0005 still stands).
 
+## Observability default hardening (2026-12-20, verified)
+- Grafana's admin password no longer falls back to `admin`: `GRAFANA_PASSWORD` is now required by compose interpolation, so a misconfigured observability stack cannot come up with a known password.
+- Verified: `docker compose config` exits 0 with it and fails fast naming the missing variable without it; CI's compose validation supplies it.
+
 ## Command palette / global search (2026-12-20, verified)
 - The header search box is now a **Ctrl+K / Cmd+K command palette**: role-filtered page navigation (reusing the sidebar nav list) plus debounced incident and knowledge-base results from the existing permission-scoped endpoints - deliberately no second authorization path. Arrow keys + Enter, focus-trapped dialog, combobox/listbox/option semantics.
 - The axe run caught a real issue in the new trigger: its visible text was not part of its accessible name (`label-content-name-mismatch`). Fixed by deriving the name from the content instead of an `aria-label`.
