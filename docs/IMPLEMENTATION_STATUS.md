@@ -485,6 +485,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Verified on scratch DB `resolveiq_demo`:** two consecutive resets produced an identical fingerprint - 120 incidents, 14 assets, 8 risks, 88 comments, 311 history rows, incident-content hash `fbd8cb9f5c50af68` both times. The database was left in place for the demo walkthrough.
 - **Multi-tenancy spike:** `docs/adr/0010-multi-tenancy.md` records the proposed shared-DB/RLS design, the rejected alternatives and the revisit triggers. Design only - no production code or schema changed (ADR 0005 still stands).
 
+## Verification hardening: cross-zone boundaries + full authorization matrix (2026-12-20, verified)
+- `scripts/boundary-check.mjs` (wired into the CI build job): fails if the web app imports API source, `packages/shared` depends on an app, or E2E tests import API internals. Three injected violations were caught and then removed; the clean run scans 516 files. It caught its own first gap too (side-effect imports), which was fixed.
+- `scripts/permission-matrix.mjs` extended from 20 to 32 GET endpoints × 4 roles, adding the v1.0 surfaces (timeline, workflows, workflow runs, AI evaluation) and the SLA, scorecard, performance, dashboard, sessions, KB-category and prediction routes, plus unauthenticated checks for the new endpoints and a dynamic **timeline IDOR probe** (admin 200, employee 403 on another user's incident).
+- Two initial "failures" were my wrong expectation, not a defect: the SLA GETs are any-of `sla:read`/`incidents:read`, so every role that can read incidents is allowed by design - the matrix now documents that.
+- Result: **PERMISSION MATRIX PASS**, exit 0.
+
 ## Observability default hardening (2026-12-20, verified)
 - Grafana's admin password no longer falls back to `admin`: `GRAFANA_PASSWORD` is now required by compose interpolation, so a misconfigured observability stack cannot come up with a known password.
 - Verified: `docker compose config` exits 0 with it and fails fast naming the missing variable without it; CI's compose validation supplies it.

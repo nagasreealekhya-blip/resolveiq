@@ -38,6 +38,20 @@ const ENDPOINTS = [
   { path: "/teams", admin: ALLOW, manager: ALLOW, agent: DENY, employee: DENY },
   { path: "/categories", admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
   { path: "/priorities", admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  // Added with the v1.0 surfaces (timeline, workflows, AI evaluation) and the remaining read routes.
+  { path: "/auth/sessions", admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  { path: "/dashboard", admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  { path: "/knowledge-base/categories", admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  { path: "/ai/predictions", admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  // ai:use OR analytics:read - every seeded role has ai:use.
+  { path: "/ai/evaluation", admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  // SLA read endpoints are any-of sla:read / incidents:read, so every role that can read incidents may view them.
+  { path: "/sla/policies", admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  { path: "/sla/holidays", admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  { path: "/analytics/performance", admin: ALLOW, manager: ALLOW, agent: DENY, employee: DENY },
+  { path: "/service-scorecards", admin: ALLOW, manager: ALLOW, agent: DENY, employee: DENY },
+  { path: "/workflows", admin: ALLOW, manager: ALLOW, agent: DENY, employee: DENY },
+  { path: "/workflows/runs", admin: ALLOW, manager: ALLOW, agent: DENY, employee: DENY },
 ];
 
 let failures = 0;
@@ -72,7 +86,7 @@ const cookies = {};
 for (const role of Object.keys(ROLES)) cookies[role] = await login(role);
 
 // Unauthenticated baseline: protected endpoints must reject.
-for (const path of ["/users", "/incidents", "/audit-logs"]) {
+for (const path of ["/users", "/incidents", "/audit-logs", "/workflows", "/ai/evaluation"]) {
   const r = await raw("GET", path);
   check(`unauth ${path} -> 401`, r.status === 401, String(r.status));
 }
@@ -94,6 +108,21 @@ for (const e of ENDPOINTS) {
     else if (typeof want === "number") check(`${role} ${e.path} -> ${want}`, s === want, String(s));
   }
   console.log([e.path.padEnd(22), ...cells].join(" "));
+}
+
+// --- Dynamic IDOR probe: the timeline route must apply the same visibility rule as the detail route ---
+const getJson = async (path, cookie) => (await fetch(B + path, { headers: cookie ? { Cookie: cookie } : {} })).json().catch(() => null);
+const empMe = await getJson("/auth/me", cookies.employee);
+const empId = empMe?.id || empMe?.sub;
+const allInc = empId ? await getJson("/incidents?limit=50", cookies.admin) : null;
+const foreign = (allInc?.data || []).find((i) => i.reporterId && i.reporterId !== empId);
+if (foreign) {
+  const asAdmin = await raw("GET", `/incidents/${foreign.id}/timeline`, { cookie: cookies.admin });
+  const asEmp = await raw("GET", `/incidents/${foreign.id}/timeline`, { cookie: cookies.employee });
+  check("admin timeline of any incident -> 200", asAdmin.status === 200, String(asAdmin.status));
+  check("employee timeline of a foreign incident -> 403", asEmp.status === 403, String(asEmp.status));
+} else {
+  console.log("SKIP timeline IDOR probe (no incident outside the employee's scope, or no employee id)");
 }
 
 console.log(failures ? `\n${failures} FAILURE(S)` : "\nPERMISSION MATRIX PASS");
