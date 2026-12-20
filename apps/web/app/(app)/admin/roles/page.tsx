@@ -21,14 +21,14 @@ export default function Roles(){
       <Button disabled={!name.trim()} onClick={async()=>{ try{ await post("/roles",{name:name.trim().toUpperCase()}); toast("Role created"); setName(""); qc.invalidateQueries({queryKey:["roles"]}); }catch(e:any){ toast(e.message); } }}>Create role</Button>
     </div>
     <div className="grid md:grid-cols-2 gap-4">{(q.data?.data||[]).map((r:any)=><Card key={r.id}>
-      <div className="flex justify-between"><b>{r.name}</b><span className="text-xs text-slate-500">{r._count?.userRoles||0} users</span></div>
-      <p className="text-xs text-slate-500 mt-1 break-words">{r.permissions?.map((p:any)=>p.permission.code).join(", ")||"no permissions"}</p>
+      <div className="flex justify-between"><b>{r.name}</b><span className="text-xs text-slate-600 dark:text-slate-400">{r._count?.userRoles||0} users</span></div>
+      <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 break-words">{r.permissions?.map((p:any)=>p.permission.code).join(", ")||"no permissions"}</p>
       <Button variant="secondary" className="mt-2" aria-label={`Edit permissions for ${r.name}`} onClick={()=>{ setSel(r); setCodes((r.permissions||[]).map((p:any)=>p.permission.code)); setFilter(""); setOpen(true); }}>Edit permissions</Button>
     </Card>)}</div>
     <Modal open={open} onClose={()=>setOpen(false)} title={`Permissions — ${sel?.name||""}`}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input aria-label="Filter permissions" placeholder="Filter permissions…" value={filter} onChange={e=>setFilter(e.target.value)} className="w-56 max-w-full"/>
-        <span className="text-xs text-slate-500" aria-live="polite">{codes.length} selected</span>
+        <span className="text-xs text-slate-600 dark:text-slate-400" aria-live="polite">{codes.length} selected</span>
         <Button variant="ghost" onClick={()=>setCodes(all.map((p:any)=>p.code))}>Select all</Button>
         <Button variant="ghost" onClick={()=>setCodes([])}>Clear</Button>
       </div>
@@ -39,7 +39,7 @@ export default function Roles(){
             {(ps as any[]).map((p:any)=><label key={p.code} className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={codes.includes(p.code)} onChange={()=>toggle(p.code)}/>{p.code}</label>)}
           </div>
         </fieldset>)}
-        {!visible.length&&<p className="text-sm text-slate-500">No permissions match the filter.</p>}
+        {!visible.length&&<p className="text-sm text-slate-600 dark:text-slate-400">No permissions match the filter.</p>}
       </div>}
       <div className="mt-3 flex justify-end gap-2"><Button variant="secondary" onClick={()=>setOpen(false)}>Cancel</Button><Button onClick={save} disabled={perms.isLoading}>Save</Button></div>
     </Modal>

@@ -5,7 +5,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pi
 import { api } from "../lib/api";
 import { Card, Spinner, ErrorBox, Badge, fmtDate } from "./ui";
 const COLORS=["#4f46e5","#ef4444","#f59e0b","#10b981","#06b6d4","#8b5cf6"];
-function Stat({label,value,sub}:any){ return <Card><div className="text-xs uppercase tracking-wide text-slate-500">{label}</div><div className="text-3xl font-bold mt-1">{value??"—"}</div>{sub&&<div className="text-xs text-slate-500 mt-1">{sub}</div>}</Card>; }
+function Stat({label,value,sub}:any){ return <Card><div className="text-xs uppercase tracking-wide text-slate-600 dark:text-slate-400">{label}</div><div className="text-3xl font-bold mt-1">{value??"—"}</div>{sub&&<div className="text-xs text-slate-600 dark:text-slate-400 mt-1">{sub}</div>}</Card>; }
 export default function Dashboard({title="Dashboard"}:any){
   const [days,setDays]=useState("30"); const [priority,setPriority]=useState(""); const [teamId,setTeamId]=useState("");
   const teams=useQuery({queryKey:["teams-mini"],queryFn:()=>api("/teams?limit=100")});
@@ -34,10 +34,10 @@ export default function Dashboard({title="Dashboard"}:any){
       <Card><h3 className="font-semibold mb-2">By status</h3><div aria-hidden="true"><ResponsiveContainer width="100%" height={260}><BarChart data={cats}><XAxis dataKey="name"/><YAxis/><Tooltip/><Bar dataKey="count" fill="#10b981"/></BarChart></ResponsiveContainer></div></Card>
     </div>
     <div className="grid lg:grid-cols-2 gap-4 mt-4">
-      <Card><h3 className="font-semibold mb-2">Agent workload</h3><table className="w-full text-sm"><thead><tr className="text-left text-slate-500"><th className="py-1">Agent</th><th>Assigned (open)</th><th>Resolved</th></tr></thead><tbody>{(d.agentWorkload||[]).map((a:any)=><tr key={a.agentId} className="border-t dark:border-slate-800"><td className="py-1.5">{a.agent}</td><td>{a.assigned}</td><td>{a.resolved}</td></tr>)}</tbody></table></Card>
+      <Card><h3 className="font-semibold mb-2">Agent workload</h3><table className="w-full text-sm"><thead><tr className="text-left text-slate-600 dark:text-slate-400"><th className="py-1">Agent</th><th>Assigned (open)</th><th>Resolved</th></tr></thead><tbody>{(d.agentWorkload||[]).map((a:any)=><tr key={a.agentId} className="border-t dark:border-slate-800"><td className="py-1.5">{a.agent}</td><td>{a.assigned}</td><td>{a.resolved}</td></tr>)}</tbody></table></Card>
       <Card><h3 className="font-semibold mb-2">Recent activity</h3>
-        {(d.recentActivity||[]).map((h:any)=><div key={h.id} className="flex justify-between border-b dark:border-slate-800 py-1.5 text-sm"><span>{h.actor?`${h.actor.firstName} ${h.actor.lastName}`:"System"} · {h.action} · <a className="text-indigo-600 underline" href={`/incidents/${h.incident?.id}`}>{h.incident?.title}</a></span><span className="text-slate-500">{fmtDate(h.createdAt)}</span></div>)}
-        {!(d.recentActivity||[]).length&&<p className="text-sm text-slate-500">No activity yet</p>}
+        {(d.recentActivity||[]).map((h:any)=><div key={h.id} className="flex justify-between border-b dark:border-slate-800 py-1.5 text-sm"><span>{h.actor?`${h.actor.firstName} ${h.actor.lastName}`:"System"} · {h.action} · <a className="text-indigo-600 underline" href={`/incidents/${h.incident?.id}`}>{h.incident?.title}</a></span><span className="text-slate-600 dark:text-slate-400">{fmtDate(h.createdAt)}</span></div>)}
+        {!(d.recentActivity||[]).length&&<p className="text-sm text-slate-600 dark:text-slate-400">No activity yet</p>}
       </Card>
     </div>
     <p className="mt-3 text-xs text-slate-600">Metrics: {d.definitions?.slaCompliance} · {d.definitions?.avgResponse} · {d.definitions?.avgResolution}</p>

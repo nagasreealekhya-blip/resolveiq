@@ -44,7 +44,7 @@ function ChecksInput({ endpoint, options, value, onChange, legend }: any) {
         <input type="checkbox" className="h-4 w-4" checked={selected.includes(o.value)}
           onChange={() => onChange(selected.includes(o.value) ? selected.filter(x => x !== o.value) : [...selected, o.value])} />{o.label}
       </label>)}
-      {!opts.length && <span className="text-sm text-slate-500">No options</span>}
+      {!opts.length && <span className="text-sm text-slate-600 dark:text-slate-400">No options</span>}
     </div>
   </fieldset>;
 }
@@ -80,7 +80,7 @@ export function CrudPage({title,endpoint,fields,columns,transform,onCreateExtra,
         <ErrorBox msg={`Could not load ${title}: ${(q.error as any)?.message || "request failed"}`}/>
         <Button variant="secondary" onClick={()=>q.refetch()}>Retry</Button>
       </div>:rows.length===0?<Empty/>:
-      <table className="w-full text-sm"><caption className="sr-only">{title} list</caption><thead><tr className="border-b dark:border-slate-800 text-left text-slate-500">{columns.map((c:any)=><th key={c.key||c.label} scope="col" className="px-4 py-3">{c.label}</th>)}<th scope="col" className="px-4 py-3">Actions</th></tr></thead>
+      <table className="w-full text-sm"><caption className="sr-only">{title} list</caption><thead><tr className="border-b dark:border-slate-800 text-left text-slate-600 dark:text-slate-400">{columns.map((c:any)=><th key={c.key||c.label} scope="col" className="px-4 py-3">{c.label}</th>)}<th scope="col" className="px-4 py-3">Actions</th></tr></thead>
       <tbody>{rows.map((r:any,i:number)=>{const rowLabel=r.name||r.title||r.email||r.id||`row ${i+1}`;return <tr key={r.id||i} className="border-b dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
         {columns.map((c:any)=><td key={c.key||c.label} className="px-4 py-3">{c.render?c.render(r):(typeof r[c.key]==="boolean"?String(r[c.key]):String(r[c.key]??"—"))}</td>)}
         <td className="px-4 py-3 whitespace-nowrap"><Button variant="ghost" aria-label={`Edit ${rowLabel}`} onClick={()=>openEdit(r)}>Edit</Button> <Button variant="ghost" aria-label={`Delete ${rowLabel}`} onClick={()=>setDeleteFor(r)}>Delete</Button>{rowActions?.(r)}</td>

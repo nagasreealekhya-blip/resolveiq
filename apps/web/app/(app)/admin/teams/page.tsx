@@ -36,10 +36,10 @@ export default function P() {
       columns={[{ key: "name", label: "Name" }, { key: "description", label: "Description" }, { key: "manager", label: "Manager", render: (r: any) => r.manager ? `${r.manager.firstName} ${r.manager.lastName}` : "—" }, { key: "members", label: "Members", render: (r: any) => r.members?.length || 0 }]}
       rowActions={(r: any) => <Button variant="ghost" aria-label={`Members of ${r.name}`} onClick={() => { setTeam(r); setUserId(""); }}>Members</Button>} />
     <Modal open={!!team} onClose={() => setTeam(null)} title={`Members — ${team?.name || ""}`}>
-      {members.length === 0 ? <p className="text-sm text-slate-500">No members yet.</p> :
+      {members.length === 0 ? <p className="text-sm text-slate-600 dark:text-slate-400">No members yet.</p> :
         <ul className="divide-y divide-slate-200 dark:divide-slate-800">
           {members.map((m: any) => <li key={m.userId} className="flex items-center justify-between gap-2 py-2 text-sm">
-            <span className="min-w-0 break-words"><span className="font-medium">{m.user ? `${m.user.firstName} ${m.user.lastName}` : m.userId}</span> <span className="text-slate-500">{m.user?.email || ""} · {m.roleInTeam}</span></span>
+            <span className="min-w-0 break-words"><span className="font-medium">{m.user ? `${m.user.firstName} ${m.user.lastName}` : m.userId}</span> <span className="text-slate-600 dark:text-slate-400">{m.user?.email || ""} · {m.roleInTeam}</span></span>
             <Button variant="ghost" aria-label={`Remove ${m.user?.email || m.userId} from ${team?.name}`} onClick={() => remove(m.userId)}>Remove</Button>
           </li>)}
         </ul>}

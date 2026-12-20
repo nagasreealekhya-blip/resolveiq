@@ -80,6 +80,13 @@ describe("rankModels", () => {
     const ranked = rankModels([row({ model: "missing", available: false, categoryMacroF1: 1 }), row({ model: "present", categoryMacroF1: 0.1 })]);
     expect(ranked.map(r => r.model)).toEqual(["present", "missing"]);
   });
+  it("treats a model with zero valid answers as unusable regardless of its scored metrics", () => {
+    const ranked = rankModels([
+      row({ model: "always-fallback", valid: 0, fallback: 10, categoryMacroF1: 1 }),
+      row({ model: "real-answers", valid: 6, fallback: 4, categoryMacroF1: 0.6 }),
+    ]);
+    expect(ranked.map(r => r.model)).toEqual(["real-answers", "always-fallback"]);
+  });
   it("does not mutate its input", () => {
     const input = [row({ model: "b", categoryMacroF1: 0.1 }), row({ model: "a", categoryMacroF1: 0.9 })];
     rankModels(input);

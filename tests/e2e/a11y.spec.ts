@@ -67,3 +67,61 @@ test("a11y: admin back-office pages", async ({ page }) => {
   }
   expect(failures, failures.join("\n\n")).toEqual([]);
 });
+
+/** Scan several paths; a silent redirect to /login means the wrong page was audited. */
+async function scanPaths(page: any, paths: string[]) {
+  const failures: string[] = [];
+  for (const path of paths) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    expect(page.url(), `${path} redirected to the login page`).not.toContain("/login");
+    const results = await scan(page);
+    if (results.violations.length) failures.push(summarize(path, results));
+  }
+  expect(failures, failures.join("\n\n")).toEqual([]);
+}
+
+test("a11y: admin extras, scorecards, infrastructure and create form", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page, "admin");
+  await scanPaths(page, ["/admin/dashboard", "/admin/settings", "/infrastructure", "/ai-risk",
+    "/service-scorecards", "/incidents/new", "/my-incidents", "/"]);
+});
+
+test("a11y: manager pages", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page, "manager");
+  await scanPaths(page, ["/manager/dashboard", "/manager/teams", "/manager/performance", "/manager/approvals", "/agent/workload"]);
+});
+
+test("a11y: agent pages", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page, "agent");
+  await scanPaths(page, ["/agent/dashboard", "/agent/incidents", "/agent/knowledge-base", "/agent/workload"]);
+});
+
+test("a11y: employee pages", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page, "employee");
+  await scanPaths(page, ["/my-incidents", "/dashboard"]);
+});
+
+test("a11y: incident and KB detail pages", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page, "admin");
+  // Detail routes have no stable list link for KB (articles expand inline), so
+  // resolve real ids through the API with the session cookie (same pattern as rbac-edit.spec.ts).
+  const incidents = await (await page.request.get("http://localhost:4000/api/v1/incidents?limit=1")).json();
+  const incId = incidents?.data?.[0]?.id;
+  test.skip(!incId, "no seeded incidents");
+  await page.goto(`/incidents/${incId}`);
+  await page.waitForLoadState("networkidle");
+  expect((await scan(page)).violations, "incident detail").toEqual([]);
+
+  const kb = await (await page.request.get("http://localhost:4000/api/v1/knowledge-base?limit=1")).json();
+  const artId = kb?.data?.[0]?.id;
+  test.skip(!artId, "no seeded KB articles");
+  await page.goto(`/knowledge-base/${artId}`);
+  await page.waitForLoadState("networkidle");
+  expect((await scan(page)).violations, "KB article detail").toEqual([]);
+});

@@ -7,9 +7,9 @@ export function Button({children,onClick,variant="primary",type,disabled,classNa
 export const Card=({children,className="",...rest}:any)=><div {...rest} className={`rounded-xl bg-white dark:bg-slate-900 shadow-sm border border-slate-200 dark:border-slate-800 p-4 ${className}`}>{children}</div>;
 const badgeColors:Record<string,string>={CRITICAL:"bg-red-100 text-red-800",HIGH:"bg-orange-100 text-orange-800",MEDIUM:"bg-yellow-100 text-yellow-800",LOW:"bg-green-100 text-green-800",OPEN:"bg-blue-100 text-blue-800",ASSIGNED:"bg-indigo-100 text-indigo-800",IN_PROGRESS:"bg-purple-100 text-purple-800",PENDING:"bg-yellow-100 text-yellow-800",RESOLVED:"bg-green-100 text-green-800",CLOSED:"bg-slate-200 text-slate-700",REOPENED:"bg-red-100 text-red-800",PUBLISHED:"bg-green-100 text-green-800",DRAFT:"bg-slate-200 text-slate-700"};
 export function Badge({value}:any){ return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${badgeColors[value]||"bg-slate-100 text-slate-700"}`}>{value}</span>; }
-export function Spinner(){ return <div className="py-10 text-center text-sm text-slate-500" role="status">Loading…</div>; }
+export function Spinner(){ return <div className="py-10 text-center text-sm text-slate-600 dark:text-slate-400" role="status">Loading…</div>; }
 export function Skeleton({rows=6}:any){ return <div className="p-4 space-y-3" aria-hidden="true">{Array.from({length:rows}).map((_,i)=><div key={i} className="h-4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" style={{width:`${90-(i%3)*12}%`}}/>)}</div>; }
-export function Empty({msg="No records found"}:any){ return <div className="py-10 text-center text-sm text-slate-500">{msg}</div>; }
+export function Empty({msg="No records found"}:any){ return <div className="py-10 text-center text-sm text-slate-600 dark:text-slate-400">{msg}</div>; }
 export function ErrorBox({msg}:any){ return msg?<div role="alert" className="mb-4 rounded-md bg-red-50 border border-red-200 text-red-700 px-3 py-2 text-sm">{msg}</div>:null; }
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';

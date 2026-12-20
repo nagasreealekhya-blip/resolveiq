@@ -17,6 +17,14 @@ Status: **automated evidence green; manual screen-reader review still pending.**
 - Form submit errors render inside the dialog instead of behind its overlay.
 - The relationship-selector error is announced with `role="alert"`.
 
+## 2026-12-20 extended coverage and fixes
+- `a11y.spec.ts` now also scans the manager, agent and employee role pages, `/admin/dashboard`, `/admin/settings`, `/infrastructure`, `/ai-risk`, `/service-scorecards`, `/incidents/new`, `/my-incidents`, `/`, and the incident + KB article **detail** pages (detail ids resolved through the API with the session cookie, because KB articles expand inline and have no list link). **8/8 specs pass in Chromium.**
+- Real issues found and fixed by the extended run:
+  - `text-slate-500` on the slate-100 app background was **4.34:1** (just under 4.5) -> `text-slate-600 dark:text-slate-400` across the web app.
+  - `text-slate-400` on white cards was **2.56:1** -> `text-slate-500` on light surfaces. The sidebar (dark background) keeps `text-slate-400`, which is correct there.
+  - The unread-notifications badge was **3.05:1** (`bg-red-500` with inherited light text) -> `bg-red-600 text-white`.
+  - Incident detail had **critical** unlabeled controls: the attachment file input and the priority/category selects now have accessible names.
+
 ## Known gaps
 - No manual screen-reader review (NVDA/VoiceOver) and no full WCAG 2.2 AA audit.
 - Several admin surfaces still use the generic CRUD form rather than a task-specific form (roles has a grouped permission picker, users assigns roles with a checkbox group, and SLA now has bespoke grouped policy/holiday forms; teams/categories/priorities remain generic).

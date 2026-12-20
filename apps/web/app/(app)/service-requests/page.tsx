@@ -16,7 +16,7 @@ export default function SRs(){
     <Button onClick={()=>setOpen(true)}>+ New Request</Button></div></div>
     <ErrorBox msg={err}/>
     {q.isLoading?<Spinner/>:rows.length===0?<Card><Empty/></Card>:<Card className="p-0 overflow-x-auto"><table className="w-full text-sm">
-      <thead><tr className="border-b dark:border-slate-800 text-left text-slate-500"><th className="px-4 py-3">Title</th><th>Category</th><th>Status</th><th>Priority</th><th>Requester</th><th>Approver</th><th>Created</th><th>Actions</th></tr></thead>
+      <thead><tr className="border-b dark:border-slate-800 text-left text-slate-600 dark:text-slate-400"><th className="px-4 py-3">Title</th><th>Category</th><th>Status</th><th>Priority</th><th>Requester</th><th>Approver</th><th>Created</th><th>Actions</th></tr></thead>
       <tbody>{rows.map((r:any)=><tr key={r.id} className="border-b dark:border-slate-800"><td className="px-4 py-3 font-medium">{r.title}</td><td>{r.category}</td><td><Badge value={r.status}/></td><td><Badge value={r.priority}/></td><td>{userName(r.requester)}</td><td>{userName(r.approver)}</td><td>{fmtDate(r.createdAt)}</td>
       <td className="whitespace-nowrap">{(["PENDING_APPROVAL","OPEN"].includes(r.status))&&<><Button variant="ghost" disabled={!!busy} onClick={()=>act(r.id,"approve")}>Approve</Button> <Button variant="ghost" disabled={!!busy} onClick={()=>act(r.id,"reject")}>Reject</Button></>}</td></tr>)}</tbody></table></Card>}
     <Modal open={open} onClose={()=>setOpen(false)} title="New service request"><form onSubmit={async(e:any)=>{e.preventDefault(); try{ await post("/service-requests",f); toast("Created"); setOpen(false); qc.invalidateQueries({queryKey:["srs"]}); }catch(x:any){setErr(x.message)}}} className="space-y-3">

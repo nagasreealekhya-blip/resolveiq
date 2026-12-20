@@ -21,7 +21,7 @@ export default function IncidentList({mine=false,title="Incidents"}:any){
       <select aria-label="Sort order" value={sort} onChange={e=>setSort(e.target.value)} className="w-44"><option value="-createdAt">Newest</option><option value="createdAt">Oldest</option><option value="-priority">Priority</option></select>
     </div>
     {q.isLoading?<Card className="p-0"><Skeleton rows={8}/></Card>:q.error?<ErrorBox msg={(q.error as any).message}/>:rows.length===0?<Card><Empty msg="No incidents match. Create one!"/></Card>:
-    <Card className="p-0 overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b dark:border-slate-800 text-left text-slate-500"><th className="px-4 py-3">Title</th><th>Priority</th><th>Status</th><th>Category</th><th>Reporter</th><th>Assignee</th><th>Due</th><th>Created</th></tr></thead>
+    <Card className="p-0 overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b dark:border-slate-800 text-left text-slate-600 dark:text-slate-400"><th className="px-4 py-3">Title</th><th>Priority</th><th>Status</th><th>Category</th><th>Reporter</th><th>Assignee</th><th>Due</th><th>Created</th></tr></thead>
     <tbody>{rows.map((r:any)=><tr key={r.id} className="border-b dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
       <td className="px-4 py-3"><Link className="text-indigo-600 font-medium" href={`/incidents/${r.id}`}>{r.title}</Link></td>
       <td><Badge value={r.priority}/></td><td><Badge value={r.status}/></td><td>{r.category?.name||"—"}</td><td>{userName(r.reporter)}</td><td>{userName(r.assignee)}</td><td>{fmtDate(r.resolutionDueAt)}</td><td>{fmtDate(r.createdAt)}</td>

@@ -135,8 +135,14 @@ async function main(): Promise<void> {
 
   const heuristic = baseline(cases);
   const ranked = rankModels(results);
-  const best = ranked.find(r => r.available) ?? null;
+  // A model with zero valid answers is scored entirely as the fallback, so its
+  // metrics are not model quality - never call it "best".
+  const best = ranked.find(r => r.available && r.valid > 0) ?? null;
+  const fallbackOnly = ranked.filter(r => r.available && r.valid === 0);
   const meetsBudget = best ? best.latency.p95 > 0 && best.latency.p95 <= INTERACTIVE_BUDGET_MS : false;
+  const unusableNote = fallbackOnly.length
+    ? `- Not usable: ${fallbackOnly.map(r => `${r.model} (0/${r.cases} valid)`).join(", ")} - their metrics are the heuristic fallback, not model quality.`
+    : "";
 
   const md = [
     "# AI benchmark report",
@@ -156,12 +162,18 @@ async function main(): Promise<void> {
     "## Decision",
     best
       ? [
-          `- Best available model: **${best.model}** (category macro F1 ${(best.categoryMacroF1 * 100).toFixed(1)}%, p95 ${best.latency.p95} ms, ${best.memoryMb ?? "?"} MB).`,
+          `- Best usable model: **${best.model}** (category macro F1 ${(best.categoryMacroF1 * 100).toFixed(1)}%, p95 ${best.latency.p95} ms, ${best.memoryMb ?? "?"} MB, ${best.valid}/${best.cases} valid).`,
           `- Interactive budget (${INTERACTIVE_BUDGET_MS} ms p95): **${meetsBudget ? "MET" : "NOT MET"}**${meetsBudget ? "" : " - the 5s timeout keeps falling back to the heuristic for interactive use on this host"}.`,
           `- Heuristic baseline on the same subset: category accuracy ${(heuristic.categoryAccuracy * 100).toFixed(1)}%, macro F1 ${(heuristic.categoryMacroF1 * 100).toFixed(1)}%, priority accuracy ${(heuristic.priorityAccuracy * 100).toFixed(1)}%.`,
-          `- Selection rule: highest macro F1, then lower p95, then lower memory.${best.categoryMacroF1 <= heuristic.categoryMacroF1 ? " No model beat the heuristic on macro F1 in this run - do not switch on accuracy grounds." : ""}`,
-        ].join("\n")
-      : "- No requested model is installed; only the heuristic baseline was measured. Pull a small model (e.g. `ollama pull qwen2.5:0.5b`) and re-run.",
+          `- Selection rule: usable models first, then highest macro F1, then lower p95, then lower memory.${best.categoryMacroF1 <= heuristic.categoryMacroF1 ? " No model beat the heuristic on macro F1 in this run - do not switch on accuracy grounds." : ""}`,
+          unusableNote,
+        ].filter(Boolean).join("\n")
+      : fallbackOnly.length
+        ? [
+            unusableNote,
+            "- No model produced a schema-valid answer, so none is usable; the heuristic remains the interactive path. Improve the prompt or try a different model family before re-running.",
+          ].join("\n")
+        : "- No requested model is installed; only the heuristic baseline was measured. Pull a small model (e.g. `ollama pull qwen2.5:0.5b`) and re-run.",
     "",
     "## Reproduce",
     "```powershell",

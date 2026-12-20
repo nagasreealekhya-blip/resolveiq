@@ -11,7 +11,7 @@ export default function P(){
   const row=(k:string,v:any)=><div key={k} className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800 text-sm"><span className="capitalize">{k}</span><span className="font-medium">{String(v)}</span></div>;
   return <div>
     <div className="mb-4 flex justify-between items-center"><h1 className="text-2xl font-bold">Infrastructure</h1><Button variant="secondary" onClick={()=>qc.invalidateQueries({queryKey:["infra"]})}>Refresh</Button></div>
-    <p className="mb-3 text-sm text-slate-500">Live platform status (auto-refreshes every 30s). Restricted to infrastructure:read.</p>
+    <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">Live platform status (auto-refreshes every 30s). Restricted to infrastructure:read.</p>
     <div className="grid md:grid-cols-2 gap-4">
       <Card><h3 className="font-semibold mb-1">Services</h3>
         {row("database",d.database)}{row("ollama (AI provider)",d.ollama)}{row("AI fallback",d.aiFallback)}

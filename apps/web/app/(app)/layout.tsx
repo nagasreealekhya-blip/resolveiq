@@ -30,8 +30,8 @@ export default function AppLayout({children}:any){
       <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur px-4 py-3">
         <button type="button" aria-label="Open menu" onClick={()=>setNavOpen(true)} className="md:hidden rounded-md p-2 hover:bg-slate-100 dark:hover:bg-slate-800"><Menu size={20}/></button>
         <div className="md:hidden font-bold">ResolveIQ</div>
-        <div className="relative flex-1 max-w-md"><Search size={16} className="absolute left-3 top-2.5 text-slate-400"/><input placeholder="Search incidents… (Enter)" className="pl-9" onKeyDown={e=>{ if(e.key==="Enter") router.push("/incidents?search="+encodeURIComponent((e.target as HTMLInputElement).value)); }}/></div>
-        <span className="ml-auto text-xs text-slate-500 hidden sm:block">{path}</span>
+        <div className="relative flex-1 max-w-md"><Search size={16} className="absolute left-3 top-2.5 text-slate-500"/><input placeholder="Search incidents… (Enter)" className="pl-9" onKeyDown={e=>{ if(e.key==="Enter") router.push("/incidents?search="+encodeURIComponent((e.target as HTMLInputElement).value)); }}/></div>
+        <span className="ml-auto text-xs text-slate-600 dark:text-slate-400 hidden sm:block">{path}</span>
       </header>
       <main className="p-4 md:p-6">{children}</main>
     </div>

@@ -29,13 +29,13 @@ export default function IncidentDetail({id}:any){
   return <div className="space-y-4">
     <ErrorBox msg={error}/>
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h1 className="text-2xl font-bold">{inc.title}</h1><div className="mt-1 flex gap-2"><Badge value={inc.priority}/><Badge value={inc.status}/><span className="text-sm text-slate-500">{inc.category?.name}</span></div></div>
+      <div><h1 className="text-2xl font-bold">{inc.title}</h1><div className="mt-1 flex gap-2"><Badge value={inc.priority}/><Badge value={inc.status}/><span className="text-sm text-slate-600 dark:text-slate-400">{inc.category?.name}</span></div></div>
       <div className="flex gap-2"><Button variant="secondary" onClick={()=>run(()=>post(`/incidents/${id}/escalate`,{}),"Escalated")}>Escalate</Button></div>
     </div>
     <div className="grid lg:grid-cols-3 gap-4">
       <div className="lg:col-span-2 space-y-4">
         <Card><h3 className="font-semibold mb-2">Description</h3><p className="text-sm whitespace-pre-wrap">{inc.description}</p>
-          <div className="grid grid-cols-2 gap-2 mt-3 text-sm text-slate-500">
+          <div className="grid grid-cols-2 gap-2 mt-3 text-sm text-slate-600 dark:text-slate-400">
             <span>Reporter: {userName(inc.reporter)}</span><span>Assignee: {userName(inc.assignee)}</span>
             <span>Created: {fmtDate(inc.createdAt)}</span><span>Response due: {fmtDate(inc.responseDueAt)}</span>
             <span>Resolution due: {fmtDate(inc.resolutionDueAt)}</span><span>Resolved: {fmtDate(inc.resolvedAt)}</span>
@@ -49,15 +49,15 @@ export default function IncidentDetail({id}:any){
             <Button onClick={()=>assignee&&run(()=>patch(`/incidents/${id}/assign`,{assigneeId:assignee}),"Assigned")}>Assign</Button>
           </div>
           <Field label="Priority / Category"><div className="flex gap-2">
-            <select defaultValue={inc.priority} id="prio" className="w-40">{["CRITICAL","HIGH","MEDIUM","LOW"].map(p=><option key={p}>{p}</option>)}</select>
-            <select defaultValue={inc.categoryId||""} id="cat" className="w-48"><option value="">No category</option>{(cats.data?.data||[]).map((c:any)=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            <select defaultValue={inc.priority} id="prio" aria-label="Priority" className="w-40">{["CRITICAL","HIGH","MEDIUM","LOW"].map(p=><option key={p}>{p}</option>)}</select>
+            <select defaultValue={inc.categoryId||""} id="cat" aria-label="Category" className="w-48"><option value="">No category</option>{(cats.data?.data||[]).map((c:any)=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
             <Button variant="secondary" onClick={()=>run(()=>patch(`/incidents/${id}`,{priority:(document.getElementById("prio") as any).value,categoryId:(document.getElementById("cat") as any).value||null}),"Updated")}>Save</Button>
           </div></Field>
         </Card>
         <Card><h3 className="font-semibold mb-2">Attachments</h3>
-          <input type="file" onChange={upload} className="mb-2"/>
+          <input type="file" aria-label="Attach a file" onChange={upload} className="mb-2"/>
           {(inc.attachments||[]).map((a:any)=><div key={a.id} className="text-sm py-1 flex justify-between"><span>{a.fileName} ({Math.round(a.sizeBytes/1024)} KB)</span><a className="text-indigo-600" href={`${API}/incidents/${id}/attachments/${a.id}/download`}>Download</a></div>)}
-          {!(inc.attachments||[]).length&&<p className="text-sm text-slate-500">None</p>}
+          {!(inc.attachments||[]).length&&<p className="text-sm text-slate-600 dark:text-slate-400">None</p>}
         </Card>
         <Card><h3 className="font-semibold mb-2">🤖 AI Assistant (AI-generated suggestions)</h3>
           <div className="flex flex-wrap gap-2 mb-3">
@@ -72,8 +72,8 @@ export default function IncidentDetail({id}:any){
           {chat&&<div className="mt-2 text-sm bg-slate-50 dark:bg-slate-800 rounded p-3 whitespace-pre-wrap">{chat.reply}</div>}
         </Card>
         <Card><h3 className="font-semibold mb-2">Comments & internal notes</h3>
-          {visibleComments.map((c:any)=><div key={c.id} className={`py-2 border-b dark:border-slate-800 ${c.isInternal?"text-amber-700 dark:text-amber-300":""}`}><div className="text-xs text-slate-500">{userName(c.author)} · {fmtDate(c.createdAt)}{c.isInternal?" · internal note":""}</div><p className="text-sm">{c.body}</p></div>)}
-          {!(inc.comments||[]).length&&<p className="text-sm text-slate-500">No comments yet</p>}
+          {visibleComments.map((c:any)=><div key={c.id} className={`py-2 border-b dark:border-slate-800 ${c.isInternal?"text-amber-700 dark:text-amber-300":""}`}><div className="text-xs text-slate-600 dark:text-slate-400">{userName(c.author)} · {fmtDate(c.createdAt)}{c.isInternal?" · internal note":""}</div><p className="text-sm">{c.body}</p></div>)}
+          {!(inc.comments||[]).length&&<p className="text-sm text-slate-600 dark:text-slate-400">No comments yet</p>}
           <div className="mt-3 space-y-2"><textarea rows={3} placeholder="Write a comment…" value={comment} onChange={e=>setComment(e.target.value)}/>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="w-4" checked={internal} onChange={e=>setInternal(e.target.checked)}/> Internal note (agents/managers)</label>
           <Button onClick={()=>comment&&run(async()=>{ const r=await post(`/incidents/${id}/comments`,{body:comment,isInternal:internal}); setComment(""); return r; },"Comment added")}>Add comment</Button></div>
@@ -81,11 +81,11 @@ export default function IncidentDetail({id}:any){
       </div>
       <div className="space-y-4">
         <Card><h3 className="font-semibold mb-2">Timeline / History</h3>
-          {(inc.history||[]).map((h:any)=><div key={h.id} className="text-sm py-1"><span className="font-medium">{h.action}</span> {h.field&&<span className="text-slate-500">({h.field}: {h.oldValue||"—"} → {h.newValue||"—"})</span>}<div className="text-xs text-slate-400">{userName(h.actor)} · {fmtDate(h.createdAt)}</div></div>)}
-          {!(inc.history||[]).length&&<p className="text-sm text-slate-500">No history</p>}
+          {(inc.history||[]).map((h:any)=><div key={h.id} className="text-sm py-1"><span className="font-medium">{h.action}</span> {h.field&&<span className="text-slate-600 dark:text-slate-400">({h.field}: {h.oldValue||"—"} → {h.newValue||"—"})</span>}<div className="text-xs text-slate-500">{userName(h.actor)} · {fmtDate(h.createdAt)}</div></div>)}
+          {!(inc.history||[]).length&&<p className="text-sm text-slate-600 dark:text-slate-400">No history</p>}
         </Card>
         <Card><h3 className="font-semibold mb-2">AI predictions</h3>
-          {(inc.aiPredictions||[]).map((p:any)=><div key={p.id} className="text-sm border-b dark:border-slate-800 py-2"><div className="flex justify-between"><span>{p.type} · {p.status}</span><span className="text-slate-400">{fmtDate(p.createdAt)}</span></div><div className="text-xs text-slate-500">{p.provider} · confidence {p.confidence??"—"}</div></div>)}
+          {(inc.aiPredictions||[]).map((p:any)=><div key={p.id} className="text-sm border-b dark:border-slate-800 py-2"><div className="flex justify-between"><span>{p.type} · {p.status}</span><span className="text-slate-500">{fmtDate(p.createdAt)}</span></div><div className="text-xs text-slate-600 dark:text-slate-400">{p.provider} · confidence {p.confidence??"—"}</div></div>)}
         </Card>
         <Card><h3 className="font-semibold mb-2">Related incidents</h3>
           {(related.data?.data||[]).map((r:any)=><div key={r.id} className="text-sm py-1"><a className="text-indigo-600" href={`/incidents/${r.id}`}>{r.title}</a> <Badge value={r.status}/></div>)}

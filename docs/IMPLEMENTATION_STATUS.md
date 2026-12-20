@@ -458,9 +458,20 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 
 ## AI benchmark harness (2026-12-20, verified)
 - New `apps/api/src/ai/ai-benchmark.ts` (pure: `percentile`, `summarizeLatency`, `fromReport`, `rankModels`, `benchmarkTable`) + `ai-benchmark.cli.ts` (`corepack pnpm --filter @apps/api ai:bench`). It compares the heuristic with every installed Ollama model on the **same deterministic held-out test subset**, driving the shipped `ollamaChat`/`parseClassification` path, and records category accuracy, macro F1, priority exact/within-one-level/severe recall, latency p50/p95/max and resident model memory (`/api/ps`), unloading each model after measurement. Timeout or schema-invalid answers are scored as the heuristic fallback the user would actually see.
-- Selection rule is encoded, not eyeballed: highest macro F1, then lower p95, then lower memory; unavailable models always rank last, and the report states whether the best model's p95 meets the **5 s interactive budget**. Reports: `docs/performance/ai-benchmark-report.md` + `ai-benchmark-results.json`.
-- Tests: `ai-benchmark.spec.ts` **12/12** (percentile edge cases/clamping, latency summary, report mapping, ranking + tie-breaks + unavailable-last + no input mutation, table rendering incl. "not installed" instead of fake 0% rows).
-- Verified: API build OK; full suite **512 passed / 4 skipped** (exit 0). First run on this host: Ollama unreachable → the harness exits 0 and writes an honest heuristic-only report (held-out n=30: category 93.3%, macro F1 91.6%, exact priority 50.0% - small-sample numbers, not a quality claim). The model comparison itself requires pulling a small model and re-running; no 5-second claim is made until it is measured.
+- Selection rule is encoded, not eyeballed: usable models first (a model that never produced a valid answer is scored entirely as the fallback, so it can never be called "best"), then highest macro F1, then lower p95, then lower memory; unavailable models always rank last, and the report states whether the best model's p95 meets the **5 s interactive budget**. Reports: `docs/performance/ai-benchmark-report.md` + `ai-benchmark-results.json`.
+- Tests: `ai-benchmark.spec.ts` **13/13** (percentile edge cases/clamping, latency summary, report mapping, ranking + tie-breaks + unavailable-last + zero-valid-unusable + no input mutation, table rendering incl. "not installed" instead of fake 0% rows).
+- Verified: API build OK; full suite **513 passed / 4 skipped** (exit 0). Measured on this host (Ollama 0.40.22, 10 held-out cases):
+  - heuristic: macro F1 100%, <1 ms.
+  - `qwen2.5:3b`: macro F1 95.5%, 7/10 valid, p95 **15.7 s**, 1957 MB.
+  - `qwen2.5:1.5b`: macro F1 53.3%, 7/10 valid, p95 **8.3 s**, 1032 MB.
+  - `qwen2.5:0.5b`: **0/10 valid** (every answer fell back), p95 2.0 s, 425 MB - fast but unusable.
+  - Ollama offline: the harness exits 0 and writes an honest heuristic-only report.
+- Conclusion: no model is both usable and within the **5 s** interactive budget on this CPU, so the heuristic remains the interactive path - evidence rather than an assumption. Re-run the harness on faster hardware before switching models.
+
+## Extended accessibility coverage (2026-12-20, verified)
+- `a11y.spec.ts` extended beyond the original 26 route scans: manager/agent/employee role pages, `/admin/dashboard`, `/admin/settings`, `/infrastructure`, `/ai-risk`, `/service-scorecards`, `/incidents/new`, `/my-incidents`, `/`, and the incident + KB article detail pages (detail ids resolved via the API with the session cookie, since KB articles expand inline with no list link). **8/8 specs pass in Chromium, zero violations.**
+- Real findings fixed: `text-slate-500` on the slate-100 app background was 4.34:1 → `text-slate-600 dark:text-slate-400`; `text-slate-400` on white cards was 2.56:1 → `text-slate-500` on light surfaces (the sidebar keeps slate-400 because its background is dark); the unread badge was 3.05:1 → `bg-red-600 text-white`; incident detail had **critical** unlabeled controls (attachment file input, priority/category selects) now named.
+- Still open (documented in `docs/ACCESSIBILITY.md`): manual screen-reader review (NVDA) and a full WCAG 2.2 AA audit - axe cannot judge focus order or announcement quality.
 
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.

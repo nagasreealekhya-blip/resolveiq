@@ -1,106 +1,87 @@
 {
-  "generatedAt": "2026-12-20T08:04:55.997Z",
+  "generatedAt": "2026-12-20T08:59:36.400Z",
   "datasetHash": "e200619d6cfa2acf",
-  "subset": 30,
+  "subset": 10,
   "timeoutMs": 120000,
   "interactiveBudgetMs": 5000,
   "hardware": "13th Gen Intel(R) Core(TM) i7-1355U · 16 GB RAM · win32",
-  "ollamaVersion": "unreachable",
+  "ollamaVersion": "0.40.22",
   "heuristic": {
     "model": "heuristic (shipped fallback)",
     "available": true,
     "memoryMb": null,
-    "cases": 30,
-    "valid": 30,
+    "cases": 10,
+    "valid": 10,
     "fallback": 0,
     "latency": {
-      "avg": 0.5,
-      "p50": 0.5,
-      "p95": 0.5,
-      "max": 0.5
+      "avg": 0.1,
+      "p50": 0.1,
+      "p95": 0.1,
+      "max": 0.1
     },
-    "categoryAccuracy": 0.9333,
-    "categoryMacroF1": 0.916,
-    "priorityAccuracy": 0.5,
+    "categoryAccuracy": 1,
+    "categoryMacroF1": 1,
+    "priorityAccuracy": 0.1,
     "priorityWithinOneLevel": 1,
-    "severeRecall": 0.625
+    "severeRecall": 0
   },
   "models": [
     {
-      "model": "qwen2.5:0.5b",
-      "available": false,
-      "memoryMb": null,
-      "cases": 0,
-      "valid": 0,
-      "fallback": 0,
+      "model": "qwen2.5:3b",
+      "available": true,
+      "memoryMb": 1957,
+      "cases": 10,
+      "valid": 7,
+      "fallback": 3,
       "latency": {
-        "avg": 0,
-        "p50": 0,
-        "p95": 0,
-        "max": 0
+        "avg": 14300.2,
+        "p50": 14266.3,
+        "p95": 15711.9,
+        "max": 15711.9
       },
-      "categoryAccuracy": 0,
-      "categoryMacroF1": 0,
-      "priorityAccuracy": 0,
-      "priorityWithinOneLevel": 0,
-      "severeRecall": 1
+      "categoryAccuracy": 0.9,
+      "categoryMacroF1": 0.9546,
+      "priorityAccuracy": 0.6,
+      "priorityWithinOneLevel": 1,
+      "severeRecall": 0.5
     },
     {
       "model": "qwen2.5:1.5b",
-      "available": false,
-      "memoryMb": null,
-      "cases": 0,
-      "valid": 0,
-      "fallback": 0,
+      "available": true,
+      "memoryMb": 1032,
+      "cases": 10,
+      "valid": 7,
+      "fallback": 3,
       "latency": {
-        "avg": 0,
-        "p50": 0,
-        "p95": 0,
-        "max": 0
+        "avg": 5563.4,
+        "p50": 5074.2,
+        "p95": 8286.9,
+        "max": 8286.9
       },
-      "categoryAccuracy": 0,
-      "categoryMacroF1": 0,
-      "priorityAccuracy": 0,
-      "priorityWithinOneLevel": 0,
-      "severeRecall": 1
+      "categoryAccuracy": 0.4,
+      "categoryMacroF1": 0.5333,
+      "priorityAccuracy": 0.2,
+      "priorityWithinOneLevel": 0.9,
+      "severeRecall": 0.5
     },
     {
-      "model": "qwen2.5:3b",
-      "available": false,
-      "memoryMb": null,
-      "cases": 0,
+      "model": "qwen2.5:0.5b",
+      "available": true,
+      "memoryMb": 425,
+      "cases": 10,
       "valid": 0,
-      "fallback": 0,
+      "fallback": 10,
       "latency": {
-        "avg": 0,
-        "p50": 0,
-        "p95": 0,
-        "max": 0
+        "avg": 1620.9,
+        "p50": 1515.6,
+        "p95": 1957.8,
+        "max": 1957.8
       },
-      "categoryAccuracy": 0,
-      "categoryMacroF1": 0,
-      "priorityAccuracy": 0,
-      "priorityWithinOneLevel": 0,
-      "severeRecall": 1
-    },
-    {
-      "model": "llama3.2:1b",
-      "available": false,
-      "memoryMb": null,
-      "cases": 0,
-      "valid": 0,
-      "fallback": 0,
-      "latency": {
-        "avg": 0,
-        "p50": 0,
-        "p95": 0,
-        "max": 0
-      },
-      "categoryAccuracy": 0,
-      "categoryMacroF1": 0,
-      "priorityAccuracy": 0,
-      "priorityWithinOneLevel": 0,
-      "severeRecall": 1
+      "categoryAccuracy": 1,
+      "categoryMacroF1": 1,
+      "priorityAccuracy": 0.1,
+      "priorityWithinOneLevel": 1,
+      "severeRecall": 0
     }
   ]
 }

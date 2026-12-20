@@ -22,7 +22,7 @@ export function StepUpModal({ open, reason, onClose, onGranted }: { open: boolea
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   };
   return <Modal open={open} onClose={onClose} title="Re-authenticate">
-    <p className="mb-3 text-sm text-slate-500">{reason || "This action requires a recent re-authentication."}</p>
+    <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{reason || "This action requires a recent re-authentication."}</p>
     <ErrorBox msg={err} />
     <div className="space-y-2">
       <label className="block text-sm">Password<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></label>

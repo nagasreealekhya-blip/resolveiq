@@ -28,12 +28,12 @@ export default function P(){
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {items.map((it:any)=><Card key={it.id} className="flex flex-col gap-2">
         <div className="flex items-start justify-between gap-2"><h3 className="font-semibold">{it.name}</h3><Badge value={it.defaultPriority}/></div>
-        <p className="flex-1 text-sm text-slate-500">{it.description||"No description"}</p>
-        <div className="text-xs text-slate-500">{it.category}{it.fulfillmentTeam?` · ${it.fulfillmentTeam.name}`:""}{it.estimatedDays?` · ~${it.estimatedDays} day(s)`:""}{it.requiresApproval?" · approval required":""}</div>
-        {it.eligibility&&<div className="text-xs text-slate-500">Eligibility: {it.eligibility}</div>}
+        <p className="flex-1 text-sm text-slate-600 dark:text-slate-400">{it.description||"No description"}</p>
+        <div className="text-xs text-slate-600 dark:text-slate-400">{it.category}{it.fulfillmentTeam?` · ${it.fulfillmentTeam.name}`:""}{it.estimatedDays?` · ~${it.estimatedDays} day(s)`:""}{it.requiresApproval?" · approval required":""}</div>
+        {it.eligibility&&<div className="text-xs text-slate-600 dark:text-slate-400">Eligibility: {it.eligibility}</div>}
         <Button onClick={()=>open(it)}>Request</Button>
       </Card>)}
-      {items.length===0&&<p className="text-sm text-slate-500">No catalog services available.</p>}
+      {items.length===0&&<p className="text-sm text-slate-600 dark:text-slate-400">No catalog services available.</p>}
     </div>
     <Modal open={!!pick} onClose={()=>setPick(null)} title={pick?`Request: ${pick.name}`:""}>
       <ErrorBox msg={err}/>

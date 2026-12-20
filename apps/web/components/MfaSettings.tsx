@@ -33,7 +33,7 @@ export default function MfaSettings() {
       <div className="my-3 grid grid-cols-2 gap-1 rounded bg-slate-100 p-3 font-mono text-sm dark:bg-slate-800">{codes.map(c => <span key={c}>{c}</span>)}</div>
       <Button onClick={() => { setMode("idle"); setCodes([]); setPassword(""); setCode(""); load(); toast("Recovery codes updated"); }}>I saved them</Button>
     </div> : mode === "enroll" ? <div className="space-y-2">
-      <p className="text-sm text-slate-500">Add this account to your authenticator app. Enter the secret manually (or paste the URI where supported). Never share it.</p>
+      <p className="text-sm text-slate-600 dark:text-slate-400">Add this account to your authenticator app. Enter the secret manually (or paste the URI where supported). Never share it.</p>
       <div className="rounded bg-slate-100 p-2 text-xs break-all dark:bg-slate-800">
         <div>Secret: <span className="font-mono">{secret}</span></div>
         <div className="mt-1">URI: <span className="font-mono">{uri}</span></div>
@@ -44,7 +44,7 @@ export default function MfaSettings() {
         setCodes(out.recoveryCodes || []); setMode("codes");
       })}>Verify and enable</Button>
     </div> : <div className="space-y-2">
-      <p className="text-sm text-slate-500">{enabled ? "MFA is on. Re-authenticate to change it." : "Protect your account with an authenticator app (TOTP)."}</p>
+      <p className="text-sm text-slate-600 dark:text-slate-400">{enabled ? "MFA is on. Re-authenticate to change it." : "Protect your account with an authenticator app (TOTP)."}</p>
       <label className="block text-sm">Password<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
       {enabled && <label className="block text-sm">6-digit code<input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ""))} /></label>}
       <div className="flex flex-wrap gap-2">
