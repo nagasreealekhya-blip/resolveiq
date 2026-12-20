@@ -28,6 +28,8 @@ import { IncidentsService } from "./incidents.service";
   comment(@Param("id") id: string, @Body() dto: CommentDto, @CurrentUser() u: JwtUser) { return this.incidents.comment(id, dto, u); }
   @Get(":id/history") @Permissions("incidents:read")
   getHistory(@Param("id") id: string, @CurrentUser() u: JwtUser) { return this.incidents.getHistory(id, u); }
+  @Get(":id/timeline") @Permissions("incidents:read")
+  timeline(@Param("id") id: string, @CurrentUser() u: JwtUser, @Query("limit") limit?: string) { return this.incidents.timeline(id, u, limit ? parseInt(limit, 10) || undefined : undefined); }
   @Post(":id/attachments") @Permissions("incidents:update", "incidents:create")
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 10 * 1024 * 1024 } }))
   upload(@Param("id") id: string, @UploadedFile() file: any, @CurrentUser() u: JwtUser) { return this.incidents.upload(id, file, u); }

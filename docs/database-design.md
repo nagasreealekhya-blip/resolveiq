@@ -146,7 +146,7 @@ erDiagram
 | Platform | Notification, NotificationPreference, ServiceScorecard, AuditLog, IdempotencyKey |
 
 ## Migrations and operations
-- History in `prisma/migrations/` (7 migrations; `migrate deploy` is the deploy path, never
+- History in `prisma/migrations/` (8 migrations; `migrate deploy` is the deploy path, never
   `migrate dev` against production).
 - Rollback is forward-only: restore a backup (see `docs/deployment.md`) or rehearse reverse DDL
   with `scripts/rollback-drill.mjs` on a scratch database.

@@ -29,6 +29,10 @@ export class UpdateIncidentDto {
   @IsOptional() @IsIn(PRIORITIES) impact?: string;
   @IsOptional() @IsUUID() teamId?: string | null;
   @IsOptional() @IsUUID() problemId?: string | null;
+  @IsOptional() @IsUUID() changeId?: string | null;
+  @IsOptional() @IsUUID() serviceRequestId?: string | null;
+  @IsOptional() @IsUUID() assetId?: string | null;
+  @IsOptional() @IsUUID() kbArticleId?: string | null;
 }
 export class AssignIncidentDto {
   @IsOptional() @IsUUID() assigneeId?: string | null;

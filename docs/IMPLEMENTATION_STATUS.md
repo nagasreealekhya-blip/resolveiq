@@ -485,6 +485,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Verified on scratch DB `resolveiq_demo`:** two consecutive resets produced an identical fingerprint - 120 incidents, 14 assets, 8 risks, 88 comments, 311 history rows, incident-content hash `fbd8cb9f5c50af68` both times. The database was left in place for the demo walkthrough.
 - **Multi-tenancy spike:** `docs/adr/0010-multi-tenancy.md` records the proposed shared-DB/RLS design, the rejected alternatives and the revisit triggers. Design only - no production code or schema changed (ADR 0005 still stands).
 
+## Unified ITSM timeline + cross-module incident links (2026-12-20, verified)
+- **Schema:** `Incident` now links to `ChangeRequest`, `ServiceRequest`, `Asset` and `KnowledgeArticle` (nullable FKs, `ON DELETE SET NULL`, indexed). Migration `20261220160000_add_incident_links` applied with `migrate deploy` (8 migrations at head).
+- **API:** `GET /incidents/:id/timeline` merges created/history/comments/internal notes/attachments/SLA events/AI predictions and the linked problem/change/request/asset/KB article into one access-checked, newest-first feed (`limit` 1-500; internal notes hidden from non-staff as in the detail endpoint). `UpdateIncidentDto` accepts the four link ids, and a bad id is a **400** checked before the write instead of a foreign-key 500.
+- **Web:** the incident detail "Timeline" card renders the unified feed and linked records, and refreshes after mutations.
+- **Verified:** incidents service spec 34/34; E2E `resolveiq.spec.ts` 17/17 on Chromium (the lifecycle test now asserts the `INCIDENT_CREATED` and `COMMENT` timeline events); API + web builds OK; OpenAPI regenerated (99 paths, drift-clean); full unit suite **528 passed / 4 skipped**.
+
 ## Independent security review pack (2026-12-20, prepared)
 - `docs/security/PEN_TEST_PACK.md`: scope and out-of-scope, staging/test-account setup, high-value entry points, rules of engagement, existing evidence, severity rubric with remediation targets, and report/remediation-log templates. Linked from `SECURITY.md`.
 - This unblocks an external reviewer; **no independent review has been performed**. Also corrected a stale `SECURITY.md` line that still described CSP as report-only by default (it is enforced in production since 2026-12-18).

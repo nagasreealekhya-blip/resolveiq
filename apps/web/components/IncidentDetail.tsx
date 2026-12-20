@@ -17,7 +17,8 @@ export default function IncidentDetail({id}:any){
   const agents=useQuery({queryKey:["agents"],queryFn:()=>api("/users?limit=100")});
   const cats=useQuery({queryKey:["cats"],queryFn:()=>api("/categories?limit=100")});
   const related=useQuery({queryKey:["related",id],queryFn:()=>api(`/incidents/related/${id}`)});
-  const refresh=()=>qc.invalidateQueries({queryKey:["incident",id]});
+  const timeline=useQuery({queryKey:["timeline",id],queryFn:()=>api(`/incidents/${id}/timeline?limit=100`)});
+  const refresh=()=>{ qc.invalidateQueries({queryKey:["incident",id]}); qc.invalidateQueries({queryKey:["timeline",id]}); };
   const run=async(fn:any,success="Done")=>{ setError(""); try{ const r=await fn(); toast(success); refresh(); return r; }catch(e:any){ setError(e.message); } };
   if(q.isLoading) return <Spinner/>; if(q.error) return <ErrorBox msg={(q.error as any).message}/>;
   const inc=q.data;
@@ -80,9 +81,19 @@ export default function IncidentDetail({id}:any){
         </Card>
       </div>
       <div className="space-y-4">
-        <Card><h3 className="font-semibold mb-2">Timeline / History</h3>
-          {(inc.history||[]).map((h:any)=><div key={h.id} className="text-sm py-1"><span className="font-medium">{h.action}</span> {h.field&&<span className="text-slate-600 dark:text-slate-400">({h.field}: {h.oldValue||"—"} → {h.newValue||"—"})</span>}<div className="text-xs text-slate-500">{userName(h.actor)} · {fmtDate(h.createdAt)}</div></div>)}
-          {!(inc.history||[]).length&&<p className="text-sm text-slate-600 dark:text-slate-400">No history</p>}
+        <Card><h3 className="font-semibold mb-2">Timeline</h3>
+          {timeline.isLoading&&<p className="text-sm text-slate-600 dark:text-slate-400">Loading…</p>}
+          {timeline.error&&<p className="text-sm text-red-600">Timeline unavailable</p>}
+          {(timeline.data?.events||[]).map((e:any,i:number)=><div key={i} className="text-sm py-1 border-b dark:border-slate-800 last:border-0">
+            <div className="flex items-center justify-between gap-2"><span className="font-medium">{e.type}</span><span className="text-xs text-slate-500">{fmtDate(e.at)}</span></div>
+            <div className="text-slate-600 dark:text-slate-400">{e.summary}</div>
+            {e.actor&&<div className="text-xs text-slate-500">{e.actor}</div>}
+          </div>)}
+          {timeline.data && !(timeline.data.events||[]).length && <p className="text-sm text-slate-600 dark:text-slate-400">No events</p>}
+          {timeline.data?.links && Object.keys(timeline.data.links).length>0 && <div className="mt-3 pt-3 border-t dark:border-slate-800">
+            <div className="text-xs font-semibold uppercase text-slate-500 mb-1">Linked records</div>
+            {Object.entries(timeline.data.links).map(([k,v]:any)=><div key={k} className="text-sm flex items-center gap-2"><span className="capitalize text-slate-600 dark:text-slate-400">{k}:</span> {v.title||v.name} <Badge value={v.status}/></div>)}
+          </div>}
         </Card>
         <Card><h3 className="font-semibold mb-2">AI predictions</h3>
           {(inc.aiPredictions||[]).map((p:any)=><div key={p.id} className="text-sm border-b dark:border-slate-800 py-2"><div className="flex justify-between"><span>{p.type} · {p.status}</span><span className="text-slate-500">{fmtDate(p.createdAt)}</span></div><div className="text-xs text-slate-600 dark:text-slate-400">{p.provider} · confidence {p.confidence??"—"}</div></div>)}

@@ -29,9 +29,12 @@ test("incident lifecycle: create, comment, status", async ({ page }) => {
   await page.getByRole("button", { name: /create incident/i }).click();
   await page.waitForURL(/\/incidents\/.+/);
   await expect(page.getByText(title)).toBeVisible();
+  // Unified timeline aggregates history, comments and links for this incident.
+  await expect(page.getByText("INCIDENT_CREATED").first()).toBeVisible();
   await page.getByPlaceholder(/write a comment/i).fill("E2E comment from playwright");
   await page.getByRole("button", { name: /add comment/i }).click();
   await expect(page.getByText("E2E comment from playwright")).toBeVisible();
+  await expect(page.getByText("COMMENT").first()).toBeVisible();
 });
 
 test("agent queue loads incidents", async ({ page }) => {

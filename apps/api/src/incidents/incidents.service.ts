@@ -100,8 +100,15 @@ export class IncidentsService {
   async update(id: string, dto: UpdateIncidentDto, u: JwtUser, req: any) {
     const inc = await assertAccess(this.db, u, id);
     if (!isManager(u) && inc.assigneeId !== u.sub && inc.reporterId !== u.sub) throw new ForbiddenException();
-    const allowed = ["title", "description", "categoryId", "priority", "urgency", "impact", "teamId", "problemId"];
+    const allowed = ["title", "description", "categoryId", "priority", "urgency", "impact", "teamId", "problemId", "changeId", "serviceRequestId", "assetId", "kbArticleId"];
     this.enumOr400("priority", dto.priority, PRIORITIES); this.enumOr400("urgency", dto.urgency, PRIORITIES); this.enumOr400("impact", dto.impact, PRIORITIES);
+    // A bad link id must be a 400, not a Prisma foreign-key 500.
+    for (const [field, model] of Object.entries({ problemId: "problem", changeId: "changeRequest", serviceRequestId: "serviceRequest", assetId: "asset", kbArticleId: "knowledgeArticle" })) {
+      const v = (dto as any)[field];
+      if (v === null || v === undefined) continue;
+      const found = await (this.db as any)[model].findUnique({ where: { id: v }, select: { id: true } });
+      if (!found) throw new BadRequestException(`${field}: ${v} not found`);
+    }
     const data: any = {}; for (const k of allowed) if ((dto as any)[k] !== undefined) data[k] = (dto as any)[k];
     let upd;
     try {
@@ -179,6 +186,44 @@ export class IncidentsService {
   async getHistory(id: string, u: JwtUser) {
     await assertAccess(this.db, u, id);
     return this.db.incidentHistory.findMany({ where: { incidentId: id }, include: { actor: { select: { id: true, firstName: true, lastName: true } } }, orderBy: { createdAt: "desc" } });
+  }
+
+  /**
+   * Unified ITSM timeline: every event and linked record for one incident in a
+   * single access-checked feed - history, comments/internal notes, attachments,
+   * SLA events, AI predictions, and the linked problem/change/request/asset/KB
+   * article - newest first. Internal notes are hidden from non-staff exactly as
+   * in the detail endpoint.
+   */
+  async timeline(id: string, u: JwtUser, limit = 100) {
+    await assertAccess(this.db, u, id);
+    const person = { select: { id: true, firstName: true, lastName: true } };
+    const inc = await this.db.incident.findFirst({ where: { id, deletedAt: null }, include: {
+      reporter: person, assignee: person, team: true, category: true,
+      problem: true, change: true, serviceRequest: true, asset: true, kbArticle: true,
+      history: { include: { actor: person }, orderBy: { createdAt: "asc" } },
+      comments: { include: { author: person }, orderBy: { createdAt: "asc" } },
+      attachments: { include: { uploadedBy: person }, orderBy: { createdAt: "asc" } },
+      slaEvents: { orderBy: { createdAt: "asc" } },
+      aiPredictions: { orderBy: { createdAt: "asc" } },
+    } });
+    if (!inc) throw new NotFoundException("Incident not found");
+    const staff = isAgent(u);
+    const name = (p: any) => p ? `${p.firstName} ${p.lastName}`.trim() : "System";
+    const events: any[] = [{ type: "INCIDENT_CREATED", at: inc.createdAt, actor: name(inc.reporter), summary: `Incident created: ${inc.title}` }];
+    for (const h of inc.history) events.push({ type: "HISTORY", at: h.createdAt, actor: name(h.actor), summary: h.field ? `${h.action} ${h.field}: ${h.oldValue || "-"} -> ${h.newValue || "-"}` : h.action });
+    for (const c of inc.comments) { if (c.isInternal && !staff) continue; events.push({ type: c.isInternal ? "INTERNAL_NOTE" : "COMMENT", at: c.createdAt, actor: name(c.author), summary: c.body.length > 200 ? c.body.slice(0, 200) + "..." : c.body }); }
+    for (const a of inc.attachments) events.push({ type: "ATTACHMENT", at: a.createdAt, actor: name(a.uploadedBy), summary: `Attached ${a.fileName} (${a.mimeType})` });
+    for (const s of inc.slaEvents) events.push({ type: "SLA", at: s.createdAt, summary: `SLA ${s.type}${s.dueAt ? ` (due ${s.dueAt.toISOString()})` : ""}` });
+    for (const p of inc.aiPredictions) events.push({ type: "AI", at: p.createdAt, summary: `AI ${p.type} via ${p.provider}` });
+    const links: any = {};
+    if (inc.problem) { links.problem = { id: inc.problem.id, title: inc.problem.title, status: inc.problem.status }; events.push({ type: "PROBLEM", at: inc.problem.createdAt, summary: `Problem: ${inc.problem.title} [${inc.problem.status}]` }); }
+    if (inc.change) { links.change = { id: inc.change.id, title: inc.change.title, status: inc.change.status }; events.push({ type: "CHANGE", at: inc.change.createdAt, summary: `Change: ${inc.change.title} [${inc.change.status}]` }); }
+    if (inc.serviceRequest) { links.serviceRequest = { id: inc.serviceRequest.id, title: inc.serviceRequest.title, status: inc.serviceRequest.status }; events.push({ type: "SERVICE_REQUEST", at: inc.serviceRequest.createdAt, summary: `Service request: ${inc.serviceRequest.title} [${inc.serviceRequest.status}]` }); }
+    if (inc.asset) { links.asset = { id: inc.asset.id, name: inc.asset.name, status: inc.asset.status }; events.push({ type: "ASSET", at: inc.asset.createdAt, summary: `Asset: ${inc.asset.name} [${inc.asset.status}]` }); }
+    if (inc.kbArticle) { links.kbArticle = { id: inc.kbArticle.id, title: inc.kbArticle.title, status: inc.kbArticle.status }; events.push({ type: "KNOWLEDGE", at: inc.kbArticle.createdAt, summary: `Knowledge: ${inc.kbArticle.title}` }); }
+    events.sort((a, b) => +new Date(b.at) - +new Date(a.at));
+    return { incidentId: inc.id, title: inc.title, status: inc.status, links, events: events.slice(0, Math.min(500, Math.max(1, limit))) };
   }
 
   async upload(id: string, file: any, u: JwtUser) {

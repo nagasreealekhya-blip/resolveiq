@@ -245,6 +245,14 @@ model Incident {
  team Team? @relation(fields:[teamId],references:[id],onDelete:SetNull)
   problemId String?
  problem Problem? @relation(fields:[problemId],references:[id],onDelete:SetNull)
+  changeId String?
+  change ChangeRequest? @relation(fields:[changeId],references:[id],onDelete:SetNull)
+  serviceRequestId String?
+  serviceRequest ServiceRequest? @relation(fields:[serviceRequestId],references:[id],onDelete:SetNull)
+  assetId String?
+  asset Asset? @relation(fields:[assetId],references:[id],onDelete:SetNull)
+  kbArticleId String?
+  kbArticle KnowledgeArticle? @relation(fields:[kbArticleId],references:[id],onDelete:SetNull)
   slaPolicyId String?
  slaPolicy SLAPolicy? @relation(fields:[slaPolicyId],references:[id],onDelete:SetNull)
   responseDueAt DateTime?
@@ -274,6 +282,10 @@ model Incident {
  @@index([teamId])
  @@index([categoryId])
  @@index([deletedAt,status])
+ @@index([changeId])
+ @@index([serviceRequestId])
+ @@index([assetId])
+ @@index([kbArticleId])
 }
 model IncidentComment {
   id String @id @default(uuid())
@@ -336,6 +348,7 @@ model ServiceRequest {
   catalogItemId String?
   catalogItem ServiceCatalogItem? @relation(fields:[catalogItemId],references:[id],onDelete:SetNull)
  approvals ServiceRequestApproval[]
+  incidents Incident[]
   createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
   @@index([status])
@@ -407,6 +420,7 @@ model KnowledgeArticle {
  unhelpfulCount Int @default(0)
   feedback KnowledgeFeedback[]
  recommendations AIRecommendation[]
+  incidents Incident[]
   publishedAt DateTime?
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
@@ -517,6 +531,7 @@ model ChangeRequest {
   requesterId String
  requester User @relation(fields:[requesterId],references:[id])
   approvals ChangeApproval[]
+  incidents Incident[]
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
 }
@@ -613,6 +628,7 @@ model Asset {
   location String?
   assignedUserId String?
   assignedUser User? @relation("AssetAssignee",fields:[assignedUserId],references:[id],onDelete:SetNull)
+  incidents Incident[]
   teamId String?
   team Team? @relation(fields:[teamId],references:[id],onDelete:SetNull)
   purchaseDate DateTime?

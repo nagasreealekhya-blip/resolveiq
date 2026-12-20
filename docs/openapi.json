@@ -1148,6 +1148,37 @@
         ]
       }
     },
+    "/api/v1/incidents/{id}/timeline": {
+      "get": {
+        "operationId": "IncidentsController_timeline",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "incidents"
+        ]
+      }
+    },
     "/api/v1/incidents/{id}/attachments": {
       "post": {
         "operationId": "IncidentsController_upload",

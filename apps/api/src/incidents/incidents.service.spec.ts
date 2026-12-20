@@ -340,3 +340,67 @@ describe("transaction boundaries", () => {
     expect(db.$transaction).toHaveBeenCalledTimes(3);
   });
 });
+
+// ---------- Slice 9: unified timeline + link validation ----------
+
+describe("unified timeline", () => {
+  const at = (d: string) => new Date(d);
+  const richIncident = () => baseIncident({
+    createdAt: at("2026-12-01T08:00:00Z"),
+    history: [{ id: "h1", action: "UPDATED", field: "priority", oldValue: "LOW", newValue: "HIGH", createdAt: at("2026-12-02T08:00:00Z"), actor: null }],
+    comments: [
+      { id: "c1", body: "public note", isInternal: false, createdAt: at("2026-12-03T08:00:00Z"), author: { id: "emp1", firstName: "Emma", lastName: "Employee" } },
+      { id: "c2", body: "secret note", isInternal: true, createdAt: at("2026-12-04T08:00:00Z"), author: { id: "agent1", firstName: "Alex", lastName: "Agent" } },
+    ],
+    attachments: [{ id: "a1", fileName: "shot.png", mimeType: "image/png", createdAt: at("2026-12-05T08:00:00Z"), uploadedBy: { id: "agent1", firstName: "Alex", lastName: "Agent" } }],
+    slaEvents: [{ id: "s1", type: "RESPONSE_BREACH", dueAt: at("2026-12-06T08:00:00Z"), createdAt: at("2026-12-06T09:00:00Z") }],
+    aiPredictions: [{ id: "p1", type: "CLASSIFY", provider: "heuristic-fallback", createdAt: at("2026-12-07T08:00:00Z") }],
+    problem: { id: "pr1", title: "Recurring VPN", status: "OPEN", createdAt: at("2026-12-08T08:00:00Z") },
+    change: { id: "ch1", title: "Gateway firmware", status: "DRAFT", createdAt: at("2026-12-09T08:00:00Z") },
+    serviceRequest: { id: "sr1", title: "VPN access", status: "OPEN", createdAt: at("2026-12-10T08:00:00Z") },
+    asset: { id: "as1", name: "Laptop 1", status: "IN_USE", createdAt: at("2026-12-11T08:00:00Z") },
+    kbArticle: { id: "kb1", title: "VPN troubleshooting", status: "PUBLISHED", createdAt: at("2026-12-12T08:00:00Z") },
+  });
+
+  it("merges every source into one feed, newest first, and includes linked records", async () => {
+    const { svc } = setup({ incident: { findFirst: jest.fn(async () => richIncident()) } });
+    const out: any = await svc.timeline("inc1", manager);
+    expect(out.events.map((e: any) => e.type)).toEqual([
+      "KNOWLEDGE", "ASSET", "SERVICE_REQUEST", "CHANGE", "PROBLEM", "AI", "SLA", "ATTACHMENT", "INTERNAL_NOTE", "COMMENT", "HISTORY", "INCIDENT_CREATED",
+    ]);
+    expect(Object.keys(out.links).sort()).toEqual(["asset", "change", "kbArticle", "problem", "serviceRequest"]);
+    expect(out.events.find((e: any) => e.type === "HISTORY").summary).toContain("priority: LOW -> HIGH");
+  });
+
+  it("hides internal notes from employees but keeps them for agents", async () => {
+    const { svc } = setup({ incident: { findFirst: jest.fn(async () => baseIncident({ ...richIncident(), reporterId: "emp1" })) } });
+    const asEmp: any = await svc.timeline("inc1", employee);
+    expect(asEmp.events.some((e: any) => e.type === "INTERNAL_NOTE")).toBe(false);
+    const { svc: s2 } = setup({ incident: { findFirst: jest.fn(async () => richIncident()) } });
+    const asAgent: any = await s2.timeline("inc1", agent);
+    expect(asAgent.events.some((e: any) => e.type === "INTERNAL_NOTE")).toBe(true);
+  });
+
+  it("caps the feed with the requested limit", async () => {
+    const { svc } = setup({ incident: { findFirst: jest.fn(async () => richIncident()) } });
+    const out: any = await svc.timeline("inc1", manager, 3);
+    expect(out.events).toHaveLength(3);
+  });
+
+  it("rejects a missing incident and unauthorized access", async () => {
+    const { svc } = setup({ incident: { findFirst: jest.fn(async () => null) } });
+    await expect(svc.timeline("inc1", manager)).rejects.toBeInstanceOf(NotFoundException);
+    const { svc: s2 } = setup();
+    await expect(s2.timeline("inc1", { ...employee, sub: "emp2" })).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it("validates link ids on update (400 instead of a foreign-key 500) and stores valid ones", async () => {
+    const { svc, db } = setup({ changeRequest: { findUnique: jest.fn(async () => null) } });
+    await expect(svc.update("inc1", { changeId: "nope" } as any, manager, req)).rejects.toThrow(/changeId: nope not found/);
+    expect(db.incident.update).not.toHaveBeenCalled();
+
+    const { svc: s2, db: db2 } = setup({ changeRequest: { findUnique: jest.fn(async () => ({ id: "ch1" })) } });
+    await s2.update("inc1", { changeId: "ch1" } as any, manager, req);
+    expect(db2.incident.update.mock.calls[0][0].data.changeId).toBe("ch1");
+  });
+});
