@@ -124,9 +124,11 @@ Full three-browser matrix against a freshly migrated + seeded scratch DB: **139 
 - 3 of the other 4 failures passed on targeted re-run. The Firefox MFA spec passes alone
   (**46.7 s**) but exceeded the 60 s default under parallel workers; the spec now declares a
   120 s budget and passes again.
-- Honest state: the matrix was **not** re-run as one clean end-to-end pass after the fixes
-  (every run also mutates data). The fixed/re-run subsets are green; the single-run claim is
-  not made.
+- Clean re-run after the fixes (fresh DB, 3 workers): **149 passed / 37 skipped / 3 failed**
+  (8.3 min). The three were hydration/render timeouts, not assertion failures, and all
+  passed serially on re-run (**10/10**, 32.6 s). Honest caveat: the suite is timing-sensitive
+  on this host under parallel load; the 37 skips are the opt-in pixel baselines plus the
+  documented WebKit Tab-to-links case.
 
 ## Stage 3 progress (frontend)
 

@@ -512,7 +512,7 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Full three-browser matrix on a freshly migrated + seeded `resolveiq_e2e` DB: **139 passed / 37 skipped / 13 failed**. The failures were diagnosed rather than accepted.
 - **Real bug fixed:** the command-palette trigger hid its text below `sm` while the icon is `aria-hidden`, so on mobile widths the button had **no accessible name** (axe at desktop width cannot catch it). `CommandPalette.tsx` now always renders "Search"; the 9 mobile tests pass **9/9** on chromium/firefox/webkit afterwards.
 - 3 of the remaining 4 failures passed on targeted re-run. `mfa.spec.ts` passes serially in ~46 s but exceeded Playwright's 60 s default under parallel workers; the spec now sets a 120 s budget and passes again.
-- Not claimed: one clean full-matrix run after the fixes. Each run mutates data, so the subsets were re-run instead.
+- Clean re-run after the fixes (fresh DB, 3 workers): **149 passed / 37 skipped / 3 failed** (8.3 min). The 3 failures were hydration/render timeouts (no assertion failures) and passed serially on re-run (**10/10**, 32.6 s). Honest caveat: the suite is timing-sensitive on this host under parallel load; 37 skips are the opt-in pixel baselines plus the documented WebKit Tab-to-links case.
 
 ## Automated restore verification (2026-12-20, verified)
 - New `scripts/restore-verify.mjs` (`pnpm db:restore-verify`): dumps the configured database with `pg_dump`, restores it into a scratch `resolveiq_restore_*` database (name-guarded, dropped afterwards), and compares row counts for 15 key tables. It never prints credentials and refuses any non-scratch target.
