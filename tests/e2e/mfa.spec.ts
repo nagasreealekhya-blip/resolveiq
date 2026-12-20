@@ -8,6 +8,10 @@ import { waitForApp, waitForAuthenticated } from "./helpers";
  * admin deletes the throwaway user. Requires an API started with MFA_ENCRYPTION_KEY.
  */
 
+// Multiple bcrypt logins plus TOTP round-trips take ~44s even alone on this host;
+// the default 60s cap flakes under parallel workers.
+test.setTimeout(120_000);
+
 const ADMIN = { email: "admin@resolveiq.local", password: "Admin@12345" };
 
 const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";

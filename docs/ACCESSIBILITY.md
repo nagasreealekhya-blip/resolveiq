@@ -25,6 +25,10 @@ Status: **automated evidence green; manual screen-reader review still pending.**
   - The unread-notifications badge was **3.05:1** (`bg-red-500` with inherited light text) -> `bg-red-600 text-white`.
   - Incident detail had **critical** unlabeled controls: the attachment file input and the priority/category selects now have accessible names.
 
+## 2026-12-20 mobile accessible-name fix
+- The command-palette trigger hid its text below the `sm` breakpoint while its icon is `aria-hidden`, so on mobile-width screens the button had **no accessible name** (axe at desktop widths cannot see it). The text now always renders ("Search"); the `Ctrl K` hint stays desktop-only.
+- Found by the E2E matrix, not by an axe scan: nine 375 px tests (chromium/firefox/webkit) failed waiting for `getByRole("button", { name: /search/i })`. After the fix the nine mobile tests pass on all three browsers.
+
 ## Known gaps
 - No manual screen-reader review (NVDA/VoiceOver) and no full WCAG 2.2 AA audit.
 - Several admin surfaces still use the generic CRUD form rather than a task-specific form (roles has a grouped permission picker, users assigns roles with a checkbox group, and SLA now has bespoke grouped policy/holiday forms; teams/categories/priorities remain generic).

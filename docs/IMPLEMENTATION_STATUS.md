@@ -501,6 +501,19 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Protocol:** tuning used the dev half only (186 cases). After stopping, the untouched test half was quoted: overall exact priority **63.2% → 67.4%**, within one level 97.0% (unchanged), severe recall **82.0% → 83.5%**; dev **65.6% → 71.5%**; held-out test **59.3% → 61.0%**, within one 97.5%, severe 76.0% (unchanged). Category accuracy unchanged (82.2%).
 - **Honest caveat:** dev rose 5.9pp while test rose 1.7pp - the overfitting signal the split exists to catch. The change is kept only because the rule was "accept iff test does not regress"; no further tuning was done after seeing the test number. 5 new unit tests pin the severity behaviour; full suite **553 passed / 4 skipped**, API build OK. Report regenerated in `docs/performance/ai-eval-report.md` (+ `.json`).
 
+## Workflow executor retry semantics (2026-12-20, verified)
+- Found and fixed: retry attempts were cumulative across a rule's actions (a successful retry earlier could make a later failure look exhausted), and the `FAILED` status was unreachable because even permanent configuration errors were retried three times.
+- `PermanentActionError` now covers missing incident context, unknown actions, invalid params and missing manager targets: one attempt, run status `FAILED`. Transient DB/email failures still retry `MAX_ATTEMPTS` and end `DEAD_LETTER`. 2 new tests (permanent error, and per-action status after an earlier retry); workflow suite 16/16; full suite **555 passed / 4 skipped**; API build OK.
+
+## Real-Postgres integration tests run locally (2026-12-20, verified)
+- The four opt-in tests in `common/integration-db.spec.ts` had always shown as skipped on this host. Against the migrated scratch DB `resolveiq_integration` they now run: **4/4 pass** (concurrent version race → exactly one winner + P2025→409, stale write rejected, transaction rollback leaves no partial writes, idempotency-key insert race).
+
+## Fresh-DB E2E matrix + mobile accessible-name fix (2026-12-20, verified in subsets)
+- Full three-browser matrix on a freshly migrated + seeded `resolveiq_e2e` DB: **139 passed / 37 skipped / 13 failed**. The failures were diagnosed rather than accepted.
+- **Real bug fixed:** the command-palette trigger hid its text below `sm` while the icon is `aria-hidden`, so on mobile widths the button had **no accessible name** (axe at desktop width cannot catch it). `CommandPalette.tsx` now always renders "Search"; the 9 mobile tests pass **9/9** on chromium/firefox/webkit afterwards.
+- 3 of the remaining 4 failures passed on targeted re-run. `mfa.spec.ts` passes serially in ~46 s but exceeded Playwright's 60 s default under parallel workers; the spec now sets a 120 s budget and passes again.
+- Not claimed: one clean full-matrix run after the fixes. Each run mutates data, so the subsets were re-run instead.
+
 ## Automated restore verification (2026-12-20, verified)
 - New `scripts/restore-verify.mjs` (`pnpm db:restore-verify`): dumps the configured database with `pg_dump`, restores it into a scratch `resolveiq_restore_*` database (name-guarded, dropped afterwards), and compares row counts for 15 key tables. It never prints credentials and refuses any non-scratch target.
 - Verified on `resolveiq_fresh`: 767 KB dump restored, 15/15 tables identical (e.g. `Incident` 182, `AuditLog` 5073), **RESTORE VERIFY PASS**.

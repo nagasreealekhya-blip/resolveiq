@@ -77,7 +77,8 @@ export default function CommandPalette({ user }: { user: any }) {
       className="flex items-center gap-2 rounded-md border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
       aria-keyshortcuts="Control+K Meta+K">
       <Search size={16} aria-hidden="true" />
-      <span className="hidden sm:inline">Search…</span>
+      {/* Always present for the accessible name; the icon is decorative. */}
+      <span>Search</span>
       <kbd className="hidden sm:inline rounded bg-slate-200 dark:bg-slate-700 px-1.5 text-xs">Ctrl K</kbd>
     </button>
     <Modal open={open} onClose={() => setOpen(false)} title="Search">

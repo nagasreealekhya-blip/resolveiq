@@ -53,13 +53,13 @@ met with reproducible evidence, not that it is perfect.
 |---|---|---|
 | 0 | Baseline audit and protect existing work | DONE - checkpoint tag `checkpoint/pre-program-2026-12-20`; unit 548/4 skipped; API build OK |
 | 1 | Final architecture and product decisions | DONE - Option B recorded; ADR 0010 accepted as "not implemented" |
-| 2 | Backend, database and ITSM depth | IN PROGRESS - mutation-assertion slice done (see below) |
+| 2 | Backend, database and ITSM depth | IN PROGRESS - mutation-assertion slice + workflow retry fix done |
 | 3 | Frontend redesign and complete workflows | IN PROGRESS - dashboard/CRUD accessibility slice done |
 | 4 | AI quality and intelligence | IN PROGRESS - priority severity pass done (dev-tuned, test-quoted) |
 | 5 | Security hardening and independent validation | BLOCKED: external for the pen test; local hardening continues |
 | 6 | Performance and scalability | TODO (Redis failover needs a second host) |
 | 7 | DevOps, staging and production deployment | BLOCKED: external for staging secrets/host |
-| 8 | Full regression and acceptance testing | TODO |
+| 8 | Full regression and acceptance testing | IN PROGRESS - real-DB integration tests 4/4; fresh-DB E2E matrix diagnosed (mobile a11y bug fixed, MFA budget raised); one clean full run still pending |
 | 9 | Documentation and portfolio release | TODO (demo video is human work) |
 
 ## Completed slices
@@ -94,6 +94,39 @@ error was MEDIUM→HIGH, so severity now honours blast radius and failure risk
 symptoms are MEDIUM). Honest caveat: dev +5.9pp vs test +1.7pp - accepted only because
 the test half did not regress; no further tuning after seeing it. 5 new unit tests,
 full suite **553 passed / 4 skipped**, API build OK.
+
+### 2026-12-20 - workflow executor retry semantics
+
+Fixed a real defect in `workflows.service.ts`: retry attempts were cumulative across
+actions (a successful retry earlier in the rule could make a later failure look like
+`DEAD_LETTER`), and `FAILED` was unreachable because even permanent configuration errors
+were retried three times. `PermanentActionError` now stops after one attempt and records
+`FAILED`; transient failures still retry and record `DEAD_LETTER`. 2 new tests, workflow
+suite 16/16, full suite 555 passed / 4 skipped, API build OK.
+
+### 2026-12-20 - real-Postgres integration tests run locally
+
+The four opt-in concurrency tests (`integration-db.spec.ts`) had only ever shown as
+skipped locally. Against the migrated scratch database `resolveiq_integration` they now
+run and pass **4/4** (version race → exactly one winner + P2025→409, stale write
+rejected, transaction rollback, idempotency-key race). Command shape is documented in the
+spec header; credentials are never printed.
+
+### 2026-12-20 - fresh-DB E2E matrix and the mobile accessible-name bug
+
+Full three-browser matrix against a freshly migrated + seeded scratch DB: **139 passed /
+37 skipped / 13 failed** (10.1 min). Failures were diagnosed, not hand-waved:
+
+- **9 mobile (375 px) failures were one real bug**: the command-palette trigger hid its text
+  below `sm` and its icon is `aria-hidden`, so the button had no accessible name on mobile.
+  Fixed in `CommandPalette.tsx`; the nine mobile tests then passed **9/9** across chromium,
+  firefox and webkit.
+- 3 of the other 4 failures passed on targeted re-run. The Firefox MFA spec passes alone
+  (**46.7 s**) but exceeded the 60 s default under parallel workers; the spec now declares a
+  120 s budget and passes again.
+- Honest state: the matrix was **not** re-run as one clean end-to-end pass after the fixes
+  (every run also mutates data). The fixed/re-run subsets are green; the single-run claim is
+  not made.
 
 ## Stage 3 progress (frontend)
 
