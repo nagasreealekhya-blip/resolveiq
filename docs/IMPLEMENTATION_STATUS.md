@@ -485,6 +485,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Verified on scratch DB `resolveiq_demo`:** two consecutive resets produced an identical fingerprint - 120 incidents, 14 assets, 8 risks, 88 comments, 311 history rows, incident-content hash `fbd8cb9f5c50af68` both times. The database was left in place for the demo walkthrough.
 - **Multi-tenancy spike:** `docs/adr/0010-multi-tenancy.md` records the proposed shared-DB/RLS design, the rejected alternatives and the revisit triggers. Design only - no production code or schema changed (ADR 0005 still stands).
 
+## Final regression and v1.0.0 tag (2026-12-20, verified)
+- Full Playwright matrix (Chromium, Firefox, WebKit) against the built API on :4000 and `next start` on :3000: **146 passed / 37 skipped / 0 failed** in 3.5 min. The 37 skips are expected: 36 opt-in pixel-baseline tests (`VISUAL_REGRESSION` unset; baselines are renderer-specific) and the documented WebKit Tab-to-links platform skip.
+- Live probes on the same stack: `security-checks` **ALL PASS**, `permission-matrix` **PASS**, `smoke` **PASS**, `version-probe` **PASS** (stale replay → 409, row unchanged), `idempotency-probe` **PASS** (replay same id, different payload 409), `web-contract` **PASS** (69 paths used, 98 documented, 0 undocumented).
+- Same tree: unit **513 passed / 4 skipped**, API + web builds OK, web lint clean.
+- Release tagged **v1.0.0** on this commit.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
