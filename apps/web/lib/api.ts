@@ -7,6 +7,12 @@ export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api
 const NO_REFRESH = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout", "/auth/forgot-password", "/auth/reset-password"];
 const canRefresh = (path: string) => !NO_REFRESH.some(p => path.startsWith(p));
 
+// crypto.randomUUID needs a secure context; fall back to a random suffix elsewhere.
+function newIdempotencyKey(): string {
+  const c: any = typeof crypto !== "undefined" ? crypto : undefined;
+  return c?.randomUUID ? c.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
 // Single-flight refresh: concurrent 401s share one POST /auth/refresh instead of racing the rotating token.
 let refreshInFlight: Promise<boolean> | null = null;
 function refreshSession(): Promise<boolean> {
@@ -26,10 +32,15 @@ function goToLogin() {
 }
 
 export async function api<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
+  // One key per POST call, reused by the 401-refresh replay below: the API's opt-in
+  // idempotent endpoints then dedupe a retried request instead of executing it twice.
+  // Routes without @Idempotent ignore the header.
+  const idemKey = (opts.method || "").toUpperCase() === "POST" ? newIdempotencyKey() : null;
   const send = () => fetch(API + path, {
     ...opts,
     credentials: "include",
     headers: {
+      ...(idemKey ? { "Idempotency-Key": idemKey } : {}),
       ...(opts.body && !(opts.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
       ...(opts.headers || {}),
     },

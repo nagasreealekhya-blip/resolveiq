@@ -106,3 +106,23 @@ export function evaluatePredictions(dataset: EvalCase[], predict: (text: string)
     misses,
   };
 }
+
+/** Stable 32-bit FNV-1a hash: deterministic across runs, platforms and dataset order. */
+function stableHash(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return h >>> 0;
+}
+
+/**
+ * Deterministic dev/test split keyed by a hash of the case text, so a case always
+ * lands in the same half regardless of dataset order or later additions.
+ * Methodology: tune the heuristic on `dev` only, then report the untouched `test`
+ * half — otherwise measured quality is just training on the exam.
+ */
+export function splitDataset(dataset: EvalCase[], testRatio = 0.4): { dev: EvalCase[]; test: EvalCase[] } {
+  const cutoff = Math.round(Math.min(0.9, Math.max(0.1, testRatio)) * 100);
+  const dev: EvalCase[] = [], test: EvalCase[] = [];
+  for (const c of dataset) (stableHash(c.text) % 100 < cutoff ? test : dev).push(c);
+  return { dev, test };
+}

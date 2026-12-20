@@ -54,3 +54,5 @@ playwright-report/
 coverage/
 
 backups/
+
+*.tsbuildinfo

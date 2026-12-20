@@ -98,3 +98,58 @@ describe("ChangesService approval authorization", () => {
     expect(audit.log).not.toHaveBeenCalled();
   });
 });
+
+describe("ChangesService CRUD", () => {
+  function setupCrud(over: any = {}) {
+    const db: any = {
+      changeRequest: {
+        findMany: jest.fn(async () => [{ id: "ch1" }]),
+        count: jest.fn(async () => 1),
+        findUnique: jest.fn(async () => ({ id: "ch1", version: 3 })),
+        update: jest.fn(async ({ where, data }: any) => ({ id: where.id, ...data })),
+        delete: jest.fn(async () => ({})),
+        ...over,
+      },
+    };
+    const audit = { log: jest.fn(async () => {}) };
+    return { c: new ChangesService(db, audit as any), db, audit };
+  }
+
+  it("lists changes paginated, optionally filtered by status", async () => {
+    const { c, db } = setupCrud();
+    const out: any = await c.list({ page: "2", limit: "5" });
+    expect(db.changeRequest.findMany.mock.calls[0][0]).toMatchObject({ where: {}, skip: 5, take: 5, orderBy: { createdAt: "desc" } });
+    expect(out.meta).toMatchObject({ total: 1, page: 2, limit: 5 });
+    await c.list({ status: "DRAFT" });
+    expect(db.changeRequest.findMany.mock.calls[1][0].where).toEqual({ status: "DRAFT" });
+  });
+
+  it("get throws 404 for a missing change", async () => {
+    const { c } = setupCrud({ findUnique: jest.fn(async () => null) });
+    await expect(c.get("nope")).rejects.toThrow("Not Found");
+  });
+
+  it("update is allowlisted, converts dates, and bumps the version", async () => {
+    const { c, db } = setupCrud();
+    await c.update("ch1", { title: "t", plannedStart: "2026-02-01T00:00:00Z", evil: "x" } as any);
+    const arg = db.changeRequest.update.mock.calls[0][0];
+    expect(arg.where).toEqual({ id: "ch1", version: 3 });
+    expect(arg.data.title).toBe("t");
+    expect(arg.data.plannedStart).toBeInstanceOf(Date);
+    expect(arg.data.evil).toBeUndefined();
+    expect(arg.data.version).toEqual({ increment: 1 });
+  });
+
+  it("update 404s on a missing change and maps a lost race to 409", async () => {
+    const missing = setupCrud({ findUnique: jest.fn(async () => null) });
+    await expect(missing.c.update("nope", { title: "t" } as any)).rejects.toThrow("Not Found");
+    const raced = setupCrud({ update: jest.fn(async () => { throw { code: "P2025" }; }) });
+    await expect(raced.c.update("ch1", { title: "t" } as any)).rejects.toThrow("modified concurrently");
+  });
+
+  it("removes a change", async () => {
+    const { c, db } = setupCrud();
+    await expect(c.remove("ch1")).resolves.toEqual({ success: true });
+    expect(db.changeRequest.delete).toHaveBeenCalledWith({ where: { id: "ch1" } });
+  });
+});

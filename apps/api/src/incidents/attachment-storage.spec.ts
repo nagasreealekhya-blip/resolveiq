@@ -29,6 +29,12 @@ describe("LocalAttachmentStorage", () => {
     await expect(s.exists("../escape.txt")).rejects.toBeInstanceOf(AttachmentPathError);
     await expect(s.open("..\\escape.txt")).rejects.toBeInstanceOf(AttachmentPathError);
   });
+
+  it("exists is false and open throws for a missing file", async () => {
+    const s = new LocalAttachmentStorage();
+    expect(await s.exists("nope.txt")).toBe(false);
+    await expect(s.open("nope.txt")).rejects.toThrow("File missing on disk");
+  });
 });
 
 describe("S3AttachmentStorage (injected client)", () => {
@@ -80,5 +86,41 @@ describe("S3AttachmentStorage (injected client)", () => {
     expect(getAttachmentStorage()).toBe(fake);
     setAttachmentStorage(null);
     expect(getAttachmentStorage().kind).toBe("local");
+  });
+
+  it("wraps a non-stream S3 body with Readable.from and omits optional metadata", async () => {
+    const client = { send: jest.fn(async () => ({ Body: [Buffer.from("chunk")] })) };
+    const s = new S3AttachmentStorage(client as any, "b");
+    const opened = await s.open("k");
+    expect(opened.kind).toBe("s3");
+    if (opened.kind === "s3") {
+      const chunks: Buffer[] = [];
+      for await (const c of opened.body) chunks.push(Buffer.from(c as any));
+      expect(Buffer.concat(chunks).toString()).toBe("chunk");
+      expect(opened.contentLength).toBeUndefined();
+      expect(opened.contentType).toBeUndefined();
+    }
+  });
+
+  it("selects S3 storage from env, honours overrides and caches the singleton", () => {
+    const keys = ["S3_BUCKET", "S3_REGION", "S3_ENDPOINT", "S3_FORCE_PATH_STYLE", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_PREFIX"];
+    const prev: any = {}; for (const k of keys) prev[k] = process.env[k];
+    try {
+      process.env.S3_BUCKET = "bkt";
+      delete process.env.S3_REGION; delete process.env.S3_ENDPOINT; delete process.env.S3_FORCE_PATH_STYLE;
+      delete process.env.S3_ACCESS_KEY_ID; delete process.env.S3_SECRET_ACCESS_KEY;
+      setAttachmentStorage(null);
+      const first = getAttachmentStorage();
+      expect(first.kind).toBe("s3");
+      expect(getAttachmentStorage()).toBe(first); // cached
+
+      process.env.S3_REGION = "eu-west-1"; process.env.S3_ENDPOINT = "http://minio:9000";
+      process.env.S3_FORCE_PATH_STYLE = "false"; process.env.S3_ACCESS_KEY_ID = "k"; process.env.S3_SECRET_ACCESS_KEY = "s"; process.env.S3_PREFIX = "custom/";
+      setAttachmentStorage(null);
+      expect(getAttachmentStorage().kind).toBe("s3");
+    } finally {
+      for (const k of keys) { if (prev[k] === undefined) delete process.env[k]; else process.env[k] = prev[k]; }
+      setAttachmentStorage(null);
+    }
   });
 });
