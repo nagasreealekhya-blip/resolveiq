@@ -57,7 +57,7 @@ DTO allowlists on every write endpoint (mass-assignment closed), internal notes 
 | Docker fresh stack (migrate deploy → prod seed → login → restart persistence) | Verified |
 | Backup → restore into scratch DB | Verified (contents matched) |
 
-Current figures are maintained in `docs/PROJECT_GUIDE.md` and `docs/testing.md` (unit **512 passed / 4 skipped**, E2E **132 tests: 131 passed / 1 skipped** across Chromium/Firefox/WebKit, coverage thresholds met); the table above is the 2026-12-17 snapshot.
+Current figures are maintained in `docs/PROJECT_GUIDE.md` and `docs/testing.md` (unit **513 passed / 4 skipped**, E2E **132 tests: 131 passed / 1 skipped** across Chromium/Firefox/WebKit, coverage thresholds met); the table above is the 2026-12-17 snapshot.
 
 ## Known limitations (stated plainly)
 
