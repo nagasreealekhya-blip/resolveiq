@@ -85,18 +85,23 @@ re-measured with `pnpm --filter @apps/api mutation`: overall **83.74%** (was 77.
 conditional expressions on allowlist/default guards (e.g. `dto.x !== undefined` replaced by
 `true`), which need tests that assert the *absence* of a field - recorded as follow-up.
 
-## Stage 3 backlog (audited from the frontend code, not yet implemented)
+## Stage 3 progress (frontend)
 
-- `Dashboard.tsx`: the charts are `aria-hidden` with no textual equivalent on the page -
-  add a visually hidden summary/table or a disclosure with the same numbers.
-- `Dashboard.tsx`: recent activity links to `/incidents/${h.incident?.id}`, which renders
-  `/incidents/undefined` when a history row has no incident - guard the link.
-- `Dashboard.tsx`: uses a bare `Spinner` while list pages use `Skeleton`; add a skeleton and
-  an error retry (the query has no retry affordance).
-- `Crud.tsx`: `ChecksInput` shows a load error without a Retry action, while `LookupInput`
-  offers one - make them consistent.
+Done 2026-12-20 (verified: web `next build` OK, `next lint` clean, axe spec **8/8 Chromium**
+against the production build + API - the full E2E matrix was not re-run):
+
+- `Dashboard.tsx`: each chart now has an `sr-only` data table with the same numbers (the SVG
+  stays `aria-hidden`).
+- `Dashboard.tsx`: recent activity no longer links to `/incidents/undefined`; a row whose
+  incident is gone renders "deleted incident".
+- `Dashboard.tsx`: skeleton loading state and an error Retry button (was a bare spinner).
+- `Crud.tsx`: `ChecksInput` load errors now offer Retry, matching `LookupInput`.
+
+Remaining:
+
 - No real-time updates: notification/search data is refetch-on-focus only; evaluate SSE or
   bounded polling before adding it.
+- Manual screen-reader review (external/human) and a full WCAG 2.2 AA audit remain open.
 
 ## External blockers (do not fake these)
 

@@ -36,7 +36,10 @@ function ChecksInput({ endpoint, options, value, onChange, legend }: any) {
   const opts = rows.map((r: any) => typeof r === "string" ? { value: r, label: r } : { value: r.name ?? r.code ?? r.id, label: r.name ?? r.code ?? r.id });
   const selected: string[] = Array.isArray(value) ? value : [];
   if (endpoint && q.isLoading) return <select disabled aria-busy="true"><option>Loading…</option></select>;
-  if (endpoint && q.error) return <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">Could not load options.</div>;
+  if (endpoint && q.error) return <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+    <div>Could not load options.</div>
+    <button type="button" className="mt-1 font-medium underline disabled:opacity-50" disabled={q.isFetching} onClick={() => q.refetch()}>{q.isFetching ? "Retrying…" : "Retry"}</button>
+  </div>;
   return <fieldset>
     <legend className="mb-1 text-sm font-medium">{legend}</legend>
     <div className="grid gap-1 sm:grid-cols-2">
