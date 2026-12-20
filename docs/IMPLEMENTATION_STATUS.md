@@ -490,6 +490,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Most survivors are equivalent or near-equivalent mutants on mocked Prisma call arguments (e.g. `select`/`include` shapes that the mock ignores). The meaningful non-equivalent survivors are recorded as follow-up: no assertion that `changeApproval.createMany` receives the mapped approver rows, no assertion of the `where` clauses on approval reads, a surviving `isAdmin(u) && !mine` → `||` mutant, and missing coverage of `resolutionMinutes` coercion on SLA policy update.
 - Not claimed: a higher score. Killing those survivors requires the assertion-strengthening pass and a re-run.
 
+## Mutation re-measurement after the assertion pass (2026-12-20, measured)
+- Strengthened `changes.service.spec.ts` / `sla.service.spec.ts`: exact `changeApproval.createMany` rows (one and two approvers), approver eligibility filter, approval read scopes, an admin-with-a-pending-row case (distinguishes `isAdmin && !mine` from `||`), SLA `resolutionMinutes` coercion and the recalc version guard.
+- Re-run (`stryker run --concurrency 4`): **83.74% overall** (was 77.91%) - `changes.service.ts` **87.76%** (was 78.57%), `sla.service.ts` **77.69%** (was 76.92%); 270 killed, 52 survived, 3 timeouts, 1 no coverage. Full unit suite 548 passed / 4 skipped afterwards.
+- Remaining survivors are mostly `ConditionalExpression` mutants on allowlist/default guards (`if (dto.x !== undefined)` → `true`, `if (q.status)` → `true`), which need assertions on the *absence* of a field. Recorded as follow-up; no higher score is claimed than the measured one.
+
 ## Automated restore verification (2026-12-20, verified)
 - New `scripts/restore-verify.mjs` (`pnpm db:restore-verify`): dumps the configured database with `pg_dump`, restores it into a scratch `resolveiq_restore_*` database (name-guarded, dropped afterwards), and compares row counts for 15 key tables. It never prints credentials and refuses any non-scratch target.
 - Verified on `resolveiq_fresh`: 767 KB dump restored, 15/15 tables identical (e.g. `Incident` 182, `AuditLog` 5073), **RESTORE VERIFY PASS**.

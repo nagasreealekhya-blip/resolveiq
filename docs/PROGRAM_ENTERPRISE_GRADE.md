@@ -79,8 +79,11 @@ behaviour instead of execution:
   optimistic-concurrency `where: { id, version }` guard.
 
 Verified: full unit suite **548 passed / 4 skipped** (62 suites), API build OK. Mutation
-score is re-measured separately with `pnpm --filter @apps/api mutation` and recorded only
-when the run finishes.
+re-measured with `pnpm --filter @apps/api mutation`: overall **83.74%** (was 77.91%) -
+`changes.service.ts` **87.76%** (was 78.57%), `sla.service.ts` **77.69%** (was 76.92%);
+270 killed, 52 survived, 3 timeouts, 1 no-coverage. Remaining survivors are mostly
+conditional expressions on allowlist/default guards (e.g. `dto.x !== undefined` replaced by
+`true`), which need tests that assert the *absence* of a field - recorded as follow-up.
 
 ## Stage 3 backlog (audited from the frontend code, not yet implemented)
 
