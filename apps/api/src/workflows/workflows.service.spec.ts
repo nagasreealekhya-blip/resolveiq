@@ -113,6 +113,31 @@ describe("workflow execution", () => {
     expect(updated.error).toContain("smtp down");
   });
 
+  it("marks a permanent configuration error FAILED after one attempt instead of retrying", async () => {
+    const { svc, db } = setup({ workflowRule: { findMany: jest.fn(async () => [rule({ conditions: [], actions: [{ type: "assign_team", params: { teamId: "t1" } }] })]) } });
+    const out = await svc.dispatch("incident.created", event({ entityType: "ServiceRequest", entityId: "sr1" }));
+    expect(out.failed).toBe(1);
+    const updated = db.workflowRun.update.mock.calls[0][0].data;
+    expect(updated.status).toBe("FAILED");
+    expect(updated.attempts).toBe(1);
+    expect(updated.log).toHaveLength(1);
+    expect(updated.error).toContain("needs an Incident event");
+  });
+
+  it("keeps the status decision per action even when earlier actions retried", async () => {
+    const actions = [
+      { type: "send_email", params: { to: "a@x", subject: "s" } },
+      { type: "assign_team", params: { teamId: "t1" } },
+    ];
+    const { svc, db, email } = setup({ workflowRule: { findMany: jest.fn(async () => [rule({ conditions: [], actions })]) } });
+    email.send.mockRejectedValueOnce(new Error("flaky")).mockResolvedValue({ sent: true });
+    const out = await svc.dispatch("incident.created", event({ entityType: "ServiceRequest", entityId: "sr1" }));
+    expect(out.failed).toBe(1);
+    const updated = db.workflowRun.update.mock.calls[0][0].data;
+    expect(updated.status).toBe("FAILED"); // not DEAD_LETTER just because the total reached 3
+    expect(updated.attempts).toBe(3); // 2 for the transient email failure + 1 permanent
+  });
+
   it("stops at the depth limit instead of looping", async () => {
     const { svc, db } = setup();
     const out = await svc.dispatch("incident.created", event({ depth: 3 }));

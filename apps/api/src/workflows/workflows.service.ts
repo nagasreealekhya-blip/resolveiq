@@ -22,6 +22,8 @@ export type WorkflowEvent = {
 
 /** One level more severe, capped at CRITICAL - used by escalate_incident. */
 const NEXT_PRIORITY: Record<string, string> = { LOW: "MEDIUM", MEDIUM: "HIGH", HIGH: "CRITICAL", CRITICAL: "CRITICAL" };
+/** A configuration/data error that retrying cannot fix (vs a transient DB/email failure). */
+class PermanentActionError extends Error {}
 
 /**
  * Workflow automation (v1.0 Phase 2).
@@ -108,13 +110,18 @@ export class WorkflowsService {
         const log: any[] = [];
         let status = "SUCCEEDED", error: string | undefined, attempts = 0;
         for (const action of (rule.actions as unknown as WorkflowAction[])) {
-          let ok = false;
+          let ok = false, permanent = false;
           for (let attempt = 1; attempt <= MAX_ATTEMPTS && !ok; attempt++) {
             attempts++;
             try { await this.runAction(action, { rule, event, depth }); log.push({ action: action.type, attempt, ok: true }); ok = true; }
-            catch (e: any) { log.push({ action: action.type, attempt, ok: false, error: String(e?.message || e) }); error = String(e?.message || e); }
+            catch (e: any) {
+              error = String(e?.message || e);
+              log.push({ action: action.type, attempt, ok: false, error });
+              // A bad rule/event cannot be fixed by retrying: stop and mark FAILED, not DEAD_LETTER.
+              if (e instanceof PermanentActionError) { permanent = true; break; }
+            }
           }
-          if (!ok) { status = attempts >= MAX_ATTEMPTS ? "DEAD_LETTER" : "FAILED"; break; }
+          if (!ok) { status = permanent ? "FAILED" : "DEAD_LETTER"; break; }
         }
         await this.db.workflowRun.update({ where: { id: run.id }, data: { status: status as any, attempts, log: log as any, error, finishedAt: new Date() } });
         if (status === "SUCCEEDED") summary.succeeded++; else summary.failed++;
@@ -128,34 +135,34 @@ export class WorkflowsService {
     const params = action.params ?? {};
     switch (action.type) {
       case "assign_team":
-        if (!incidentId) throw new Error("assign_team needs an Incident event");
+        if (!incidentId) throw new PermanentActionError("assign_team needs an Incident event");
         await this.db.incident.update({ where: { id: incidentId }, data: { teamId: params.teamId as string } });
         return;
       case "set_priority":
-        if (!incidentId) throw new Error("set_priority needs an Incident event");
+        if (!incidentId) throw new PermanentActionError("set_priority needs an Incident event");
         await this.db.incident.update({ where: { id: incidentId }, data: { priority: params.priority as any } });
         return;
       case "escalate_incident": {
-        if (!incidentId) throw new Error("escalate_incident needs an Incident event");
+        if (!incidentId) throw new PermanentActionError("escalate_incident needs an Incident event");
         const inc = await this.db.incident.findUnique({ where: { id: incidentId }, select: { priority: true } });
-        if (!inc) throw new Error("incident not found");
+        if (!inc) throw new PermanentActionError("incident not found");
         await this.db.incident.update({ where: { id: incidentId }, data: { priority: NEXT_PRIORITY[inc.priority] as any } });
         return;
       }
       case "notify_manager": {
         const team = incidentId ? await this.db.incident.findUnique({ where: { id: incidentId }, select: { team: { select: { managerId: true } } } }) : null;
         const userId = (params.userId as string) || team?.team?.managerId;
-        if (!userId) throw new Error("no manager to notify");
+        if (!userId) throw new PermanentActionError("no manager to notify");
         await this.notify.create(userId, "WORKFLOW", String(params.title || `Automation: ${ctx.rule.name}`), String(params.message || "A workflow rule ran for an incident."), incidentId ? `/incidents/${incidentId}` : undefined);
         return;
       }
       case "create_approval_task": {
-        if (!params.userId) throw new Error("create_approval_task needs params.userId");
+        if (!params.userId) throw new PermanentActionError("create_approval_task needs params.userId");
         await this.notify.create(String(params.userId), "APPROVAL_TASK", String(params.title || "Approval needed"), String(params.message || "A workflow requests your approval."), params.link as string | undefined);
         return;
       }
       case "recommend_kb": {
-        if (!incidentId) throw new Error("recommend_kb needs an Incident event");
+        if (!incidentId) throw new PermanentActionError("recommend_kb needs an Incident event");
         const inc = await this.db.incident.findUnique({ where: { id: incidentId }, select: { title: true, category: { select: { name: true } } } });
         const article = await this.db.knowledgeArticle.findFirst({ where: { status: "PUBLISHED", OR: [{ title: { contains: inc?.category?.name ?? "", mode: "insensitive" } }, { title: { contains: (inc?.title ?? "").split(" ")[0] ?? "", mode: "insensitive" } }] }, orderBy: { views: "desc" } });
         if (!article) throw new Error("no published knowledge article matched");
@@ -171,7 +178,7 @@ export class WorkflowsService {
         await this.audit.log(ctx.event.actorId ?? null, "WORKFLOW_ACTION", "WorkflowRule", ctx.rule.id, { message: params.message, trigger: ctx.event.eventKey });
         return;
       default:
-        throw new Error(`action not allowed: ${(action as any).type}`);
+        throw new PermanentActionError(`action not allowed: ${(action as any).type}`);
     }
   }
 }
