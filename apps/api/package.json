@@ -11,6 +11,8 @@
     "test": "jest --runInBand",
     "test:coverage": "jest --runInBand --coverage",
     "ai:eval": "tsx src/ai/ai-eval.cli.ts",
+    "mutation": "stryker run",
+    "mutation:dry": "stryker run --dryRunOnly",
     "db:generate": "prisma generate --schema ../../prisma/schema.prisma",
     "db:migrate": "prisma migrate dev --schema ../../prisma/schema.prisma",
     "db:push": "prisma db push --schema ../../prisma/schema.prisma",
@@ -49,6 +51,8 @@
   },
   "devDependencies": {
     "@nestjs/testing": "^11.2.14",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/jest-runner": "^10.2.0",
     "@types/bcryptjs": "^2.4.6",
     "@types/cookie-parser": "^1.4.7",
     "@types/express": "^4.17.21",

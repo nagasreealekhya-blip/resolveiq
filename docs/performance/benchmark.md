@@ -153,3 +153,23 @@ node scripts/load-test-auth.mjs 50 400
 
 A `BUDGET PASS`/`BUDGET FAIL` line goes to stderr while the JSON report stays on stdout, so the
 nightly workflow can `tee` the report to an artifact without polluting it.
+
+## Overview cache (2026-12-20)
+
+`/analytics/overview` (the slowest endpoint) now caches its computed payload in the shared
+state (Redis when `REDIS_URL` is set, else in-memory) for `ANALYTICS_CACHE_TTL_MS` (default
+15000; `0` disables). The cache key includes the caller id, sorted roles and every filter
+(`from/to/days/teamId/priority/status`), so one user's visibility-scoped result can never be
+served to another. Staleness is bounded by the TTL only - there is no cross-service
+invalidation, which is a deliberate trade-off for a dashboard.
+
+Same load profile (`node scripts/load-test-auth.mjs 25 200`, one run each, this host):
+
+| Setting | Errors | p50 | p95 | p99 |
+|---|---|---|---|---|
+| Before (no cache) | 0 | 169ms | 1769ms | 2325ms |
+| After (15s cache) | 0 | 287ms | **1324ms** | **2067ms** |
+
+Both tails improved (-25% p95, -11% p99); p50 moved the other way in these single runs, so
+treat the deltas as directionally useful, not precise. The analytics endpoint itself is served
+from cache after the first request in each TTL window.

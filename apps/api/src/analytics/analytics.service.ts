@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma.service";
 import { JwtUser, isManager } from "../common/auth";
 import { SnapshotDto } from "../common/dtos";
+import { getSharedState } from "../common/shared-state";
 import { range } from "./analytics.utils";
 
 /**
@@ -75,6 +76,24 @@ type Visibility = { all: boolean; reporterId?: string; agentId?: string; teamIds
   }
 
   async overview(q: any, u: JwtUser) {
+    // Short-TTL cache (Redis-backed when configured, else in-memory): the dashboard is
+    // read-heavy and the aggregates are the slowest endpoint. Staleness is bounded by the
+    // TTL only - there is no cross-service invalidation, which is a deliberate trade-off.
+    // The key carries the caller AND every filter, so one user's scoped result can never
+    // be served to another (roles change the visibility rule, so they are in the key too).
+    const ttl = parseInt(process.env.ANALYTICS_CACHE_TTL_MS ?? "15000");
+    const state = ttl > 0 ? getSharedState() : null;
+    const key = state ? `analytics:overview:v1:${u.sub}:${[...(u.roles ?? [])].sort().join(",")}:${JSON.stringify({ from: q.from, to: q.to, days: q.days, teamId: q.teamId, priority: q.priority, status: q.status })}` : "";
+    if (state) {
+      const hit = await state.get(key);
+      if (hit) { try { return JSON.parse(hit); } catch { /* corrupt entry: fall through and recompute */ } }
+    }
+    const result = await this.computeOverview(q, u);
+    if (state) await state.set(key, JSON.stringify(result), ttl);
+    return result;
+  }
+
+  private async computeOverview(q: any, u: JwtUser) {
     const { from, to } = range(q);
     const v = await this.visibility(u);
     const base = this.baseObject(q, v, from, to);

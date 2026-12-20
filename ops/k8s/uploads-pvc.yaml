@@ -1,0 +1,10 @@
+# Persistent storage for locally stored attachments (used when S3_BUCKET is not set).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: resolveiq-uploads
+  namespace: resolveiq
+spec:
+  accessModes: ["ReadWriteMany"]   # several API replicas share it; use RWX (NFS/CephFS/EFS) or set S3_BUCKET instead
+  resources:
+    requests: { storage: 5Gi }

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: resolveiq-config
+  namespace: resolveiq
+data:
+  NODE_ENV: production
+  PORT: "4000"
+  WEB_ORIGIN: https://resolveiq.example.com
+  UPLOAD_DIR: /app/uploads
+  # Optional integrations (leave unset to keep the built-in fallbacks):
+  # OLLAMA_URL: http://ollama:11434
+  # REDIS_URL: redis://redis:6379
+  # SLA_REGION: IN

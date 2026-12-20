@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: resolveiq
+  namespace: resolveiq
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 10m   # attachment uploads
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: resolveiq.example.com
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend: { service: { name: resolveiq-api, port: { name: http } } }
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: resolveiq-web, port: { name: http } } }

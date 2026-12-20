@@ -9,13 +9,16 @@ rules hard to test without HTTP and easy to duplicate.
 
 ## Decision
 Controllers map HTTP to service calls (and carry route/permission metadata). Services own
-business rules, database access, transactions and audit calls. Extracted so far: incidents,
-users, teams, roles, SLA, KB, assets, risks, changes, service requests, auth password lifecycle,
-analytics. Small reference-data controllers (problems, notifications, audit, categories,
-priorities) may stay thin inline CRUD until they grow rules.
+business rules, database access, transactions and audit calls. Every feature module follows
+this shape now: incidents, users, teams, roles, SLA, KB, assets, risks, changes, service
+requests, analytics, problems, notifications, audit reads, categories, priorities, permissions,
+service catalog, AI endpoints, MFA guards and the auth password lifecycle all delegate to a
+service. `architecture.spec.ts` keeps an explicit ledger of permitted exceptions and it is
+currently empty.
 
 ## Consequences
 - Rules are unit-tested against services with mocked Prisma, without booting Nest.
-- The remaining inline controllers are recorded debt, not an architectural exception.
+- There are no remaining inline controllers. A future exception must be added to the
+  architecture-test ledger with a written reason, rather than left implicit.
 - Dependency direction is one-way and enforced by `architecture.spec.ts` (services never import
   controllers; `common/` never imports feature modules).

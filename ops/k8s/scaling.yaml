@@ -1,0 +1,43 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: resolveiq-api
+  namespace: resolveiq
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: resolveiq-api }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: resolveiq-web
+  namespace: resolveiq
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: resolveiq-web }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: resolveiq-api
+  namespace: resolveiq
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: resolveiq-api } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: resolveiq-web
+  namespace: resolveiq
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: resolveiq-web } }

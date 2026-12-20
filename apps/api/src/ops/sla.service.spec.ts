@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { NotFoundException } from "@nestjs/common";
 import { SlaService } from "./sla.service";
 
 /** Service-layer tests for the SLA extraction (10/10 Phase 2). */
@@ -88,12 +88,16 @@ describe("SlaService holidays + recalc", () => {
     const { svc: s404 } = setup({ incident: { findUnique: jest.fn(async () => null) } });
     await expect(s404.recalc("nope")).rejects.toBeInstanceOf(NotFoundException);
     const { svc: s400 } = setup({ incident: { findUnique: jest.fn(async () => ({ id: "i", slaPolicyId: null, createdAt: created })) } });
-    await expect(s400.recalc("i")).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s400.recalc("i")).rejects.toThrow("No SLA policy on incident");
     const { svc, db } = setup();
     await svc.recalc("inc1");
-    const data = db.incident.update.mock.calls[0][0].data;
-    expect(data.responseDueAt.getTime()).toBe(created.getTime() + 60 * 60000);
-    expect(data.resolutionDueAt.getTime()).toBe(created.getTime() + 480 * 60000);
+    const call = db.incident.update.mock.calls[0][0];
+    expect(db.incident.findUnique).toHaveBeenCalledWith({ where: { id: "inc1" } });
+    expect(db.sLAPolicy.findUnique).toHaveBeenCalledWith({ where: { id: "pol1" } });
+    expect(call.where).toEqual({ id: "inc1" });
+    expect(call.data.version).toEqual({ increment: 1 });
+    expect(call.data.responseDueAt.getTime()).toBe(created.getTime() + 60 * 60000);
+    expect(call.data.resolutionDueAt.getTime()).toBe(created.getTime() + 480 * 60000);
   });
   it("recalc maps a lost optimistic-concurrency race to 409", async () => {
     const { svc } = setup({ incident: { findUnique: jest.fn(async () => ({ id: "i", slaPolicyId: "pol1", createdAt: new Date() })), update: jest.fn(async () => { throw { code: "P2025" }; }) } });
