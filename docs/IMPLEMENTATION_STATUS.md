@@ -485,6 +485,13 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Verified on scratch DB `resolveiq_demo`:** two consecutive resets produced an identical fingerprint - 120 incidents, 14 assets, 8 risks, 88 comments, 311 history rows, incident-content hash `fbd8cb9f5c50af68` both times. The database was left in place for the demo walkthrough.
 - **Multi-tenancy spike:** `docs/adr/0010-multi-tenancy.md` records the proposed shared-DB/RLS design, the rejected alternatives and the revisit triggers. Design only - no production code or schema changed (ADR 0005 still stands).
 
+## Full Docker stack re-verified with current images (2026-12-20, verified)
+- Docker engine became available on this host, so both production images were rebuilt from the current tree with the merged dev+prod compose (`resolveiq-api:latest`, `resolveiq-web:latest`).
+- Isolated project `riqfinal` (DB `55433`, API `4000`, web `3000`): `db` healthy → `migrate deploy` applied all 7 migrations → production seed with explicit `SEED_*` passwords → `api` and `web` both healthy.
+- Checks: `/api/v1/health` 200 `database:up`, `/health/ready` `ready`, admin login **201**, web `/login` **200**.
+- The production seed guard was re-confirmed inside the container: supplying a demo password failed with "Demo seed password detected in production env".
+- Stack and volume removed afterwards. Still not verified: execution of `deploy.yml` on a staging host.
+
 ## Live alert firing (2026-12-20, verified)
 - Docker engine became available on this host, so the previously unverified alert path was exercised: the API ran natively on :4000 with the real `ops/prometheus/alerts.yml` loaded by a Prometheus container scraping `/api/v1/metrics` (target `health=up`). After the API was stopped, **`ResolveIQApiDown` transitioned pending → firing** (`for: 2m`, `activeAt 09:36:20Z`, observed firing at `09:38:56Z`); the other four rules stayed inactive and all rules reported `health: ok`.
 - Evidence: `docs/verification/alert-firing-2026-12-20.md` + `alert-firing-2026-12-20.json`. Not proven: delivery to Alertmanager or a notification channel (not configured).
