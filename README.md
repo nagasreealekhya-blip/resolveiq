@@ -39,7 +39,7 @@ Docker alternative: `docker compose up -d db` then same commands. Full stack (db
 
 ## Testing
 ```powershell
-corepack pnpm --filter @apps/api test     # unit + AI evaluation: SLA, AI schema/fallback, email, risk, MFA, catalog, shared state (485 passed, 4 opt-in DB tests skipped, 59 suites)
+corepack pnpm --filter @apps/api test     # unit + AI evaluation: SLA, AI schema/fallback, email, risk, MFA, catalog, shared state (491 passed, 4 opt-in DB tests skipped, 59 suites)
 corepack pnpm --filter @apps/api ai:eval  # reproducible AI report (304 labeled cases) → docs/performance/ai-eval-report.md
 corepack pnpm --filter @apps/api build    # tsc
 corepack pnpm --filter @apps/web build    # next build
