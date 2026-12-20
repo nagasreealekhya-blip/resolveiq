@@ -19,7 +19,7 @@ import { createHash } from "crypto";
 import { mkdirSync, writeFileSync } from "fs";
 import { cpus, totalmem } from "os";
 import { join } from "path";
-import { benchmarkTable, fromReport, ModelBenchmark, rankModels, summarizeLatency } from "./ai-benchmark";
+import { benchmarkTable, fromReport, isUsable, MIN_VALID_RATE, ModelBenchmark, rankModels, summarizeLatency } from "./ai-benchmark";
 import { EvalCase, EVAL_DATASET } from "./ai-eval.dataset";
 import { evaluatePredictions, Prediction, splitDataset } from "./ai-eval";
 import { classifyPrompt, heuristicClassify, ollamaChat, parseClassification } from "./ai.service";
@@ -135,13 +135,13 @@ async function main(): Promise<void> {
 
   const heuristic = baseline(cases);
   const ranked = rankModels(results);
-  // A model with zero valid answers is scored entirely as the fallback, so its
-  // metrics are not model quality - never call it "best".
-  const best = ranked.find(r => r.available && r.valid > 0) ?? null;
-  const fallbackOnly = ranked.filter(r => r.available && r.valid === 0);
+  // A model that mostly falls back is scored as the fallback, so its metrics are
+  // not model quality - never call it "best".
+  const best = ranked.find(isUsable) ?? null;
+  const unusable = ranked.filter(r => r.available && !isUsable(r));
   const meetsBudget = best ? best.latency.p95 > 0 && best.latency.p95 <= INTERACTIVE_BUDGET_MS : false;
-  const unusableNote = fallbackOnly.length
-    ? `- Not usable: ${fallbackOnly.map(r => `${r.model} (0/${r.cases} valid)`).join(", ")} - their metrics are the heuristic fallback, not model quality.`
+  const unusableNote = unusable.length
+    ? `- Not usable: ${unusable.map(r => `${r.model} (${r.valid}/${r.cases} valid)`).join(", ")} - under ${MIN_VALID_RATE * 100}% schema-valid answers, so their metrics are mostly the heuristic fallback, not model quality.`
     : "";
 
   const md = [
@@ -168,10 +168,10 @@ async function main(): Promise<void> {
           `- Selection rule: usable models first, then highest macro F1, then lower p95, then lower memory.${best.categoryMacroF1 <= heuristic.categoryMacroF1 ? " No model beat the heuristic on macro F1 in this run - do not switch on accuracy grounds." : ""}`,
           unusableNote,
         ].filter(Boolean).join("\n")
-      : fallbackOnly.length
+      : unusable.length
         ? [
             unusableNote,
-            "- No model produced a schema-valid answer, so none is usable; the heuristic remains the interactive path. Improve the prompt or try a different model family before re-running.",
+            "- No model produced schema-valid answers often enough to be usable; the heuristic remains the interactive path. Improve the prompt or try a different model family before re-running.",
           ].join("\n")
         : "- No requested model is installed; only the heuristic baseline was measured. Pull a small model (e.g. `ollama pull qwen2.5:0.5b`) and re-run.",
     "",

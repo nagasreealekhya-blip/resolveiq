@@ -73,15 +73,26 @@ export function fromReport(model: string, report: EvalReport, stats: {
 }
 
 /**
- * Order for the decision: usable models first (a model that never produced a
- * schema-valid answer is scored entirely as the heuristic fallback, so its
- * metrics are not model quality), then best category macro F1, then lower p95
- * latency, then lower memory. Unavailable models always sort last.
+ * Minimum share of cases that must get a schema-valid model answer before the
+ * model's metrics count as model quality. Below this, most of the score is the
+ * heuristic fallback, so ranking it as "best" would be misleading.
+ */
+export const MIN_VALID_RATE = 0.5;
+
+/** Available AND answering often enough for its metrics to mean anything. */
+export function isUsable(m: ModelBenchmark): boolean {
+  return m.available && m.cases > 0 && m.valid / m.cases >= MIN_VALID_RATE;
+}
+
+/**
+ * Order for the decision: usable models first (a model that mostly fell back to
+ * the heuristic is not evidence of model quality), then best category macro F1,
+ * then lower p95 latency, then lower memory. Unavailable models always sort last.
  */
 export function rankModels(models: ModelBenchmark[]): ModelBenchmark[] {
   return [...models].sort((a, b) => {
     if (a.available !== b.available) return a.available ? -1 : 1;
-    const aUsable = a.valid > 0, bUsable = b.valid > 0;
+    const aUsable = isUsable(a), bUsable = isUsable(b);
     if (aUsable !== bUsable) return aUsable ? -1 : 1;
     if (b.categoryMacroF1 !== a.categoryMacroF1) return b.categoryMacroF1 - a.categoryMacroF1;
     if (a.latency.p95 !== b.latency.p95) return a.latency.p95 - b.latency.p95;

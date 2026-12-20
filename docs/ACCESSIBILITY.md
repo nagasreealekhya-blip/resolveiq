@@ -36,6 +36,31 @@ Status: **automated evidence green; manual screen-reader review still pending.**
 - `Card` now forwards extra props (the same class of fix as `Button`), so ARIA attributes are no longer dropped.
 - `a11y.spec.ts` now also scans the admin back-office routes (SLA, roles, teams, categories, priorities, permissions, service catalog, audit logs), with an explicit 180s budget for the many-page scans.
 
+## Manual review checklist (pending - needs a human session)
+
+Automated scans cannot judge focus order, reading order or announcement quality.
+Run this on a dev/demo database with the app in Chromium, Firefox and WebKit:
+
+1. **Keyboard only** (no mouse), per route: Tab through every control in order, Shift+Tab back,
+   activate links/buttons with Enter/Space, close dialogs with Escape, and confirm focus returns
+   to the trigger. No focus may be trapped outside a dialog or lost to the page body.
+2. **Screen reader (NVDA on Windows / VoiceOver on macOS)** on `/login`, `/dashboard`,
+   incident detail, `/admin/users` and `/admin/sla`: every field announces its name, required
+   state and error; tables announce captions and headers; status changes are announced.
+3. **Zoom 200% and 375 px**: no horizontal overflow, no clipped content.
+4. Log every issue with route, browser, severity (critical/serious/moderate/minor) below; fix
+   critical/serious before claiming WCAG 2.2 AA.
+
+Routes to cover: the public auth pages plus all authenticated routes exercised by
+`a11y.spec.ts` (dashboard, incidents list/detail/create, my-incidents, knowledge base
+list/detail, service requests, service catalog, problems, changes, assets, risks,
+infrastructure, ai-risk, scorecards, analytics, notifications, profile, settings, and the
+admin/manager/agent/employee dashboards).
+
+## Manual review log
+
+_(empty - no manual review executed yet)_
+
 ## Reproduce
 Start the API and web app, then:
 

@@ -1,6 +1,6 @@
 import { evaluatePredictions } from "./ai-eval";
 import { EvalCase } from "./ai-eval.dataset";
-import { benchmarkTable, fromReport, ModelBenchmark, percentile, rankModels, summarizeLatency } from "./ai-benchmark";
+import { benchmarkTable, fromReport, isUsable, MIN_VALID_RATE, ModelBenchmark, percentile, rankModels, summarizeLatency } from "./ai-benchmark";
 
 /**
  * The benchmark harness decides which classifier ships, so its math and its
@@ -86,6 +86,20 @@ describe("rankModels", () => {
       row({ model: "real-answers", valid: 6, fallback: 4, categoryMacroF1: 0.6 }),
     ]);
     expect(ranked.map(r => r.model)).toEqual(["real-answers", "always-fallback"]);
+  });
+  it("does not rank a mostly-fallback model first just because the fallback scored well", () => {
+    // 1/12 valid answers with a perfect score is the heuristic's score, not the model's.
+    const ranked = rankModels([
+      row({ model: "barely-answering", cases: 12, valid: 1, fallback: 11, categoryMacroF1: 1 }),
+      row({ model: "mostly-answering", cases: 12, valid: 7, fallback: 5, categoryMacroF1: 0.7 }),
+    ]);
+    expect(ranked.map(r => r.model)).toEqual(["mostly-answering", "barely-answering"]);
+  });
+  it("requires the minimum valid rate to call a model usable", () => {
+    expect(isUsable(row({ cases: 10, valid: Math.ceil(10 * MIN_VALID_RATE) }))).toBe(true);
+    expect(isUsable(row({ cases: 10, valid: Math.ceil(10 * MIN_VALID_RATE) - 1 }))).toBe(false);
+    expect(isUsable(row({ available: false, cases: 10, valid: 10 }))).toBe(false);
+    expect(isUsable(row({ cases: 0, valid: 0 }))).toBe(false);
   });
   it("does not mutate its input", () => {
     const input = [row({ model: "b", categoryMacroF1: 0.1 }), row({ model: "a", categoryMacroF1: 0.9 })];
