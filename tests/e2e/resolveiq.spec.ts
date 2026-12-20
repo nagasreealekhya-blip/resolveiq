@@ -28,7 +28,7 @@ test("incident lifecycle: create, comment, status", async ({ page }) => {
   await page.getByLabel(/description/i).fill("Printer on floor 2 not printing");
   await page.getByRole("button", { name: /create incident/i }).click();
   await page.waitForURL(/\/incidents\/.+/);
-  await expect(page.getByText(title)).toBeVisible();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
   // Unified timeline aggregates history, comments and links for this incident.
   await expect(page.getByText("INCIDENT_CREATED").first()).toBeVisible();
   await page.getByPlaceholder(/write a comment/i).fill("E2E comment from playwright");

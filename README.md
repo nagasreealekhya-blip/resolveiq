@@ -42,7 +42,7 @@ AI quality is **measured, not claimed**: on the 304-case labeled set the heurist
 
 ## Testing
 ```powershell
-corepack pnpm --filter @apps/api test     # unit + AI evaluation: SLA, AI schema/fallback, email, risk, MFA, catalog, shared state (528 passed, 4 opt-in DB tests skipped, 61 suites)
+corepack pnpm --filter @apps/api test     # unit + AI evaluation: SLA, AI schema/fallback, email, risk, MFA, catalog, shared state (545 passed, 4 opt-in DB tests skipped, 61 suites)
 corepack pnpm --filter @apps/api ai:eval  # reproducible AI report (304 labeled cases) → docs/performance/ai-eval-report.md
 corepack pnpm --filter @apps/api ai:bench # classifier benchmark: heuristic vs installed Ollama models → docs/performance/ai-benchmark-report.md
 corepack pnpm --filter @apps/api build    # tsc
@@ -51,7 +51,7 @@ node scripts/security-checks.mjs          # security regression vs running API (
 node scripts/load-test-auth.mjs 100 300   # authenticated load @100 concurrency (0 errors measured)
 node scripts/backup-db.mjs                # pg_dump backup (restore verified)
 ```
-Playwright E2E in `tests/e2e` (Chromium, Firefox and WebKit projects; **183 tests: 146 passed / 37 skipped** on 2026-12-20 - the skips are 36 opt-in pixel baselines plus one documented WebKit platform case - including the MFA, CSP, accessibility (axe), keyboard-only, responsive, mobile-navigation, asset/risk/infrastructure/AI-risk, service-catalog, auth round-trip, attachment, RBAC-edit, SLA-admin and cross-browser screenshot specs - see `docs/testing.md` and `docs/IMPLEMENTATION_STATUS.md`).
+Playwright E2E in `tests/e2e` (Chromium, Firefox and WebKit projects; **186 tests: 149 passed / 37 skipped** on 2026-12-20 - the skips are 36 opt-in pixel baselines plus one documented WebKit platform case - including the MFA, CSP, accessibility (axe), keyboard-only, responsive, mobile-navigation, asset/risk/infrastructure/AI-risk, service-catalog, auth round-trip, attachment, RBAC-edit, SLA-admin, workflow-automation and cross-browser screenshot specs - see `docs/testing.md` and `docs/IMPLEMENTATION_STATUS.md`).
 
 ## API / Security / Deployment
 Swagger: http://localhost:4000/api/docs · Security checklist: `docs/security.md` · Deployment: `docs/deployment.md`

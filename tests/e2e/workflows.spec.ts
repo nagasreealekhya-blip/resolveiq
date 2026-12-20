@@ -22,6 +22,22 @@ test.describe("back-office pages", () => {
     }
   });
 
+  test("admin: a workflow automation rule can be created and deleted", async ({ page }) => {
+    await login(page, "admin");
+    await page.goto("/admin/workflows");
+    await expect(page.getByRole("heading", { name: /workflow automation/i })).toBeVisible();
+    const name = "E2E audit rule " + Date.now();
+    await page.getByLabel(/^name/i).fill(name);
+    await page.getByLabel(/condition field/i).selectOption("priority");
+    await page.getByLabel(/condition value/i).fill("HIGH");
+    await page.getByLabel(/^action/i).selectOption("audit_event");
+    await page.getByLabel(/^message/i).fill("noted by e2e");
+    await page.getByRole("button", { name: /create rule/i }).click();
+    await expect(page.getByRole("cell", { name })).toBeVisible();
+    await page.getByRole("row", { name: new RegExp(name) }).getByRole("button", { name: /delete/i }).click();
+    await expect(page.getByRole("cell", { name })).toHaveCount(0);
+  });
+
   test("notifications page loads with its actions", async ({ page }) => {
     await login(page, "agent");
     await page.goto("/notifications");

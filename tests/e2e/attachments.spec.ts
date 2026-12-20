@@ -26,7 +26,7 @@ test("upload an attachment to an incident and download it unchanged", async ({ p
   const fileName = path.basename(filePath);
 
   await page.locator('input[type="file"]').setInputFiles(filePath);
-  await expect(page.getByText(new RegExp(fileName.replace(/\./g, "\\.")))).toBeVisible();
+  await expect(page.getByText(new RegExp(fileName.replace(/\./g, "\\."))).first()).toBeVisible();
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),

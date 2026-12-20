@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Ticket, PlusCircle, BookOpen, Bell, Users, BarChart3, Settings, Shield, Layers, RefreshCcw, FileText, Award, User, ListTodo, CheckSquare } from "lucide-react";
+import { LayoutDashboard, Ticket, PlusCircle, BookOpen, Bell, Users, BarChart3, Settings, Shield, Layers, RefreshCcw, FileText, Award, User, ListTodo, CheckSquare, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, post } from "../lib/api";
 
@@ -33,6 +33,7 @@ const NAV:any[]=[
   {href:"/admin/priorities",label:"Priorities",icon:Layers,roles:["SUPER_ADMIN"]},
   {href:"/admin/sla",label:"SLA Policies",icon:Settings,roles:["SUPER_ADMIN","MANAGER"]},
   {href:"/admin/service-catalog",label:"Catalog Admin",icon:Settings,roles:["SUPER_ADMIN","MANAGER"]},
+  {href:"/admin/workflows",label:"Automation",icon:Zap,roles:["SUPER_ADMIN"]},
   {href:"/admin/audit-logs",label:"Audit Logs",icon:Shield,roles:["SUPER_ADMIN"]},
   {href:"/admin/settings",label:"Settings",icon:Settings,roles:["SUPER_ADMIN"]},
   {href:"/settings",label:"My Settings",icon:Settings},
