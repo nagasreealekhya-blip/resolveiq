@@ -97,27 +97,27 @@
       }
     },
     "priority": {
-      "accuracy": 0.6316,
-      "macroF1": 0.6964,
-      "weightedF1": 0.6222,
+      "accuracy": 0.6743,
+      "macroF1": 0.7297,
+      "weightedF1": 0.6694,
       "perClass": {
         "HIGH": {
-          "precision": 0.5182,
-          "recall": 0.7396,
-          "f1": 0.6094,
+          "precision": 0.5703,
+          "recall": 0.7604,
+          "f1": 0.6518,
           "support": 96
+        },
+        "MEDIUM": {
+          "precision": 0.6429,
+          "recall": 0.4779,
+          "f1": 0.5482,
+          "support": 113
         },
         "CRITICAL": {
           "precision": 0.9737,
           "recall": 1,
           "f1": 0.9867,
           "support": 37
-        },
-        "MEDIUM": {
-          "precision": 0.5733,
-          "recall": 0.3805,
-          "f1": 0.4574,
-          "support": 113
         },
         "LOW": {
           "precision": 0.7593,
@@ -128,33 +128,33 @@
       },
       "confusion": {
         "HIGH": {
-          "HIGH": 71,
+          "HIGH": 73,
+          "MEDIUM": 20,
           "CRITICAL": 1,
-          "MEDIUM": 22,
           "LOW": 2
+        },
+        "MEDIUM": {
+          "HIGH": 48,
+          "MEDIUM": 54,
+          "CRITICAL": 0,
+          "LOW": 11
         },
         "CRITICAL": {
           "HIGH": 0,
-          "CRITICAL": 37,
           "MEDIUM": 0,
+          "CRITICAL": 37,
           "LOW": 0
-        },
-        "MEDIUM": {
-          "HIGH": 59,
-          "CRITICAL": 0,
-          "MEDIUM": 43,
-          "LOW": 11
         },
         "LOW": {
           "HIGH": 7,
-          "CRITICAL": 0,
           "MEDIUM": 10,
+          "CRITICAL": 0,
           "LOW": 41
         }
       }
     },
     "priorityWithinOneLevel": 0.9704,
-    "severeRecall": 0.8195,
+    "severeRecall": 0.8346,
     "bySubcategory": {
       "Account": {
         "n": 6,
@@ -305,7 +305,7 @@
         "categoryAccuracy": 0.6
       }
     },
-    "avgLatencyMs": 0.148,
+    "avgLatencyMs": 0.316,
     "misses": [
       {
         "text": "Cannot reach the shared drive from the branch office",
@@ -675,27 +675,27 @@
       }
     },
     "priority": {
-      "accuracy": 0.6559,
-      "macroF1": 0.7123,
-      "weightedF1": 0.6436,
+      "accuracy": 0.7151,
+      "macroF1": 0.7581,
+      "weightedF1": 0.709,
       "perClass": {
         "HIGH": {
-          "precision": 0.5843,
-          "recall": 0.8,
-          "f1": 0.6753,
+          "precision": 0.6585,
+          "recall": 0.8308,
+          "f1": 0.7347,
           "support": 65
+        },
+        "MEDIUM": {
+          "precision": 0.7059,
+          "recall": 0.5373,
+          "f1": 0.6102,
+          "support": 67
         },
         "CRITICAL": {
           "precision": 0.9474,
           "recall": 1,
           "f1": 0.973,
           "support": 18
-        },
-        "MEDIUM": {
-          "precision": 0.6136,
-          "recall": 0.403,
-          "f1": 0.4865,
-          "support": 67
         },
         "LOW": {
           "precision": 0.7353,
@@ -706,33 +706,33 @@
       },
       "confusion": {
         "HIGH": {
-          "HIGH": 52,
+          "HIGH": 54,
+          "MEDIUM": 8,
           "CRITICAL": 1,
-          "MEDIUM": 10,
           "LOW": 2
+        },
+        "MEDIUM": {
+          "HIGH": 24,
+          "MEDIUM": 36,
+          "CRITICAL": 0,
+          "LOW": 7
         },
         "CRITICAL": {
           "HIGH": 0,
-          "CRITICAL": 18,
           "MEDIUM": 0,
+          "CRITICAL": 18,
           "LOW": 0
-        },
-        "MEDIUM": {
-          "HIGH": 33,
-          "CRITICAL": 0,
-          "MEDIUM": 27,
-          "LOW": 7
         },
         "LOW": {
           "HIGH": 4,
-          "CRITICAL": 0,
           "MEDIUM": 7,
+          "CRITICAL": 0,
           "LOW": 25
         }
       }
     },
     "priorityWithinOneLevel": 0.9677,
-    "severeRecall": 0.8554,
+    "severeRecall": 0.8795,
     "bySubcategory": {
       "Account": {
         "n": 2,
@@ -875,7 +875,7 @@
         "categoryAccuracy": 0.5
       }
     },
-    "avgLatencyMs": 0.095,
+    "avgLatencyMs": 0.241,
     "misses": [
       {
         "text": "Cannot reach the shared drive from the branch office",
@@ -1090,20 +1090,20 @@
       }
     },
     "priority": {
-      "accuracy": 0.5932,
-      "macroF1": 0.6646,
-      "weightedF1": 0.5914,
+      "accuracy": 0.6102,
+      "macroF1": 0.6778,
+      "weightedF1": 0.6104,
       "perClass": {
         "MEDIUM": {
-          "precision": 0.5161,
-          "recall": 0.3478,
-          "f1": 0.4156,
+          "precision": 0.5455,
+          "recall": 0.3913,
+          "f1": 0.4557,
           "support": 46
         },
         "HIGH": {
-          "precision": 0.3958,
+          "precision": 0.413,
           "recall": 0.6129,
-          "f1": 0.481,
+          "f1": 0.4935,
           "support": 31
         },
         "LOW": {
@@ -1121,8 +1121,8 @@
       },
       "confusion": {
         "MEDIUM": {
-          "MEDIUM": 16,
-          "HIGH": 26,
+          "MEDIUM": 18,
+          "HIGH": 24,
           "LOW": 4,
           "CRITICAL": 0
         },
@@ -1270,7 +1270,7 @@
         "categoryAccuracy": 0.6667
       }
     },
-    "avgLatencyMs": 0.089,
+    "avgLatencyMs": 0.209,
     "misses": [
       {
         "text": "Desktop overheating and shutting down under load",

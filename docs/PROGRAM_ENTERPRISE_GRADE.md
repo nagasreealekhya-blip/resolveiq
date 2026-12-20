@@ -39,7 +39,7 @@ met with reproducible evidence, not that it is perfect.
 | Database engineering | 8.5 | Plan review already done on 100k rows; needs periodic re-measurement |
 | Authentication and security | 9 | Independent pen test (external), Redis failover (second host) |
 | API design and documentation | 9 | OpenAPI drift check already in CI; contract coverage can widen |
-| AI engineering | 7.5 | Priority accuracy ~63%, held-out category ~74%, live LLM impractical on this CPU |
+| AI engineering | 7.5 | Priority now 67.4% overall / 61.0% held-out, category ~74% held-out; live LLM still impractical on this CPU |
 | Testing and QA | 9 | Kill documented mutation survivors; keep E2E matrix green |
 | Performance and scalability | 8 | Analytics p95 under load; multi-instance and Redis failover evidence |
 | DevOps and CI/CD | 8.5 | Staging deploy execution (secrets), second host |
@@ -54,8 +54,8 @@ met with reproducible evidence, not that it is perfect.
 | 0 | Baseline audit and protect existing work | DONE - checkpoint tag `checkpoint/pre-program-2026-12-20`; unit 548/4 skipped; API build OK |
 | 1 | Final architecture and product decisions | DONE - Option B recorded; ADR 0010 accepted as "not implemented" |
 | 2 | Backend, database and ITSM depth | IN PROGRESS - mutation-assertion slice done (see below) |
-| 3 | Frontend redesign and complete workflows | TODO |
-| 4 | AI quality and intelligence | TODO |
+| 3 | Frontend redesign and complete workflows | IN PROGRESS - dashboard/CRUD accessibility slice done |
+| 4 | AI quality and intelligence | IN PROGRESS - priority severity pass done (dev-tuned, test-quoted) |
 | 5 | Security hardening and independent validation | BLOCKED: external for the pen test; local hardening continues |
 | 6 | Performance and scalability | TODO (Redis failover needs a second host) |
 | 7 | DevOps, staging and production deployment | BLOCKED: external for staging secrets/host |
@@ -84,6 +84,16 @@ re-measured with `pnpm --filter @apps/api mutation`: overall **83.74%** (was 77.
 270 killed, 52 survived, 3 timeouts, 1 no-coverage. Remaining survivors are mostly
 conditional expressions on allowlist/default guards (e.g. `dto.x !== undefined` replaced by
 `true`), which need tests that assert the *absence* of a field - recorded as follow-up.
+
+### 2026-12-20 - AI priority severity pass (tuned on dev only)
+
+Priority exact accuracy **63.2% → 67.4%** overall and **59.3% → 61.0%** on the held-out
+half, with severe recall **82.0% → 83.5%** (test half unchanged at 76.0%). The dominant
+error was MEDIUM→HIGH, so severity now honours blast radius and failure risk
+(`FAILURE_RISK` never below HIGH, `MULTI_USER` blocks downgrades, single-user/degraded
+symptoms are MEDIUM). Honest caveat: dev +5.9pp vs test +1.7pp - accepted only because
+the test half did not regress; no further tuning after seeing it. 5 new unit tests,
+full suite **553 passed / 4 skipped**, API build OK.
 
 ## Stage 3 progress (frontend)
 

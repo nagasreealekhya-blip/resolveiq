@@ -15,7 +15,7 @@ Status values: `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED: external`.
 | 4 | Observability and reliability | 10 | IN PROGRESS | Metrics/OTel/alert rules exist; `ResolveIQApiDown` fired live 2026-12-20 (`docs/verification/alert-firing-2026-12-20.md`); Grafana dashboard not re-checked |
 | 5 | Frontend and accessibility | 10 | IN PROGRESS | ARIA/table/dialog fixes, bespoke role+user forms and 375/768/1280 screenshots; manual SR review still pending |
 | 6 | Advanced security | 10 | BLOCKED: external | ZAP baseline done, secret scanning on; independent pen test outstanding |
-| 7 | AI engineering | 10 | IN PROGRESS | Eval improved (CRITICAL recall 100%, priority 63.2%, category 82.2% overall / 73.7% held-out test); live Ollama comparison needs capable hardware |
+| 7 | AI engineering | 10 | IN PROGRESS | Eval improved (CRITICAL recall 100%, priority 67.4%, category 82.2% overall / 73.7% held-out test); live Ollama comparison needs capable hardware |
 | 8 | Architecture completion | 10 | **DONE (2026-12-19)** | `architecture.spec.ts` ratchet: no controller may call `this.db`; the allowlist is empty after the auth-flow extraction |
 | 9 | Documentation | 10 | IN PROGRESS | Living docs synced; fresh-machine walkthrough pending |
 | 10 | Professional portfolio | 10 | IN PROGRESS | Assets and case study ready; demo video recording pending |

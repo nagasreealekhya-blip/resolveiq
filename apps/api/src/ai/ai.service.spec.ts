@@ -5,6 +5,12 @@ describe("AI heuristic fallback + schema",()=>{
   it("outage is CRITICAL",()=>{ expect(heuristicClassify("server down outage all users cannot work").priority).toBe("CRITICAL"); });
   it("schema rejects bad priority",()=>{ expect(ClassificationSchema.safeParse({category:"x",priority:"URGENT",urgency:"LOW",impact:"LOW",confidence:2,explanation:"e"}).success).toBe(false); });
   it("schema rejects a category outside the supported set",()=>{ expect(ClassificationSchema.safeParse({category:"Database",priority:"HIGH",urgency:"LOW",impact:"LOW",confidence:0.5,explanation:"e"}).success).toBe(false); expect(ClassificationSchema.safeParse({category:"Network",priority:"HIGH",urgency:"LOW",impact:"LOW",confidence:0.5,explanation:"e"}).success).toBe(true); });
+  // Severity adjustments: blast radius and failure risk, not just keywords.
+  it("keeps a single-user degraded symptom at MEDIUM",()=>{ expect(heuristicClassify("Wi-Fi drops whenever the laptop is undocked").priority).toBe("MEDIUM"); });
+  it("raises hardware/data-loss failure wording to at least HIGH",()=>{ expect(heuristicClassify("Hard drive making clicking noises").priority).toBe("HIGH"); });
+  it("does not downgrade a multi-user symptom",()=>{ expect(heuristicClassify("VPN disconnects for the entire team").priority).toBe("HIGH"); });
+  it("keeps a rejected mailbox with an exceeded quota at HIGH, not CRITICAL",()=>{ expect(heuristicClassify("Mailbox quota exceeded and mail is rejected").priority).toBe("HIGH"); });
+  it("never downgrades a CRITICAL event",()=>{ expect(heuristicClassify("malware detected on the server for all users").priority).toBe("CRITICAL"); });
 });
 
 function setup(over: any = {}) {
