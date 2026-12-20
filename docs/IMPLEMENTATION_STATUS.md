@@ -485,6 +485,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Verified on scratch DB `resolveiq_demo`:** two consecutive resets produced an identical fingerprint - 120 incidents, 14 assets, 8 risks, 88 comments, 311 history rows, incident-content hash `fbd8cb9f5c50af68` both times. The database was left in place for the demo walkthrough.
 - **Multi-tenancy spike:** `docs/adr/0010-multi-tenancy.md` records the proposed shared-DB/RLS design, the rejected alternatives and the revisit triggers. Design only - no production code or schema changed (ADR 0005 still stands).
 
+## Command palette / global search (2026-12-20, verified)
+- The header search box is now a **Ctrl+K / Cmd+K command palette**: role-filtered page navigation (reusing the sidebar nav list) plus debounced incident and knowledge-base results from the existing permission-scoped endpoints - deliberately no second authorization path. Arrow keys + Enter, focus-trapped dialog, combobox/listbox/option semantics.
+- The axe run caught a real issue in the new trigger: its visible text was not part of its accessible name (`label-content-name-mismatch`). Fixed by deriving the name from the content instead of an `aria-label`.
+- The shared E2E login helper now waits on the palette trigger (the old search input is gone), and the keyboard-only spec drives the palette end to end.
+- Verified: web build + lint clean; `ux.spec` 6/6 and `a11y.spec` 8/8 on Chromium; the affected specs (`visual`, `resolveiq`, `ux`) **23/23** serially. A parallel full-matrix run produced 15 **timeout-only** flakes (hydration/page setup, no assertion failures) - the documented host-timing class - and the serial rerun passed.
+
 ## AI Intelligence 2.0: evaluation dashboard (2026-12-20, verified)
 - `GET /ai/evaluation` serves the same pure engine as `ai:eval` and the Jest floors: the full 304-case set plus the deterministic dev/test split (overall / dev / held-out test), with per-class P/R/F1, confusion matrix, priority ordinal metrics, severe recall and latency. Allowed with `ai:use` or `analytics:read`.
 - New `/ai-evaluation` page renders the three summaries, the per-class table, the confusion matrix and the top misclassified examples (tables have captions and column/row scopes).

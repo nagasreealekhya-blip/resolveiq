@@ -41,19 +41,6 @@ async function tabToLink(page: any, name: string, max = 120) {
   return false;
 }
 
-/** Tab until an INPUT with the given placeholder fragment is focused. */
-async function tabToInput(page: any, placeholder: string, max = 160) {
-  const want = placeholder.toLowerCase();
-  for (let i = 0; i < max; i++) {
-    await page.keyboard.press("Tab");
-    if (await page.evaluate((w: string) => {
-      const el = document.activeElement as HTMLElement | null;
-      return !!el && el.tagName === "INPUT" && (el.getAttribute("placeholder") || "").toLowerCase().includes(w);
-    }, want)) return true;
-  }
-  return false;
-}
-
 test("keyboard only: sign in, navigate to incidents and search", async ({ page, browserName }) => {
   // Safari's default Tab order only reaches form controls, not links (Full Keyboard Access is
   // an OS setting). Form-control keyboard access still runs on WebKit via the other UX tests.
@@ -74,10 +61,14 @@ test("keyboard only: sign in, navigate to incidents and search", async ({ page, 
   await page.keyboard.press("Enter");
   await page.waitForURL("**/incidents");
 
-  expect(await tabToInput(page, "search incidents")).toBe(true);
-  await page.keyboard.type("printer");
+  expect(await tabUntil(page, "search")).toBe(true);
   await page.keyboard.press("Enter");
-  await page.waitForURL(/search=printer/);
+  const palette = page.getByRole("combobox", { name: "Search" });
+  await expect(palette).toBeFocused();
+  await page.keyboard.type("printer");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/incidents\/.+/);
 });
 
 test("dialog: focus moves in, Tab is trapped, Escape closes and restores focus", async ({ page }) => {
@@ -133,3 +124,16 @@ for (const vp of VIEWPORTS) {
     }
   });
 }
+
+test("command palette: Ctrl/Cmd+K opens, filters and navigates with the keyboard", async ({ page, browserName }) => {
+  await login(page);
+  await waitForAuthenticated(page);
+  await page.keyboard.press(browserName === "webkit" ? "Meta+k" : "Control+k");
+  const input = page.getByRole("combobox", { name: "Search" });
+  await expect(input).toBeVisible();
+  await expect(input).toBeFocused();
+  await input.fill("analytics");
+  await expect(page.getByRole("option", { name: /Analytics/ }).first()).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/analytics/);
+});

@@ -5,7 +5,7 @@ import { LayoutDashboard, Ticket, PlusCircle, BookOpen, Bell, Users, BarChart3, 
 import { useEffect, useState } from "react";
 import { api, post } from "../lib/api";
 
-const NAV:any[]=[
+export const NAV:any[]=[
   {href:"/dashboard",label:"Dashboard",icon:LayoutDashboard},
   {href:"/incidents",label:"Incidents",icon:Ticket},
   {href:"/my-incidents",label:"My Incidents",icon:ListTodo},

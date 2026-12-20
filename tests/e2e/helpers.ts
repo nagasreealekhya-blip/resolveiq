@@ -27,7 +27,7 @@ export async function waitForApp(page: Page) {
 export async function waitForAuthenticated(page: Page) {
   await page.waitForURL("**/dashboard");
   await page.waitForLoadState("load");
-  await page.getByPlaceholder(/search incidents/i).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: /search/i }).first().waitFor({ state: "visible" });
 }
 
 export async function login(page: Page, who: keyof typeof CREDS) {
