@@ -62,7 +62,7 @@ Start at [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md) — the authoritative 
 - Architecture & decisions: [`docs/architecture.md`](docs/architecture.md), [`docs/adr/`](docs/adr/README.md) · Data model: [`docs/database-design.md`](docs/database-design.md)
 - API: [`docs/api-documentation.md`](docs/api-documentation.md), [`docs/openapi.json`](docs/openapi.json) · AI quality: [`docs/performance/ai-eval-report.md`](docs/performance/ai-eval-report.md)
 - Security: [`docs/security.md`](docs/security.md), [`docs/audit/SECURITY_VALIDATION.md`](docs/audit/SECURITY_VALIDATION.md) · Performance: [`docs/performance/benchmark.md`](docs/performance/benchmark.md)
-- Demo script: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) · Phase history: [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md)
+- Demo script: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) · Phase history: [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) · Release notes: [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)
 
 ## Screenshots
 Captured from the running app with Playwright (`node scripts/screenshots.mjs`):
