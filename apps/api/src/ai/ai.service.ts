@@ -8,7 +8,7 @@ import { assertAccess } from "../incidents/incident-access";
 /** Supported classification categories (single source for schema validation and the rule set). */
 export const CLASSIFICATION_CATEGORIES = ["Network","Software","Hardware","Access","Email","Security"] as const;
 /** Where a response came from, so the UI never presents deterministic output as model output. */
-export type AiSource = "ollama" | "heuristic" | "rule-based" | "extractive";
+export type AiSource = "ollama" | "openai-compatible" | "heuristic" | "rule-based" | "extractive";
 export const ClassificationSchema = z.object({
   category:z.enum(CLASSIFICATION_CATEGORIES), priority:z.enum(["CRITICAL","HIGH","MEDIUM","LOW"]),
   urgency:z.enum(["CRITICAL","HIGH","MEDIUM","LOW"]), impact:z.enum(["CRITICAL","HIGH","MEDIUM","LOW"]),
@@ -87,16 +87,48 @@ export async function ollamaChat(prompt:string):Promise<string|null>{
   }catch{ return null; } finally{ clearTimeout(to); }
 }
 
+/**
+ * Minimal OpenAI-compatible chat call (OpenAI, vLLM, LM Studio, llama.cpp server…):
+ * POST {LLM_BASE_URL}/chat/completions. Returns the raw content or null
+ * (unconfigured, offline, timeout, non-2xx). The caller still validates the JSON
+ * with the same Zod schema and falls back to the heuristic, so a provider change
+ * can never bypass validation.
+ */
+export async function openAiCompatibleChat(prompt:string):Promise<string|null>{
+  const base=(process.env.LLM_BASE_URL||"").replace(/\/+$/,"");
+  const model=process.env.LLM_MODEL||"";
+  if(!base||!model) return null;
+  const key=process.env.LLM_API_KEY||"";
+  const timeout=parseInt(process.env.AI_TIMEOUT_MS||"30000");
+  const ctrl=new AbortController(); const to=setTimeout(()=>ctrl.abort(),timeout);
+  try{
+    const r=await fetch(base+"/chat/completions",{method:"POST",signal:ctrl.signal,
+      headers:{"Content-Type":"application/json",...(key?{Authorization:`Bearer ${key}`}:{})},
+      body:JSON.stringify({model,stream:false,temperature:0.2,max_tokens:150,
+        messages:[{role:"system",content:"You are an IT ITSM classifier. Respond only with JSON matching the requested schema."},{role:"user",content:prompt}]})});
+    if(!r.ok) return null; const j:any=await r.json(); return j?.choices?.[0]?.message?.content||null;
+  }catch{ return null; } finally{ clearTimeout(to); }
+}
+
+export type LlmProvider = "ollama" | "openai-compatible";
+/** Which chat backend to use: Ollama by default, an OpenAI-compatible endpoint when configured. */
+export function llmProvider():LlmProvider{ return process.env.LLM_PROVIDER==="openai-compatible"?"openai-compatible":"ollama"; }
+export function llmModelName(){ return llmProvider()==="openai-compatible"?(process.env.LLM_MODEL||"unset"):(process.env.OLLAMA_MODEL||"qwen3.5:9b"); }
+/** One entry point for generation; callers keep the validation + fallback path unchanged. */
+export function llmChat(prompt:string):Promise<string|null>{
+  return llmProvider()==="openai-compatible"?openAiCompatibleChat(prompt):ollamaChat(prompt);
+}
+
 @Injectable() export class AiService {
   constructor(private db:PrismaService){}
-  private ollama(prompt:string){ return ollamaChat(prompt); }
+  private llm(prompt:string){ return llmChat(prompt); }
   async classify(text:string,userId:string,incidentId?:string){
     let result:any=null, provider="heuristic-fallback";
-    const raw=await this.ollama(classifyPrompt(text));
+    const raw=await this.llm(classifyPrompt(text));
     const parsed=parseClassification(raw);
-    if(parsed){ result=parsed; provider="ollama:"+(process.env.OLLAMA_MODEL||"qwen3.5:9b"); }
+    if(parsed){ result=parsed; provider=`${llmProvider()}:${llmModelName()}`; }
     if(!result) result=heuristicClassify(text);
-    const source:AiSource=provider.startsWith("ollama:")?"ollama":"heuristic";
+    const source:AiSource=parsed?llmProvider():"heuristic";
     const pred=await this.db.aIPrediction.create({data:{incidentId,userId,type:"CLASSIFY",inputText:text,output:result,confidence:result.confidence,explanation:result.explanation,provider}});
     return {...pred, suggestion:result, aiGenerated:source==="ollama", source};
   }
@@ -150,17 +182,17 @@ export async function ollamaChat(prompt:string):Promise<string|null>{
   }
   async chat(userId:string,message:string,incidentId?:string){
     await this.db.aIConversation.create({data:{userId,incidentId,role:"user",content:message}});
-    const raw=await this.ollama(`You are an IT support assistant. Give concise troubleshooting advice, no privileged actions. User: ${message.slice(0,1500)}`);
+    const raw=await this.llm(`You are an IT support assistant. Give concise troubleshooting advice, no privileged actions. User: ${message.slice(0,1500)}`);
     let reply = raw ? raw.replace(/<think>[\s\S]*?<\/think>/g,"").trim() : "";
     // Ollama is called with format:"json" for classify; chat replies may arrive as a JSON envelope — unwrap before showing the user raw JSON.
     if(reply.startsWith("{")){ try{ const j=JSON.parse(reply); const inner=j.reply||j.content||j.text||j.answer;
       if(typeof inner==="string"&&inner.trim()) reply=inner.trim();
       else { const arr=Object.values(j).find(v=>Array.isArray(v)&&v.length&&typeof v[0]==="string") as string[]|undefined;
         if(arr) reply=arr.map((s,i)=>`${i+1}. ${s}`).join("\n"); } }catch{} }
-    const source:AiSource = reply ? "ollama" : "heuristic";
+    const source:AiSource = reply ? llmProvider() : "heuristic";
     if(!reply){ const steps=this.heuristicsSteps(message); reply="AI assistant (offline fallback):\n"+steps.map((s,i)=>`${i+1}. ${s}`).join("\n"); }
     await this.db.aIConversation.create({data:{userId,incidentId,role:"assistant",content:reply}});
-    return {reply, aiGenerated:source==="ollama", source};
+    return {reply, aiGenerated:source==="ollama"||source==="openai-compatible", source};
   }
 
   /** Authorization only matters when the request is about a stored incident; free-text AI calls have none. */
