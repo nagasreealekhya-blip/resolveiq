@@ -485,6 +485,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Verified on scratch DB `resolveiq_demo`:** two consecutive resets produced an identical fingerprint - 120 incidents, 14 assets, 8 risks, 88 comments, 311 history rows, incident-content hash `fbd8cb9f5c50af68` both times. The database was left in place for the demo walkthrough.
 - **Multi-tenancy spike:** `docs/adr/0010-multi-tenancy.md` records the proposed shared-DB/RLS design, the rejected alternatives and the revisit triggers. Design only - no production code or schema changed (ADR 0005 still stands).
 
+## Mutation testing depth (2026-12-20, measured)
+- `pnpm --filter @apps/api mutation` (Stryker, 2 services, 326 mutants, 13m51s): **77.91%** overall - `changes.service.ts` **78.57%**, `sla.service.ts` **76.92%** (250 killed, 70 survived, 4 timeouts, 2 no-coverage; break threshold 60 passes).
+- Most survivors are equivalent or near-equivalent mutants on mocked Prisma call arguments (e.g. `select`/`include` shapes that the mock ignores). The meaningful non-equivalent survivors are recorded as follow-up: no assertion that `changeApproval.createMany` receives the mapped approver rows, no assertion of the `where` clauses on approval reads, a surviving `isAdmin(u) && !mine` → `||` mutant, and missing coverage of `resolutionMinutes` coercion on SLA policy update.
+- Not claimed: a higher score. Killing those survivors requires the assertion-strengthening pass and a re-run.
+
 ## Automated restore verification (2026-12-20, verified)
 - New `scripts/restore-verify.mjs` (`pnpm db:restore-verify`): dumps the configured database with `pg_dump`, restores it into a scratch `resolveiq_restore_*` database (name-guarded, dropped afterwards), and compares row counts for 15 key tables. It never prints credentials and refuses any non-scratch target.
 - Verified on `resolveiq_fresh`: 767 KB dump restored, 15/15 tables identical (e.g. `Incident` 182, `AuditLog` 5073), **RESTORE VERIFY PASS**.
