@@ -4,7 +4,7 @@ A repeatable walkthrough for a screen recording or a live interview demo. Times 
 The video itself is a portfolio asset and has not been recorded in this repository.
 
 ## Setup (before recording, not shown)
-- API and web running, dev DB seeded (`docs/PROJECT_GUIDE.md`).
+- API and web running, demo data ready: `node scripts/demo-reset.mjs` (docs/PROJECT_GUIDE.md).
 - Browser at 1440×900, logged out, three tabs ready: employee, agent, admin.
 - Optional: second terminal with `OTEL_CONSOLE=1` spans for the tracing beat.
 
@@ -35,7 +35,7 @@ platform for that, with AI triage that degrades gracefully when the model is una
 - Open `docs/performance/ai-eval-report.md`: "AI quality is measured, not claimed" (304 labeled
   cases, per-class F1, confusion matrix, honest provider section).
 - Open `docs/audit/SECURITY_VALIDATION.md`: permission matrix, 22/22 security checks, ZAP baseline.
-- Terminal: `corepack pnpm --filter @apps/api test` → 409 tests pass (4 opt-in DB tests skipped).
+- Terminal: `corepack pnpm --filter @apps/api test` → 513 tests pass (4 opt-in DB tests skipped).
 - If tracing is on: make a login request and show the single trace with `prisma.User.findUnique`
   as a child span, then the matching `traceId` in the JSON log line.
 

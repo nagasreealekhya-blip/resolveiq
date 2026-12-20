@@ -20,6 +20,7 @@ copy .env.example .env   # set DATABASE_URL (local PG: postgresql://postgres:<yo
 corepack pnpm --filter @apps/api db:generate
 corepack pnpm --filter @apps/api db:push        # existing workflow; or on a FRESH database: prisma migrate deploy --schema prisma/schema.prisma
 corepack pnpm --filter @apps/api db:seed
+corepack pnpm --filter @apps/api db:seed:demo   # optional: rich demo data (see scripts/demo-reset.mjs)
 corepack pnpm --filter @apps/api dev:server   # compiles once, then runs dist with node --watch (http://localhost:4000/api/v1, docs: /api/docs)
 # live-reload workflow: run "pnpm --filter @apps/api dev:watch" (tsc -w) in a second terminal
 corepack pnpm --filter @apps/web dev:app      # http://localhost:3000

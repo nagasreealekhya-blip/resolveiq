@@ -50,7 +50,10 @@ Edit both files:
 ```powershell
 corepack pnpm --filter @apps/api db:generate
 corepack pnpm --filter @apps/api db:push        # dev workflow; a fresh DB can use: exec prisma migrate deploy
-corepack pnpm --filter @apps/api db:seed
+corepack pnpm --filter @apps/api db:seed        # base data (roles, users, SLA, KB, sample incidents)
+corepack pnpm --filter @apps/api db:seed:demo   # optional: rich demo dataset (120 incidents, assets, risks)
+# or fully reset a dedicated demo database (its name must contain "demo"):
+node scripts/demo-reset.mjs
 ```
 
 ## 6. Run
