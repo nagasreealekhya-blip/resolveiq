@@ -1,0 +1,106 @@
+{
+  "generatedAt": "2026-12-20T08:04:55.997Z",
+  "datasetHash": "e200619d6cfa2acf",
+  "subset": 30,
+  "timeoutMs": 120000,
+  "interactiveBudgetMs": 5000,
+  "hardware": "13th Gen Intel(R) Core(TM) i7-1355U · 16 GB RAM · win32",
+  "ollamaVersion": "unreachable",
+  "heuristic": {
+    "model": "heuristic (shipped fallback)",
+    "available": true,
+    "memoryMb": null,
+    "cases": 30,
+    "valid": 30,
+    "fallback": 0,
+    "latency": {
+      "avg": 0.5,
+      "p50": 0.5,
+      "p95": 0.5,
+      "max": 0.5
+    },
+    "categoryAccuracy": 0.9333,
+    "categoryMacroF1": 0.916,
+    "priorityAccuracy": 0.5,
+    "priorityWithinOneLevel": 1,
+    "severeRecall": 0.625
+  },
+  "models": [
+    {
+      "model": "qwen2.5:0.5b",
+      "available": false,
+      "memoryMb": null,
+      "cases": 0,
+      "valid": 0,
+      "fallback": 0,
+      "latency": {
+        "avg": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "categoryAccuracy": 0,
+      "categoryMacroF1": 0,
+      "priorityAccuracy": 0,
+      "priorityWithinOneLevel": 0,
+      "severeRecall": 1
+    },
+    {
+      "model": "qwen2.5:1.5b",
+      "available": false,
+      "memoryMb": null,
+      "cases": 0,
+      "valid": 0,
+      "fallback": 0,
+      "latency": {
+        "avg": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "categoryAccuracy": 0,
+      "categoryMacroF1": 0,
+      "priorityAccuracy": 0,
+      "priorityWithinOneLevel": 0,
+      "severeRecall": 1
+    },
+    {
+      "model": "qwen2.5:3b",
+      "available": false,
+      "memoryMb": null,
+      "cases": 0,
+      "valid": 0,
+      "fallback": 0,
+      "latency": {
+        "avg": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "categoryAccuracy": 0,
+      "categoryMacroF1": 0,
+      "priorityAccuracy": 0,
+      "priorityWithinOneLevel": 0,
+      "severeRecall": 1
+    },
+    {
+      "model": "llama3.2:1b",
+      "available": false,
+      "memoryMb": null,
+      "cases": 0,
+      "valid": 0,
+      "fallback": 0,
+      "latency": {
+        "avg": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "categoryAccuracy": 0,
+      "categoryMacroF1": 0,
+      "priorityAccuracy": 0,
+      "priorityWithinOneLevel": 0,
+      "severeRecall": 1
+    }
+  ]
+}

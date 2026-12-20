@@ -41,8 +41,9 @@ AI quality is **measured, not claimed**: on the 304-case labeled set the heurist
 
 ## Testing
 ```powershell
-corepack pnpm --filter @apps/api test     # unit + AI evaluation: SLA, AI schema/fallback, email, risk, MFA, catalog, shared state (496 passed, 4 opt-in DB tests skipped, 59 suites)
+corepack pnpm --filter @apps/api test     # unit + AI evaluation: SLA, AI schema/fallback, email, risk, MFA, catalog, shared state (512 passed, 4 opt-in DB tests skipped, 60 suites)
 corepack pnpm --filter @apps/api ai:eval  # reproducible AI report (304 labeled cases) → docs/performance/ai-eval-report.md
+corepack pnpm --filter @apps/api ai:bench # classifier benchmark: heuristic vs installed Ollama models → docs/performance/ai-benchmark-report.md
 corepack pnpm --filter @apps/api build    # tsc
 corepack pnpm --filter @apps/web build    # next build
 node scripts/security-checks.mjs          # security regression vs running API (22/22, includes MFA bypasses)

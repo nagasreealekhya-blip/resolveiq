@@ -11,6 +11,7 @@
     "test": "jest --runInBand",
     "test:coverage": "jest --runInBand --coverage",
     "ai:eval": "tsx src/ai/ai-eval.cli.ts",
+    "ai:bench": "tsx src/ai/ai-benchmark.cli.ts",
     "mutation": "stryker run",
     "mutation:dry": "stryker run --dryRunOnly",
     "db:generate": "prisma generate --schema ../../prisma/schema.prisma",
