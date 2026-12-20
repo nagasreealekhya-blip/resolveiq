@@ -14,3 +14,7 @@ Auth load test: `node scripts/load-test-auth.mjs <conc> <total>` — 25/50/100 c
 AI bench: `node scripts/ai-bench.mjs` — qwen2.5:3b warm direct chat ~12s tiny output; full classify >60s at ~1.8 tok/s CPU on this machine → heuristic fallback (5s timeout) is the effective path here; measured honestly.
 Type/lint/build: api `tsc --noEmit`, web `next build`.
 Load: `node scripts/load-test.mjs` (measures health+analytics latency; see README for measured results).
+
+Visual regression (opt-in, 2026-12-20): `tests/e2e/visual-regression.spec.ts` asserts pixel baselines for the four static public auth pages at 375/768/1280 via `toHaveScreenshot` (12 baselines, chromium only). It is gated behind `VISUAL_REGRESSION=1` because baselines are renderer/OS specific (Playwright suffixes them by platform, e.g. `-chromium-win32`), so they cannot gate the Linux CI job from a Windows checkout; authenticated pages stay as attached screenshot evidence because they render live data. Regenerate after an intended UI change with `--update-snapshots`.
+
+Mutation testing: `corepack pnpm --filter @apps/api exec stryker run` (Stryker + Jest runner, `apps/api/stryker.config.json`) mutates the SLA and change services to check that the tests actually assert behaviour, not just execute lines.

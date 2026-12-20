@@ -56,3 +56,5 @@ coverage/
 backups/
 
 *.tsbuildinfo
+apps/api/.stryker-tmp/
+apps/api/reports/

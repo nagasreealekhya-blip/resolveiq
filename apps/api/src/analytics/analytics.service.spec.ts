@@ -1,4 +1,5 @@
 import { AnalyticsService } from "./analytics.service";
+import { MemoryState, setSharedState } from "../common/shared-state";
 
 /**
  * SQL-aggregation contract for overview/scorecards (10/10 Phase 3):
@@ -6,7 +7,13 @@ import { AnalyticsService } from "./analytics.service";
  * every incident into memory); trend is a date_trunc group-by; scorecards are
  * one grouped query for all agents. Mocks distinguish the two raw queries by
  * their SQL text.
+ *
+ * The overview cache is disabled for these contract tests (they assert DB calls);
+ * the cache itself is covered by its own describe at the end of the file.
  */
+const prevCacheTtl = process.env.ANALYTICS_CACHE_TTL_MS;
+beforeAll(() => { process.env.ANALYTICS_CACHE_TTL_MS = "0"; });
+afterAll(() => { if (prevCacheTtl === undefined) delete process.env.ANALYTICS_CACHE_TTL_MS; else process.env.ANALYTICS_CACHE_TTL_MS = prevCacheTtl; setSharedState(null); });
 
 /** Flatten a $queryRaw tagged-template call (incl. nested Prisma.Sql fragments) to text + bound values. */
 function flattenCall(call: any[]): { text: string; values: any[] } {
@@ -244,5 +251,60 @@ describe("AnalyticsService.scorecards (grouped aggregate)", () => {
     expect(spy.mock.calls[0][1]).toBe(manager);
     expect(db.$transaction).toHaveBeenCalledTimes(1);
     expect(db.serviceScorecard.create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AnalyticsService.overview cache", () => {
+  const prevTtl = process.env.ANALYTICS_CACHE_TTL_MS;
+  beforeEach(() => { process.env.ANALYTICS_CACHE_TTL_MS = "15000"; setSharedState(new MemoryState()); });
+  afterEach(() => { if (prevTtl === undefined) delete process.env.ANALYTICS_CACHE_TTL_MS; else process.env.ANALYTICS_CACHE_TTL_MS = prevTtl; setSharedState(null); });
+
+  it("serves a repeated identical query from cache without hitting the DB again", async () => {
+    const { svc, db } = setup();
+    const first: any = await svc.overview({ days: "30" }, manager);
+    const calls = db.$queryRaw.mock.calls.length;
+    const second: any = await svc.overview({ days: "30" }, manager);
+    expect(db.$queryRaw.mock.calls.length).toBe(calls); // no second round of queries
+    expect(second.total).toBe(first.total);
+  });
+
+  it("never serves one user's scoped result to another user", async () => {
+    const { svc, db } = setup();
+    await svc.overview({}, manager);
+    const calls = db.$queryRaw.mock.calls.length;
+    await svc.overview({}, employee);
+    expect(db.$queryRaw.mock.calls.length).toBeGreaterThan(calls); // separate cache entry
+  });
+
+  it("keys on roles and every filter, not just the user", async () => {
+    const { svc, db } = setup();
+    await svc.overview({}, manager);
+    await svc.overview({}, { ...manager, roles: ["AGENT"] });
+    await svc.overview({ priority: "HIGH" }, manager);
+    await svc.overview({ teamId: "t1" }, manager);
+    await svc.overview({ status: "OPEN" }, manager);
+    await svc.overview({ days: "7" }, manager);
+    expect(db.$queryRaw.mock.calls.length).toBe(6 * 2); // each is a distinct key: 2 raw queries each
+  });
+
+  it("disables the cache when the TTL is 0", async () => {
+    process.env.ANALYTICS_CACHE_TTL_MS = "0";
+    const { svc, db } = setup();
+    await svc.overview({}, manager);
+    await svc.overview({}, manager);
+    expect(db.$queryRaw.mock.calls.length).toBe(4);
+  });
+
+  it("recomputes when a cached entry is corrupt", async () => {
+    setSharedState(new MemoryState());
+    const state = new MemoryState();
+    setSharedState(state);
+    const { svc, db } = setup();
+    await svc.overview({}, manager);
+    const key = [...(state as any).map.keys()][0];
+    await state.set(key, "{not json", 15000);
+    const calls = db.$queryRaw.mock.calls.length;
+    await expect(svc.overview({}, manager)).resolves.toMatchObject({ total: 100 });
+    expect(db.$queryRaw.mock.calls.length).toBeGreaterThan(calls);
   });
 });

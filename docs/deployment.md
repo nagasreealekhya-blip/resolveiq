@@ -54,6 +54,21 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d api web
 3. Verify: `/api/v1/health/ready` returns 200 and the application login succeeds.
 4. Rollback: Prisma migrations are forward-only. Either restore the backup from step 1, or rehearse/apply the reverse DDL with `node scripts/rollback-drill.mjs` against a scratch database (it refuses non-scratch names) before touching production. Re-deploy the previous application image tag; the deploy workflow does this automatically on a failed health check.
 
+## Kubernetes (ops/k8s, 2026-12-20)
+
+Manifests for the API + web on Kubernetes live in `ops/k8s` (README there has the full
+apply order): namespace, ConfigMap, Secret example (real Secret created out-of-band),
+API/web Deployments with `/health/live` + `/health/ready` probes and hardened
+securityContexts, Services, nginx Ingress, HPAs, PodDisruptionBudgets and a shared
+uploads PVC. Migrations stay a separate controlled step, exactly as with compose.
+
+```
+kubectl apply -k ops/k8s
+```
+
+Verified statically (`kubectl` present, no cluster on this host): `kubectl kustomize ops/k8s`
+renders all 12 resources. A cluster-level `apply` is **not** verified here.
+
 ## Verification (2026-12-18, this host, Docker engine 29.10.1)
 - **API image** (`resolveiq-api:dev`, multi-stage): container started against the local Postgres and reported `GET /api/v1/health` 200, `GET /api/v1/health/ready` 200, Docker `HEALTHCHECK` **healthy**, and `POST /api/v1/auth/login` **201** for the production-seeded admin. Image size 624 MB (the previous workspace-wide runtime install was 2.16 GB).
 - **Web image** (`resolveiq-web:dev`, Next standalone): `/login` **200**, Docker healthcheck **healthy**, image 474 MB (the non-standalone deploy was 2.2 GB).

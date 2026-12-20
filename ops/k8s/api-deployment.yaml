@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: resolveiq-api
+  namespace: resolveiq
+  labels: { app: resolveiq-api }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: resolveiq-api }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: resolveiq-api }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000   # the `node` user the API image runs as
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: api
+          image: resolveiq-api:latest   # replace with your registry reference
+          ports: [{ containerPort: 4000, name: http }]
+          envFrom:
+            - configMapRef: { name: resolveiq-config }
+            - secretRef: { name: resolveiq-secrets }
+          # /health/live = process only; /health/ready = includes the database (503 while down,
+          # so the pod is removed from the Service instead of serving errors).
+          startupProbe:
+            httpGet: { path: /api/v1/health/live, port: http }
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet: { path: /api/v1/health/live, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: { path: /api/v1/health/ready, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            requests: { cpu: 250m, memory: 384Mi }
+            limits: { cpu: "1", memory: 768Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            # Attachments live outside the public dir; keep them on a persistent volume
+            # so they survive pod restarts (or set S3_BUCKET to use object storage instead).
+            - { name: uploads, mountPath: /app/uploads }
+      volumes:
+        - name: uploads
+          persistentVolumeClaim: { claimName: resolveiq-uploads }

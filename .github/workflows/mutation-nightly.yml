@@ -1,0 +1,29 @@
+name: Nightly mutation
+
+# Mutation testing is far too slow for every push, so it runs nightly (and on
+# demand). Stryker mutates the SLA and change services; a mutation score below
+# the configured `break` threshold (60 in apps/api/stryker.config.json) fails
+# the run, which means the tests execute the code but no longer assert it.
+on:
+  schedule:
+    - cron: "30 3 * * *" # 03:30 UTC daily, after the load gate
+  workflow_dispatch:
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @resolveiq/shared build
+      - run: pnpm --filter @apps/api db:generate
+      - name: Mutation test
+        working-directory: apps/api
+        run: pnpm exec stryker run
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mutation-report, path: "apps/api/reports/", retention-days: 14 }
