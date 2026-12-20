@@ -186,3 +186,17 @@ describe("explainability and provider-output parsing", () => {
     expect(p.startsWith("Classify this IT incident.")).toBe(true);
   });
 });
+
+describe("AiService.evaluation", () => {
+  it("returns overall, dev and held-out test reports from the same engine as ai:eval", () => {
+    const { svc } = setup();
+    const e: any = svc.evaluation();
+    expect(e.dataset.cases).toBeGreaterThan(300);
+    expect(e.dataset.dev + e.dataset.test).toBe(e.dataset.cases);
+    expect(e.overall.n).toBe(e.dataset.cases);
+    expect(e.test.n).toBe(e.dataset.test);
+    expect(e.dev.n).toBe(e.dataset.dev);
+    expect(e.overall.category.accuracy).toBeGreaterThan(0.6);
+    expect(e.method).toMatch(/heuristic/);
+  });
+});

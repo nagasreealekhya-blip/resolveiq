@@ -2352,6 +2352,20 @@
         ]
       }
     },
+    "/api/v1/ai/evaluation": {
+      "get": {
+        "operationId": "AiController_evaluation",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ai"
+        ]
+      }
+    },
     "/api/v1/ai/trends": {
       "get": {
         "operationId": "AiController_trends",

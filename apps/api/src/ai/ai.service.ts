@@ -5,6 +5,8 @@ import { JwtUser, isAdmin, isManager, isAgent } from "../common/auth";
 import { pagination, paged } from "../common/helpers";
 import { AiFeedbackDto, AiTextDto } from "../common/dtos";
 import { assertAccess } from "../incidents/incident-access";
+import { EVAL_DATASET } from "./ai-eval.dataset";
+import { evaluatePredictions, splitDataset } from "./ai-eval";
 /** Supported classification categories (single source for schema validation and the rule set). */
 export const CLASSIFICATION_CATEGORIES = ["Network","Software","Hardware","Access","Email","Security"] as const;
 /** Where a response came from, so the UI never presents deterministic output as model output. */
@@ -207,8 +209,24 @@ export function llmChat(prompt:string):Promise<string|null>{
     return s;
   }
 
-  async trends() {
-    const since = new Date(Date.now() - 30 * 864e5);
+  /**
+   * Reproducible classifier quality on the labeled set, using the same pure
+   * engine as `ai:eval`: the full set plus the deterministic dev/test split, so
+   * a dashboard can show held-out numbers instead of training-set ones.
+   */
+  evaluation() {
+    const predict = (text: string) => { const r = heuristicClassify(text); return { category: r.category, priority: r.priority }; };
+    const { dev, test } = splitDataset(EVAL_DATASET);
+    return {
+      dataset: { cases: EVAL_DATASET.length, dev: dev.length, test: test.length, split: "deterministic hash split, 40% test" },
+      method: "shipped heuristic classifier (no training on this dataset)",
+      overall: evaluatePredictions(EVAL_DATASET, predict),
+      dev: evaluatePredictions(dev, predict),
+      test: evaluatePredictions(test, predict),
+    };
+  }
+
+  async trends() {    const since = new Date(Date.now() - 30 * 864e5);
     const recent = await this.db.incident.count({ where: { createdAt: { gte: since }, deletedAt: null } });
     const prev = await this.db.incident.count({ where: { createdAt: { gte: new Date(since.getTime() - 30 * 864e5), lt: since }, deletedAt: null } });
     const byCat = await this.db.incident.groupBy({ by: ["categoryId"], where: { createdAt: { gte: since }, deletedAt: null }, _count: true });

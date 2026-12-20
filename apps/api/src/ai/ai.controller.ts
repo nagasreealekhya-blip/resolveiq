@@ -18,6 +18,8 @@ import { AiFeedbackDto, AiTextDto } from "../common/dtos";
   async similar(@Query() q: any, @CurrentUser() u: JwtUser) { await this.ai.assertIncident(u, q.incidentId); return this.ai.similar(q.text || "", q.incidentId); }
   @Post("route") @Permissions("ai:use")
   route(@Body() dto: AiTextDto) { return this.ai.route(dto.text || dto.description || ""); }
+  @Get("evaluation") @Permissions("ai:use", "analytics:read")
+  evaluation() { return this.ai.evaluation(); }
   @Get("trends") @Permissions("analytics:read")
   trends() { return this.ai.trends(); }
   @Get("predictions") @Permissions("ai:use")

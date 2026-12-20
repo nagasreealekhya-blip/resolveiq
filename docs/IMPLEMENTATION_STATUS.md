@@ -485,6 +485,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Verified on scratch DB `resolveiq_demo`:** two consecutive resets produced an identical fingerprint - 120 incidents, 14 assets, 8 risks, 88 comments, 311 history rows, incident-content hash `fbd8cb9f5c50af68` both times. The database was left in place for the demo walkthrough.
 - **Multi-tenancy spike:** `docs/adr/0010-multi-tenancy.md` records the proposed shared-DB/RLS design, the rejected alternatives and the revisit triggers. Design only - no production code or schema changed (ADR 0005 still stands).
 
+## AI Intelligence 2.0: evaluation dashboard (2026-12-20, verified)
+- `GET /ai/evaluation` serves the same pure engine as `ai:eval` and the Jest floors: the full 304-case set plus the deterministic dev/test split (overall / dev / held-out test), with per-class P/R/F1, confusion matrix, priority ordinal metrics, severe recall and latency. Allowed with `ai:use` or `analytics:read`.
+- New `/ai-evaluation` page renders the three summaries, the per-class table, the confusion matrix and the top misclassified examples (tables have captions and column/row scopes).
+- Verified: ai.service spec 21/21; API + web builds OK; web lint clean; E2E workflows spec 9/9 on Chromium (the page loads for an admin); OpenAPI regenerated (103 paths, drift-clean).
+
 ## Workflow automation engine + admin UI (2026-12-20, verified)
 - **Models:** `WorkflowRule` (allowlisted trigger/conditions/actions JSON, enabled, version) and `WorkflowRun` (status, attempts, depth, unique idempotency key, per-action log, error). Migration `20261220170000_add_workflows` (9 migrations at head).
 - **Engine:** no user code - actions are a fixed switch over 8 allowlisted types (`assign_team`, `set_priority`, `notify_manager`, `escalate_incident`, `create_approval_task`, `recommend_kb`, `send_email`, `audit_event`). Per-event idempotency (unique key), per-action retries (3) ending in `DEAD_LETTER`, depth cap 3, and `dispatch` never throws into the triggering request. Hooks: incident created / priority changed / status changed.

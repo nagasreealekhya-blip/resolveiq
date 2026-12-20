@@ -17,6 +17,7 @@ const NAV:any[]=[
   {href:"/changes",label:"Changes",icon:RefreshCcw},
   {href:"/notifications",label:"Notifications",icon:Bell},
   {href:"/ai-risk",label:"Predictive Risk",icon:Shield},
+  {href:"/ai-evaluation",label:"AI Evaluation",icon:BarChart3},
   {href:"/assets",label:"Assets",icon:Layers,roles:["AGENT","MANAGER","SUPER_ADMIN"]},
   {href:"/risks",label:"Risks",icon:Shield,roles:["AGENT","MANAGER","SUPER_ADMIN"]},
   {href:"/infrastructure",label:"Infrastructure",icon:Settings,roles:["MANAGER","SUPER_ADMIN"]},

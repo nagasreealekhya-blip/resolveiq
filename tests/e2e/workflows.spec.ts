@@ -16,6 +16,7 @@ test.describe("back-office pages", () => {
       ["/admin/roles", /roles/i],
       ["/admin/teams", /teams/i],
       ["/admin/audit-logs", /audit/i],
+      ["/ai-evaluation", /AI Evaluation/i],
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
