@@ -1,0 +1,105 @@
+# ResolveIQ enterprise-grade program
+
+Living tracker for the unified upgrade program. Status values: `TODO`, `IN PROGRESS`,
+`DONE` (with evidence), `BLOCKED: external` (needs something this host cannot provide),
+`ACCEPTED` (limit documented and deliberately accepted).
+
+## Product decision (2026-12-20)
+
+**Option B - enterprise single-organization ITSM.** One company, many departments
+(Teams), deep ITSM workflows, strong security and operations.
+
+- Out of scope by decision: customer tenants, organization-level billing/plans, tenant-aware
+  AI/analytics. ADR 0010 stays "not implemented"; ADR 0005 stands.
+- Revisit only if a second independent organization becomes a real requirement. The
+  design is already written in `docs/SAAS_ASSESSMENT.md`.
+
+Rationale: the repository is a verified single-org ITSM; tenancy touches nearly every
+query and all tests, while adding no ITSM value by itself. It can be layered later.
+
+## Evidence rules
+
+1. A claim needs a command, CI run or committed report another person can reproduce.
+2. "Implemented but unverified" is never `DONE`.
+3. External-only items stay `BLOCKED: external` until real evidence exists - they do not
+   block the rest of the program.
+4. Each slice is committed separately on `main` after: build + full unit suite + the
+   relevant probe. Checkpoint tag before risky work.
+
+## Scorecard (honest, 2026-12-20)
+
+Scores are assessments, not certifications. "10" means the area's acceptance criteria are
+met with reproducible evidence, not that it is perfect.
+
+| Area | Now | What a 10 still needs |
+|---|---|---|
+| Architecture and design | 8.5 | Dependency rules already enforced; remaining gap is frontend module structure, not the API |
+| Backend engineering | 9 | More mutation-killed assertions; no known correctness debt in transaction boundaries |
+| Frontend and UX | 7.5 | Real-time updates, richer domain forms, manual screen-reader review |
+| Database engineering | 8.5 | Plan review already done on 100k rows; needs periodic re-measurement |
+| Authentication and security | 9 | Independent pen test (external), Redis failover (second host) |
+| API design and documentation | 9 | OpenAPI drift check already in CI; contract coverage can widen |
+| AI engineering | 7.5 | Priority accuracy ~63%, held-out category ~74%, live LLM impractical on this CPU |
+| Testing and QA | 9 | Kill documented mutation survivors; keep E2E matrix green |
+| Performance and scalability | 8 | Analytics p95 under load; multi-instance and Redis failover evidence |
+| DevOps and CI/CD | 8.5 | Staging deploy execution (secrets), second host |
+| Observability and reliability | 8.5 | Re-check the Grafana dashboard; longer SLO history |
+| Documentation | 9 | Reduce drift/redundancy between the many dated reports |
+| Portfolio and interview readiness | 8 | Demo video (human recording), optional live demo |
+
+## Stages
+
+| Stage | Objective | Status |
+|---|---|---|
+| 0 | Baseline audit and protect existing work | DONE - checkpoint tag `checkpoint/pre-program-2026-12-20`; unit 548/4 skipped; API build OK |
+| 1 | Final architecture and product decisions | DONE - Option B recorded; ADR 0010 accepted as "not implemented" |
+| 2 | Backend, database and ITSM depth | IN PROGRESS - mutation-assertion slice done (see below) |
+| 3 | Frontend redesign and complete workflows | TODO |
+| 4 | AI quality and intelligence | TODO |
+| 5 | Security hardening and independent validation | BLOCKED: external for the pen test; local hardening continues |
+| 6 | Performance and scalability | TODO (Redis failover needs a second host) |
+| 7 | DevOps, staging and production deployment | BLOCKED: external for staging secrets/host |
+| 8 | Full regression and acceptance testing | TODO |
+| 9 | Documentation and portfolio release | TODO (demo video is human work) |
+
+## Completed slices
+
+### 2026-12-20 - mutation-survivor assertion pass
+
+Documented survivors in `changes.service.ts` / `sla.service.ts` were killed by asserting
+behaviour instead of execution:
+
+- `changeApproval.createMany` now asserted with the exact mapped rows for one and two
+  approvers, plus the `user.findMany` eligibility filter (`deletedAt: null`, `isActive`).
+- Approval reads asserted: `findFirst({ changeId, approverId, status: "PENDING" })` and
+  `findMany({ changeId })`.
+- New case distinguishing `isAdmin(u) && !mine` from `isAdmin(u) || !mine`: an admin who is
+  also a pending approver still gets `PENDING_APPROVAL` while another approval is pending.
+- SLA policy update asserts `resolutionMinutes` numeric coercion; recalc asserts the
+  optimistic-concurrency `where: { id, version }` guard.
+
+Verified: full unit suite **548 passed / 4 skipped** (62 suites), API build OK. Mutation
+score is re-measured separately with `pnpm --filter @apps/api mutation` and recorded only
+when the run finishes.
+
+## Stage 3 backlog (audited from the frontend code, not yet implemented)
+
+- `Dashboard.tsx`: the charts are `aria-hidden` with no textual equivalent on the page -
+  add a visually hidden summary/table or a disclosure with the same numbers.
+- `Dashboard.tsx`: recent activity links to `/incidents/${h.incident?.id}`, which renders
+  `/incidents/undefined` when a history row has no incident - guard the link.
+- `Dashboard.tsx`: uses a bare `Spinner` while list pages use `Skeleton`; add a skeleton and
+  an error retry (the query has no retry affordance).
+- `Crud.tsx`: `ChecksInput` shows a load error without a Retry action, while `LookupInput`
+  offers one - make them consistent.
+- No real-time updates: notification/search data is refetch-on-focus only; evaluate SSE or
+  bounded polling before adding it.
+
+## External blockers (do not fake these)
+
+- Independent penetration test - no external reviewer available.
+- Manual screen-reader (NVDA) review and full WCAG 2.2 AA audit - needs a human session.
+- Redis failover - needs a second host/instance.
+- Staging/production deployment - needs real host and secrets; `deploy.yml` is unexecuted.
+- Real SMTP provider delivery - no credentials.
+- Demo video - human recording.

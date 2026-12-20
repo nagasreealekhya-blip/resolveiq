@@ -44,10 +44,27 @@ describe("ChangesService approval authorization", () => {
   });
 
   it("creates a PENDING_APPROVAL change with valid approvers", async () => {
-    const { c, db } = setup();
+    const { c, db } = setup({ approvers: [{ id: "app1", userRoles: [{ role: { name: "MANAGER" } }] }] });
     const out: any = await c.create({ title: "t", description: "d", approverIds: ["app1"] } as any, requester, {});
     expect(out.status).toBe("PENDING_APPROVAL");
-    expect(db.changeApproval.createMany).toHaveBeenCalled();
+    // The exact mapped rows are asserted, not merely that createMany ran.
+    expect(db.changeApproval.createMany).toHaveBeenCalledWith({ data: [{ changeId: "ch1", approverId: "app1" }] });
+    expect(db.user.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ["app1"] }, deletedAt: null, isActive: true },
+      include: { userRoles: { include: { role: true } } },
+    });
+  });
+
+  it("maps one approval row per approver for a multi-approver change", async () => {
+    const { c, db } = setup({ approvers: [
+      { id: "app1", userRoles: [{ role: { name: "MANAGER" } }] },
+      { id: "app2", userRoles: [{ role: { name: "SUPER_ADMIN" } }] },
+    ] });
+    await c.create({ title: "t", description: "d", approverIds: ["app1", "app2"] } as any, requester, {});
+    expect(db.changeApproval.createMany).toHaveBeenCalledWith({ data: [
+      { changeId: "ch1", approverId: "app1" },
+      { changeId: "ch1", approverId: "app2" },
+    ] });
   });
 
   it("generic PATCH cannot set approval states", async () => {
@@ -85,6 +102,9 @@ describe("ChangesService approval authorization", () => {
     expect(audit.log).toHaveBeenCalledWith("app1", "CHANGE_APPROVED", "ChangeRequest", "ch1", { comment: "looks good" }, { ip: "1.2.3.4" });
     // The approval row itself and the version-guarded status write are asserted, not just the return value.
     expect(tx.changeApproval.update).toHaveBeenCalledWith({ where: { id: "ap1" }, data: { status: "APPROVED", comment: "looks good", decidedAt: expect.any(Date) } });
+    // Approval reads are scoped to this change / this approver's pending row.
+    expect(tx.changeApproval.findFirst).toHaveBeenCalledWith({ where: { changeId: "ch1", approverId: "app1", status: "PENDING" } });
+    expect(tx.changeApproval.findMany).toHaveBeenCalledWith({ where: { changeId: "ch1" } });
     const reqUpdate = tx.changeRequest.update.mock.calls[0][0];
     expect(reqUpdate.where).toEqual({ id: "ch1", version: 5 });
     expect(reqUpdate.data.version).toEqual({ increment: 1 });
@@ -120,6 +140,14 @@ describe("ChangesService approval authorization", () => {
     const { c } = setup({ pending: null, approvals: [{ status: "PENDING" }] });
     const out: any = await c.approve("ch1", { action: "reject" } as any, admin, {});
     expect(out.status).toBe("REJECTED");
+  });
+
+  it("an admin who is also a pending approver still waits for the remaining approvers", async () => {
+    // Distinguishes `isAdmin && !mine` from `isAdmin || !mine`: as an admin WITH
+    // their own pending row, the other approver's PENDING must still win.
+    const { c } = setup({ pending: { id: "ap1" }, approvals: [{ status: "APPROVED" }, { status: "PENDING" }] });
+    const out: any = await c.approve("ch1", {} as any, admin, {});
+    expect(out.status).toBe("PENDING_APPROVAL");
   });
 
   it("approve 404s on a missing change, loads it by id, and maps a lost race to 409", async () => {

@@ -1,6 +1,6 @@
 # ADR 0010: Multi-tenancy design spike (not implemented)
 
-- Status: Proposed (decision pending product input)
+- Status: Accepted (2026-12-20: product direction is a single-organization enterprise ITSM; multi-tenancy stays unimplemented and is revisited only if a second independent organization becomes a real requirement)
 - Date: 2026-12-20
 - Related: ADR 0005, `docs/SAAS_ASSESSMENT.md`
 

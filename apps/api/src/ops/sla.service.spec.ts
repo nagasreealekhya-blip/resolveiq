@@ -21,7 +21,7 @@ function setup(over: any = {}) {
     incident: {
       count: jest.fn(async () => 3),
       findMany: jest.fn(async () => []),
-      findUnique: jest.fn(async () => ({ id: "inc1", slaPolicyId: "pol1", createdAt: new Date("2026-01-07T10:00:00") })),
+      findUnique: jest.fn(async () => ({ id: "inc1", slaPolicyId: "pol1", createdAt: new Date("2026-01-07T10:00:00"), version: 7 })),
       update: jest.fn(async ({ data }: any) => ({ id: "inc1", ...data })),
     },
     holiday: {
@@ -47,10 +47,11 @@ describe("SlaService policies", () => {
   });
   it("updatePolicy is allowlisted and coerces numeric/boolean fields", async () => {
     const { svc, db } = setup();
-    await svc.updatePolicy("pol1", { name: "Silver", responseMinutes: "45", businessHoursOnly: "yes", evil: "x" } as any);
+    await svc.updatePolicy("pol1", { name: "Silver", responseMinutes: "45", resolutionMinutes: "120", businessHoursOnly: "yes", evil: "x" } as any);
     const data = db.sLAPolicy.update.mock.calls[0][0].data;
     expect(data.name).toBe("Silver");
     expect(data.responseMinutes).toBe(45);
+    expect(data.resolutionMinutes).toBe(120); // numeric coercion, not the raw string
     expect(data.businessHoursOnly).toBe(true);
     expect(data.evil).toBeUndefined();
   });
@@ -94,7 +95,7 @@ describe("SlaService holidays + recalc", () => {
     const call = db.incident.update.mock.calls[0][0];
     expect(db.incident.findUnique).toHaveBeenCalledWith({ where: { id: "inc1" } });
     expect(db.sLAPolicy.findUnique).toHaveBeenCalledWith({ where: { id: "pol1" } });
-    expect(call.where).toEqual({ id: "inc1" });
+    expect(call.where).toEqual({ id: "inc1", version: 7 }); // optimistic-concurrency guard is sent
     expect(call.data.version).toEqual({ increment: 1 });
     expect(call.data.responseDueAt.getTime()).toBe(created.getTime() + 60 * 60000);
     expect(call.data.resolutionDueAt.getTime()).toBe(created.getTime() + 480 * 60000);
