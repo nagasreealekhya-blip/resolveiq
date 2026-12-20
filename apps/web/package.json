@@ -3,9 +3,9 @@
   "scripts": { "dev:app": "next dev -p 3000", "build": "next build", "start": "next start -p 3000", "lint": "next lint" },
   "dependencies": {
     "@resolveiq/shared": "workspace:*",
-    "@hookform/resolvers": "^3.9.1", "@tanstack/react-query": "^5.62.7",
-    "lucide-react": "^0.469.0", "next": "15.5.29", "react": "^19.0.0", "react-dom": "^19.0.0",
-    "react-hook-form": "^7.54.2", "recharts": "^2.15.0", "zod": "^4.6.6"
+    "@hookform/resolvers": "^7.0.22", "@tanstack/react-query": "^5.62.7",
+    "lucide-react": "^1.94.0", "next": "16.5.3", "react": "^19.0.0", "react-dom": "^19.0.0",
+    "react-hook-form": "^7.54.2", "recharts": "^3.11.3", "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/node": "^22.10.2", "@types/react": "^19.0.0", "@types/react-dom": "^19.0.0",
