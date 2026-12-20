@@ -35,7 +35,7 @@ ops/          Prometheus alert rules + Grafana dashboard/provisioning
 | API reference | `docs/api-documentation.md`, Swagger at `/api/docs`, `docs/openapi.json` |
 | Data model | `docs/database-design.md`, `prisma/schema.prisma` |
 | Security posture | `docs/security.md`, `docs/audit/SECURITY_VALIDATION.md`, `docs/security/THREAT_MODEL.md` |
-| AI quality | `docs/performance/ai-eval-report.md` (regenerate: `pnpm --filter @apps/api ai:eval`) |
+| AI quality | `docs/performance/ai-eval-report.md` (regenerate: `pnpm --filter @apps/api ai:eval`); classifier comparison `docs/performance/ai-benchmark-report.md` (regenerate: `pnpm --filter @apps/api ai:bench`) |
 | Performance | `docs/performance/benchmark.md` |
 | Observability | `docs/observability.md` |
 | Accessibility | `docs/ACCESSIBILITY.md` |
@@ -45,7 +45,7 @@ ops/          Prometheus alert rules + Grafana dashboard/provisioning
 | Phase history | `docs/IMPLEMENTATION_STATUS.md` |
 
 ## Verified state
-- Unit/AI/integration suites: **496 passed**, 4 opt-in DB tests skipped (`pnpm --filter @apps/api test`).
+- Unit/AI/integration suites: **512 passed**, 4 opt-in DB tests skipped (`pnpm --filter @apps/api test`).
 - Playwright E2E: **132 tests, 131 passed / 1 skipped** across Chromium, Firefox and WebKit (`pnpm --filter @apps/web exec playwright test --config ../../playwright.config.ts`, servers running).
 - Builds: API `tsc` and web `next build` green; web `next lint` clean.
 - Security: permission matrix PASS, `security-checks.mjs` 22/22, ZAP baseline 0 failures, Trivy secret scan clean, `pnpm audit` 1 dev-only moderate.

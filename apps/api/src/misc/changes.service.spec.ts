@@ -17,7 +17,7 @@ function setup(opts: { change?: any; approvers?: any[]; pending?: any; approvals
   };
   const db: any = {
     changeRequest: {
-      findUnique: jest.fn(async () => opts.change ?? { id: "ch1", requesterId, status: "PENDING_APPROVAL" }),
+      findUnique: jest.fn(async () => (opts.change === undefined ? { id: "ch1", requesterId, status: "PENDING_APPROVAL", version: 5 } : opts.change)),
       create: jest.fn(async ({ data }: any) => ({ id: "ch1", ...data })),
       update: jest.fn(async ({ where, data }: any) => ({ id: where.id, ...data })),
     },
@@ -79,10 +79,15 @@ describe("ChangesService approval authorization", () => {
   });
 
   it("records an accurate audit entry after a successful approval", async () => {
-    const { c, audit } = setup({ pending: { id: "ap1" }, approvals: [{ status: "APPROVED" }] });
+    const { c, audit, tx } = setup({ pending: { id: "ap1" }, approvals: [{ status: "APPROVED" }] });
     const out: any = await c.approve("ch1", { comment: "looks good" } as any, approver, { ip: "1.2.3.4" });
     expect(out.status).toBe("APPROVED");
     expect(audit.log).toHaveBeenCalledWith("app1", "CHANGE_APPROVED", "ChangeRequest", "ch1", { comment: "looks good" }, { ip: "1.2.3.4" });
+    // The approval row itself and the version-guarded status write are asserted, not just the return value.
+    expect(tx.changeApproval.update).toHaveBeenCalledWith({ where: { id: "ap1" }, data: { status: "APPROVED", comment: "looks good", decidedAt: expect.any(Date) } });
+    const reqUpdate = tx.changeRequest.update.mock.calls[0][0];
+    expect(reqUpdate.where).toEqual({ id: "ch1", version: 5 });
+    expect(reqUpdate.data.version).toEqual({ increment: 1 });
   });
 
   it("records a rejection audit entry", async () => {
@@ -97,15 +102,45 @@ describe("ChangesService approval authorization", () => {
     await expect(c.approve("ch1", {} as any, approver, {})).rejects.toThrow("db update failed");
     expect(audit.log).not.toHaveBeenCalled();
   });
+
+  it("recomputes unanimity: any pending stays pending, a rejection rejects, all approved approves", async () => {
+    const cases: [any[], string][] = [
+      [[{ status: "APPROVED" }, { status: "PENDING" }], "PENDING_APPROVAL"],
+      [[{ status: "APPROVED" }, { status: "REJECTED" }], "REJECTED"],
+      [[{ status: "APPROVED" }, { status: "APPROVED" }], "APPROVED"],
+    ];
+    for (const [approvals, expected] of cases) {
+      const { c } = setup({ pending: { id: "ap1" }, approvals });
+      const out: any = await c.approve("ch1", {} as any, approver, {});
+      expect(out.status).toBe(expected);
+    }
+  });
+
+  it("an admin without a pending row records the decision status directly", async () => {
+    const { c } = setup({ pending: null, approvals: [{ status: "PENDING" }] });
+    const out: any = await c.approve("ch1", { action: "reject" } as any, admin, {});
+    expect(out.status).toBe("REJECTED");
+  });
+
+  it("approve 404s on a missing change, loads it by id, and maps a lost race to 409", async () => {
+    const missing = setup({ change: null });
+    await expect(missing.c.approve("x", {} as any, approver, {})).rejects.toThrow("Not Found");
+    expect(missing.db.changeRequest.findUnique).toHaveBeenCalledWith({ where: { id: "x" } });
+    const raced = setup({ pending: { id: "ap1" }, approvals: [{ status: "APPROVED" }] });
+    raced.tx.changeRequest.update.mockRejectedValueOnce({ code: "P2025" });
+    await expect(raced.c.approve("ch1", {} as any, approver, {})).rejects.toThrow("modified concurrently");
+  });
 });
 
 describe("ChangesService CRUD", () => {
   function setupCrud(over: any = {}) {
     const db: any = {
+      changeApproval: { createMany: jest.fn(async () => ({})) },
       changeRequest: {
         findMany: jest.fn(async () => [{ id: "ch1" }]),
         count: jest.fn(async () => 1),
         findUnique: jest.fn(async () => ({ id: "ch1", version: 3 })),
+        create: jest.fn(async ({ data }: any) => ({ id: "ch1", ...data })),
         update: jest.fn(async ({ where, data }: any) => ({ id: where.id, ...data })),
         delete: jest.fn(async () => ({})),
         ...over,
@@ -122,11 +157,26 @@ describe("ChangesService CRUD", () => {
     expect(out.meta).toMatchObject({ total: 1, page: 2, limit: 5 });
     await c.list({ status: "DRAFT" });
     expect(db.changeRequest.findMany.mock.calls[1][0].where).toEqual({ status: "DRAFT" });
+    await c.list({});
+    expect(db.changeRequest.findMany.mock.calls[2][0].where).toEqual({}); // no undefined status key
   });
 
-  it("get throws 404 for a missing change", async () => {
-    const { c } = setupCrud({ findUnique: jest.fn(async () => null) });
-    await expect(c.get("nope")).rejects.toThrow("Not Found");
+  it("get throws 404 for a missing change and loads by id with relations", async () => {
+    const { c, db } = setupCrud();
+    await expect(c.get("ch1")).resolves.toMatchObject({ id: "ch1" });
+    expect(db.changeRequest.findUnique).toHaveBeenCalledWith({ where: { id: "ch1" }, include: expect.any(Object) });
+    const missing = setupCrud({ findUnique: jest.fn(async () => null) });
+    await expect(missing.c.get("nope")).rejects.toThrow("Not Found");
+  });
+
+  it("create defaults category/risk to STANDARD/LOW, converts dates and stays DRAFT without approvers", async () => {
+    const { c, db } = setupCrud();
+    await c.create({ title: "t", description: "d", plannedStart: "2026-01-01T00:00:00Z" } as any, requester, {});
+    const data = db.changeRequest.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({ category: "STANDARD", risk: "LOW", status: "DRAFT", requesterId });
+    expect(data.plannedStart).toBeInstanceOf(Date);
+    expect(data.plannedEnd).toBeNull();
+    expect(db.changeApproval.createMany).not.toHaveBeenCalled();
   });
 
   it("update is allowlisted, converts dates, and bumps the version", async () => {
@@ -138,6 +188,9 @@ describe("ChangesService CRUD", () => {
     expect(arg.data.plannedStart).toBeInstanceOf(Date);
     expect(arg.data.evil).toBeUndefined();
     expect(arg.data.version).toEqual({ increment: 1 });
+    // Every allowlisted field is copied, and both date fields are converted.
+    await c.update("ch1", { title: "t2", description: "d", category: "NORMAL", risk: "HIGH", justification: "j", implementationPlan: "ip", rollbackPlan: "rp", status: "SCHEDULED", plannedStart: "2026-02-01T00:00:00Z", plannedEnd: "2026-02-02T00:00:00Z" } as any);
+    expect(db.changeRequest.update.mock.calls[1][0].data).toMatchObject({ title: "t2", description: "d", category: "NORMAL", risk: "HIGH", justification: "j", implementationPlan: "ip", rollbackPlan: "rp", status: "SCHEDULED", plannedStart: expect.any(Date), plannedEnd: expect.any(Date) });
   });
 
   it("update 404s on a missing change and maps a lost race to 409", async () => {
