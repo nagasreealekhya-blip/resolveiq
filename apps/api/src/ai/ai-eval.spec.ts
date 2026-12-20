@@ -1,6 +1,6 @@
 import { heuristicClassify } from "./ai.service";
 import { EVAL_DATASET, EvalCase } from "./ai-eval.dataset";
-import { evaluatePredictions } from "./ai-eval";
+import { evaluatePredictions, splitDataset } from "./ai-eval";
 
 /**
  * Measured AI quality instead of unverified claims.
@@ -9,8 +9,8 @@ import { evaluatePredictions } from "./ai-eval";
  * because it needs a reachable provider. Floors sit below the measured baseline so a
  * regression fails while normal rule variation does not.
  *
- * Measured baseline (2026-12-18, 304 cases): category 70.1%, macro F1 71.5%,
- * exact priority 45.1%, priority within one level 91.8%, severe recall 65.4%.
+ * Measured baseline (re-measured 2026-12-20, 304 cases): category 70.1%, macro F1 71.5%,
+ * exact priority 62.8%, priority within one level 97.7%, severe recall 75.9%.
  */
 export const CATEGORY_FLOOR = 0.65;
 export const MACRO_F1_FLOOR = 0.65;
@@ -85,5 +85,33 @@ describe("evaluation engine metric math", () => {
     const r = evaluatePredictions(tagged, t => ({ category: t === "z" ? "Access" : "Email", priority: "LOW" }));
     expect(r.bySubcategory.Outlook).toEqual({ n: 2, categoryAccuracy: 1 });
     expect(r.bySubcategory.Mobile).toEqual({ n: 1, categoryAccuracy: 0 });
+  });
+});
+
+describe("held-out dev/test split", () => {
+  it("is deterministic, order-independent, disjoint and complete", () => {
+    const a = splitDataset(EVAL_DATASET);
+    const b = splitDataset([...EVAL_DATASET].reverse());
+    expect(a.dev.map(c => c.text).sort()).toEqual(b.dev.map(c => c.text).sort());
+    expect(a.test.map(c => c.text).sort()).toEqual(b.test.map(c => c.text).sort());
+    expect(a.dev.length + a.test.length).toBe(EVAL_DATASET.length);
+    const overlap = new Set(a.dev.map(c => c.text)).size + new Set(a.test.map(c => c.text)).size;
+    expect(overlap).toBe(EVAL_DATASET.length); // disjoint halves: no case appears in both
+  });
+  it("keeps the requested ratio and gives both halves enough support to be meaningful", () => {
+    const { dev, test } = splitDataset(EVAL_DATASET, 0.4);
+    expect(test.length / EVAL_DATASET.length).toBeGreaterThan(0.3);
+    expect(test.length / EVAL_DATASET.length).toBeLessThan(0.5);
+    for (const half of [dev, test]) {
+      expect(half.length).toBeGreaterThanOrEqual(50);
+      for (const cat of ["Network", "Software", "Hardware", "Access", "Email", "Security"]) {
+        expect(half.filter(c => c.category === cat).length).toBeGreaterThan(0);
+      }
+    }
+  });
+  it("clamps a nonsensical ratio instead of producing an empty half", () => {
+    const { dev, test } = splitDataset(EVAL_DATASET, 5);
+    expect(test.length).toBeGreaterThan(0);
+    expect(dev.length).toBeGreaterThan(0);
   });
 });

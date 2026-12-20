@@ -10,6 +10,7 @@ function setup(over: any = {}) {
   const db: any = {
     sLAPolicy: {
       findMany: jest.fn(async () => [{ id: "pol1" }]),
+      count: jest.fn(async () => 1),
       create: jest.fn(async ({ data }: any) => ({ id: "pol1", ...data })),
       update: jest.fn(async ({ data }: any) => ({ id: "pol1", ...data })),
       delete: jest.fn(async () => ({})),
@@ -25,6 +26,7 @@ function setup(over: any = {}) {
     },
     holiday: {
       findMany: jest.fn(async () => []),
+      count: jest.fn(async () => 1),
       create: jest.fn(async ({ data }: any) => ({ id: "h1", ...data })),
       update: jest.fn(async ({ data }: any) => ({ id: "h1", ...data })),
       delete: jest.fn(async () => ({})),
@@ -92,5 +94,35 @@ describe("SlaService holidays + recalc", () => {
     const data = db.incident.update.mock.calls[0][0].data;
     expect(data.responseDueAt.getTime()).toBe(created.getTime() + 60 * 60000);
     expect(data.resolutionDueAt.getTime()).toBe(created.getTime() + 480 * 60000);
+  });
+  it("recalc maps a lost optimistic-concurrency race to 409", async () => {
+    const { svc } = setup({ incident: { findUnique: jest.fn(async () => ({ id: "i", slaPolicyId: "pol1", createdAt: new Date() })), update: jest.fn(async () => { throw { code: "P2025" }; }) } });
+    await expect(svc.recalc("i")).rejects.toThrow("modified concurrently");
+  });
+});
+
+describe("SlaService listings and holiday writes", () => {
+  it("policies and holidays are paginated", async () => {
+    const { svc, db } = setup();
+    const pol: any = await svc.policies({ page: "2", limit: "5" });
+    expect(db.sLAPolicy.findMany.mock.calls[0][0]).toMatchObject({ skip: 5, take: 5, orderBy: { createdAt: "asc" } });
+    expect(pol.meta).toMatchObject({ total: 1, page: 2, limit: 5 });
+    const hol: any = await svc.holidays({});
+    expect(db.holiday.findMany.mock.calls[0][0]).toMatchObject({ skip: 0, take: 20, orderBy: { date: "asc" } });
+    expect(hol.meta.total).toBe(1);
+  });
+  it("deletePolicy and deleteHoliday delete by id", async () => {
+    const { svc, db } = setup();
+    await expect(svc.deletePolicy("pol1")).resolves.toEqual({ success: true });
+    expect(db.sLAPolicy.delete).toHaveBeenCalledWith({ where: { id: "pol1" } });
+    await expect(svc.deleteHoliday("h1")).resolves.toEqual({ success: true });
+    expect(db.holiday.delete).toHaveBeenCalledWith({ where: { id: "h1" } });
+  });
+  it("updateHoliday converts the date only when supplied", async () => {
+    const { svc, db } = setup();
+    await svc.updateHoliday("h1", { date: "2026-12-25", name: "Xmas", region: "IN" } as any);
+    expect(db.holiday.update.mock.calls[0][0].data.date).toBeInstanceOf(Date);
+    await svc.updateHoliday("h1", { name: "Xmas 2" } as any);
+    expect(db.holiday.update.mock.calls[1][0].data).toEqual({ name: "Xmas 2", region: undefined });
   });
 });

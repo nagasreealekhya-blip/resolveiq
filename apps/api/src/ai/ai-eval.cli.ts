@@ -12,7 +12,7 @@ import { createHash } from "crypto";
 import { mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
 import { EVAL_DATASET } from "./ai-eval.dataset";
-import { evaluatePredictions, EvalReport, Prediction } from "./ai-eval";
+import { evaluatePredictions, EvalReport, Prediction, splitDataset } from "./ai-eval";
 import { classifyPrompt, heuristicClassify, ollamaChat, parseClassification } from "./ai.service";
 
 const ROOT = join(__dirname, "..", "..", "..", "..");
@@ -67,6 +67,11 @@ async function providerComparison(sampleSize: number) {
 
 async function main() {
   const heuristic = evaluatePredictions(EVAL_DATASET, heuristicPredict);
+  // Held-out methodology: the split is deterministic and hash-keyed, so tuning on
+  // dev and quoting test is honest across runs and dataset growth.
+  const { dev, test } = splitDataset(EVAL_DATASET);
+  const devReport = evaluatePredictions(dev, heuristicPredict);
+  const testReport = evaluatePredictions(test, heuristicPredict);
   const datasetHash = createHash("sha256").update(JSON.stringify(EVAL_DATASET)).digest("hex").slice(0, 16);
   const model = process.env.OLLAMA_MODEL || "qwen3.5:9b";
 
@@ -108,9 +113,20 @@ async function main() {
     `| Severe recall (CRITICAL/HIGH kept severe) | ${pct(heuristic.severeRecall)} |`,
     `| Avg classify latency | ${heuristic.avgLatencyMs} ms |`,
     "",
-    "### Category per-class metrics",
-    classTable(heuristic.category),
+    "### Held-out methodology (dev/test split)",
+    `The dataset is split deterministically by a hash of each report text (40% test): tune on **dev** only, then quote **test**. Same cases always land in the same half.`,
     "",
+    "| Metric | Dev (tuning) | Test (held out) |",
+    "|---|---|---|",
+    `| Cases | ${devReport.n} | ${testReport.n} |`,
+    `| Category accuracy | ${pct(devReport.category.accuracy)} | ${pct(testReport.category.accuracy)} |`,
+    `| Category macro F1 | ${pct(devReport.category.macroF1)} | ${pct(testReport.category.macroF1)} |`,
+    `| Priority accuracy (exact) | ${pct(devReport.priority.accuracy)} | ${pct(testReport.priority.accuracy)} |`,
+    `| Priority within one level | ${pct(devReport.priorityWithinOneLevel)} | ${pct(testReport.priorityWithinOneLevel)} |`,
+    `| Severe recall | ${pct(devReport.severeRecall)} | ${pct(testReport.severeRecall)} |`,
+    "",
+    "### Category per-class metrics",
+    classTable(heuristic.category),    "",
     "### Category confusion matrix",
     confusionTable(heuristic.category),
     "",
@@ -159,8 +175,9 @@ async function main() {
 
   mkdirSync(OUT_DIR, { recursive: true });
   writeFileSync(join(OUT_DIR, "ai-eval-report.md"), md);
-  writeFileSync(join(OUT_DIR, "ai-eval-results.json"), JSON.stringify({ datasetHash, n: EVAL_DATASET.length, heuristic, comparison }, null, 2) + "\n");
+  writeFileSync(join(OUT_DIR, "ai-eval-results.json"), JSON.stringify({ datasetHash, n: EVAL_DATASET.length, heuristic, dev: devReport, test: testReport, comparison }, null, 2) + "\n");
   console.log(`AI eval: ${EVAL_DATASET.length} cases · category ${pct(heuristic.category.accuracy)} · macroF1 ${pct(heuristic.category.macroF1)} · priority ${pct(heuristic.priority.accuracy)} · severe recall ${pct(heuristic.severeRecall)}`);
+  console.log(`Held out: test n=${testReport.n} · category ${pct(testReport.category.accuracy)} · macroF1 ${pct(testReport.category.macroF1)} · priority ${pct(testReport.priority.accuracy)}`);
   console.log(`Report written to docs/performance/ai-eval-report.md`);
 }
 

@@ -436,6 +436,15 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - **Gap found and fixed:** the per-app quick start never built `@resolveiq/shared`, so a fresh clone failed at runtime with `Cannot find module ...shared/dist/index.js` even though `tsc` had succeeded. README, PROJECT_GUIDE and installation.md now include the shared build step.
 - Cleanup: the scratch database was dropped and the worktree removed. This is a clean-clone run on this host, not a different physical machine.
 
+## Completion pass (2026-12-20, verified)
+- Baseline on branch `complete/final-pass` from clean `3997486`, recorded in `docs/verification/baseline-2026-12-20.md`: build OK, lint clean, unit 440 passed / 4 skipped, coverage 88.3/73.17/81.58/92.03, security-checks 22/22, Playwright 131 passed / 1 skipped across 3 browsers, smoke PASS, health 200.
+- Real-Postgres integration suite executed (not skipped) against scratch DB `resolveiq_integration` (7 migrations deployed): 4/4 PASS - concurrency winner + P2025, stale-version rejection, transaction rollback, idempotency-key race.
+- Coverage gaps closed: `notifications.service.ts` 40.9% -> 100%, `service-requests.service.ts` 58.3% -> 100%, `changes.service.ts` 65.8% -> 96.2%, `sla.service.ts` 75.5% -> 98.1%, `email.service.ts` branches 47.8% -> 91.3%. Global coverage 88.3/73.17/81.58/92.03 -> **91.66/78.74/85.07/95.07** (485 tests passed, 4 opt-in skipped; thresholds 86/69/70/91, exit 0).
+- Architecture: the documented "remaining inline-logic controllers" debt is resolved - `grep this.db this.prisma` across all controllers returns nothing (each module is controller -> service; `architecture.spec.ts` ledger empty).
+- AI methodology: `splitDataset` (deterministic, hash-keyed, order-independent) added to `ai-eval.ts`; the report now also quotes a held-out test half (n=118: category 69.5%, macro F1 69.7%, exact priority 60.2%) so future heuristic tuning is measured on dev only. 9/9 eval tests.
+- Frontend: the web API client sends an `Idempotency-Key` on POSTs (one key per call, reused by the internal 401-refresh replay; non-opt-in routes ignore it), and approve/reject buttons disable while a decision is in flight (SR list, changes, manager approvals).
+- Docker: engine unavailable on this host (Docker Desktop not installed) - stack not run; `docker compose config` validates with the required envs. Recorded honestly, not claimed as verified.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
