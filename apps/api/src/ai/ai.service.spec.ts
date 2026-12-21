@@ -124,8 +124,12 @@ describe("AiService domain helpers", () => {
     // Mirror the real query: the excluded incident never comes back from the database.
     const { svc, db } = setup({ incident: { findMany: jest.fn(async ({ where }: any) => rows.filter(r => r.id !== where?.id?.not)) } });
     const out: any = await svc.similar("VPN network disconnect", "i1");
-    expect(out.map((x: any) => x.id)).toEqual(["i3"]);
+    expect(out.data.map((x: any) => x.id)).toEqual(["i3"]);
     expect(db.incident.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ id: { not: "i1" } }) }));
+    // Empty result: meta must stay numeric (limit 0 made totalPages NaN -> null in JSON).
+    const empty: any = await svc.similar("zzz qqq", "i1");
+    expect(empty.data).toEqual([]);
+    expect(empty.meta).toEqual({ total: 0, page: 1, limit: 1, totalPages: 0 });
   });
   it("route maps the category to a matching team and the least-loaded agent", async () => {
     const { svc } = setup({

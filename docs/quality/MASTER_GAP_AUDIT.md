@@ -80,8 +80,8 @@ Classification: **VERIFIED** / **PARTIALLY VERIFIED** / **NOT IMPLEMENTED** / **
 
 - **Existing implementation:** versioned `/api/v1`, OpenAPI artifact drift-checked in CI (104 paths), Swagger, consistent `{data,meta}` envelope and error shape, web consumer contract check, deprecation policy.
 - **Verified evidence:** `docs/openapi.json` regenerated cleanly, `scripts/web-contract.mjs` PASS (69 paths used, 0 undocumented), DTO specs.
-- **Missing functionality:** runtime response-schema contract tests for every path; backward-compatibility automation; versioning/deprecation *tests*; a CHANGELOG distinct from release notes; consumer-driven contracts with examples.
-- **Known defects and risks:** the existing contract check only matches paths, so a removed response field would not be caught; `web-contract` uses dynamic segments as wildcards.
+- **Missing functionality:** runtime response-schema contract tests for every path (the new `scripts/api-contract.mjs` now verifies auth on all operations and live GET payloads, but the artifact declares no response schemas, so schema validation is still impossible); backward-compatibility automation; versioning/deprecation *tests*; a CHANGELOG distinct from release notes; consumer-driven contracts with examples.
+- **Known defects and risks:** the existing contract check only matches paths, so a removed response field would not be caught; `web-contract` uses dynamic segments as wildcards. Fixed 2026-12-21: three GETs returned bare arrays (history, fulltext, AI similar) and an empty list produced `totalPages: null`.
 - **Files requiring changes:** `scripts/web-contract.mjs`, new `scripts/api-contract.mjs`, `apps/api/src/openapi.ts`, `docs/api-documentation.md`, `docs/CHANGELOG.md`.
 - **Dependencies:** a running API + seeded DB (available).
 - **Recommended implementation:** generate requests for each path, validate responses against the OpenAPI schemas, run in CI; snapshot the schema and diff for backward compatibility.

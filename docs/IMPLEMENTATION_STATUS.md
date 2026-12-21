@@ -633,6 +633,13 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - `docs/architecture.md` corrected: it claimed feature modules never depend on each other's providers, which was false. It now states the actual rule, lists the reviewed edges, documents the module template and ownership model, and records the no-cycle rule.
 - Verified: API build OK; architecture spec **8/8**; full suite **586 passed / 7 skipped** (the 7 are opt-in DB tests), exit 0.
 
+## Runtime API contract (2026-12-21, verified)
+- New `scripts/api-contract.mjs`, wired into CI's e2e job. It reads `docs/openapi.json` and checks the running API against it: **138/138** documented protected operations answer **401** unauthenticated (the 10 public ones are an explicit list mirroring `@Public()`), and **58/58** documented GET operations answer 2xx for an admin with a JSON payload (path ids resolved from real seeded rows). It also enforces the envelope policy: no bare arrays, and any `{data:[...]}` response must carry numeric `meta{total,page,limit,totalPages}`. The SSE stream is checked headers-only (`200 text/event-stream`) because it never ends, and every request has a 20 s abort.
+- **The contract test found three real violations** of the project's own envelope policy: `GET /incidents/:id/history`, `GET /knowledge-base/search/fulltext` and `GET /ai/similar` returned bare arrays. All three now return the envelope (web consumer updated for `/ai/similar`), and a second real bug surfaced while fixing them: `paged(..., 0)` produced `totalPages: NaN` -> `null` for an empty list; both call sites now use `Math.max(1, rows.length)` with regression tests.
+- **Honest limit:** the OpenAPI artifact declares **0 response schemas across 148 operations**, so response-schema validation is not possible yet (the script reports this instead of pretending). Annotating response DTOs is recorded as the next API task.
+- Two GETs are skipped with a reason (no seeded attachment / no workflow rule exists): the script never invents a fixture.
+- Verified: API build OK; affected specs **63/63**; `API CONTRACT PASS` against the running seeded API.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

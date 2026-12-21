@@ -115,6 +115,8 @@ jobs:
         run: npx wait-on http://localhost:4000/api/v1/health http://localhost:3000/login --timeout 120000 || { cat "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/web.log"; exit 1; }
       - run: node scripts/security-checks.mjs
       - run: node scripts/permission-matrix.mjs
+      # Runtime contract: every documented operation exists and requires auth; every GET answers validly.
+      - run: node scripts/api-contract.mjs
       # Install every browser in the Playwright project matrix (chromium, firefox, webkit).
       - run: pnpm --filter @apps/web exec playwright install --with-deps chromium firefox webkit
       - run: pnpm --filter @apps/web exec playwright test --config ../../playwright.config.ts

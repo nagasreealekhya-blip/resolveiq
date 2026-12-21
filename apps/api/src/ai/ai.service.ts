@@ -182,7 +182,7 @@ export function llmChat(prompt:string):Promise<string|null>{
     const rows=await this.db.incident.findMany({where:{deletedAt:null,...(incidentId?{id:{not:incidentId}}:{})},orderBy:{createdAt:"desc"},take:100});
     const scored=rows.map(r=>{ const rt=(r.title+" "+r.description).toLowerCase(); const s=words.filter(w=>rt.includes(w)).length; return {id:r.id,title:r.title,status:r.status,priority:r.priority,score:words.length?s/words.length:0}; })
       .filter(x=>x.score>0.15).sort((a,b)=>b.score-a.score).slice(0,5);
-    return scored;
+    return paged(scored, scored.length, 1, Math.max(1, scored.length));
   }
   async route(text:string){
     const c=heuristicClassify(text);

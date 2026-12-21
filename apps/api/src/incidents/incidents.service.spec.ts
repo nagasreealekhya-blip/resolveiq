@@ -116,8 +116,14 @@ describe("read paths: get / related / history", () => {
     expect(out.meta).toMatchObject({ total: 1, page: 1, limit: 5 });
   });
   it("history requires access and returns rows", async () => {
-    const { svc } = setup();
-    await expect(svc.getHistory("inc1", manager)).resolves.toEqual([{ id: "h1" }]);
+    const { svc, db } = setup();
+    const out: any = await svc.getHistory("inc1", manager);
+    expect(out.data).toEqual([{ id: "h1" }]);
+    expect(out.meta).toMatchObject({ total: 1, page: 1, limit: 1 });
+    // An incident with no history still gets a numeric envelope (never totalPages null).
+    db.incidentHistory.findMany.mockResolvedValueOnce([]);
+    const empty: any = await svc.getHistory("inc1", manager);
+    expect(empty.meta).toEqual({ total: 0, page: 1, limit: 1, totalPages: 0 });
   });
 });
 

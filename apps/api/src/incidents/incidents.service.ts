@@ -192,7 +192,8 @@ export class IncidentsService {
 
   async getHistory(id: string, u: JwtUser) {
     await assertAccess(this.db, u, id);
-    return this.db.incidentHistory.findMany({ where: { incidentId: id }, include: { actor: { select: { id: true, firstName: true, lastName: true } } }, orderBy: { createdAt: "desc" } });
+    const data = await this.db.incidentHistory.findMany({ where: { incidentId: id }, include: { actor: { select: { id: true, firstName: true, lastName: true } } }, orderBy: { createdAt: "desc" } });
+    return paged(data, data.length, 1, Math.max(1, data.length));
   }
 
   /**

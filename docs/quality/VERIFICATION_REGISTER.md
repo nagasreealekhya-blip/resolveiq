@@ -39,7 +39,7 @@ code. External reviews are recorded as pending until actually completed.
 | T13 | Version-conflict probe | VERIFIED | stale replay -> 409, row unchanged | 2026-12-20 |
 | T14 | Idempotency probe | VERIFIED | replay same id, different payload 409 | 2026-12-20 |
 | T15 | Web consumer contract (paths) | VERIFIED | 69 paths, 0 undocumented | 2026-12-20 |
-| T16 | Runtime response contracts for all OpenAPI paths | NOT IMPLEMENTED | - | - |
+| T16 | Runtime response contracts for all OpenAPI paths | PARTIALLY VERIFIED | `scripts/api-contract.mjs`: 138/138 auth, 58/58 GETs; 0/148 response schemas declared | 2026-12-21 |
 
 ## Architecture and backend
 

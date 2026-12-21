@@ -81,7 +81,7 @@ Scores are self-assessments unless a document in the register says otherwise. Ex
 |---|---|---|---|
 | 1 | Module-specific frontend architecture + second-consumer extension proof | 1 | TODO |
 | 2 | Transactional audit coverage for all workflow mutations | 1 | DONE (2026-12-21: audit in the mutation tx; unit + real-PG rollback/race tests) |
-| 3 | Runtime response-contract tests for all OpenAPI paths | 1 | TODO |
+| 3 | Runtime response-contract tests for all OpenAPI paths | 1 | PARTIAL (2026-12-21: auth + GET runtime contract in CI; response schemas still absent) |
 | 4 | Connection-pool, Redis failure and recovery testing | 1 | TODO |
 | 5 | Remove conflicting reports, automate evidence generation | 1 | TODO |
 | 6 | WCAG 2.2 AA + manual NVDA audit | 2 | TODO |

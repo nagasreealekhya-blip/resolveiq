@@ -65,7 +65,7 @@ export default function IncidentDetail({id}:any){
             <Button variant="secondary" onClick={async()=>setAi(await run(()=>post("/ai/classify",{text:inc.title+" "+inc.description,incidentId:id}),"Classified"))}>Classify</Button>
             <Button variant="secondary" onClick={async()=>setAi(await run(()=>post("/ai/recommendations",{text:inc.title+" "+inc.description,incidentId:id}),"Recommendations ready"))}>Troubleshooting steps</Button>
             <Button variant="secondary" onClick={async()=>setAi(await run(()=>post("/ai/summarize",{incidentId:id}),"Summarized"))}>Summarize</Button>
-            <Button variant="secondary" onClick={async()=>setAi({similar:await run(()=>api(`/ai/similar?text=${encodeURIComponent(inc.title+" "+inc.description)}&incidentId=${id}`),"Similar loaded")})}>Similar incidents</Button>
+            <Button variant="secondary" onClick={async()=>setAi({similar:(await run(()=>api(`/ai/similar?text=${encodeURIComponent(inc.title+" "+inc.description)}&incidentId=${id}`),"Similar loaded")).data})}>Similar incidents</Button>
             <Button variant="secondary" onClick={async()=>setAi(await run(()=>post("/ai/route",{text:inc.description}),"Routing suggestion"))}>Suggest routing</Button>
           </div>
           {ai&&<div className="text-sm bg-indigo-50 dark:bg-indigo-950 rounded p-3 whitespace-pre-wrap">{JSON.stringify(ai,null,2)?.slice(0,3000)}{(ai.predictionId||ai.id)&&<div className="mt-2 flex gap-2"><Button onClick={()=>run(()=>patch(`/ai/predictions/${ai.id}/feedback`,{accept:true}),"Accepted")}>Accept prediction</Button><Button variant="secondary" onClick={()=>run(()=>patch(`/ai/predictions/${ai.id}/feedback`,{accept:false}),"Rejected")}>Reject</Button></div>}</div>}

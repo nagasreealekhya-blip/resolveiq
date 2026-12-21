@@ -108,8 +108,10 @@ describe("KbService create/update/fulltext", () => {
   });
   it("fulltext: empty query short-circuits; raw failure falls back to contains-search", async () => {
     const { svc, db } = setup();
-    await expect(svc.fulltext({})).resolves.toEqual([]);
-    await expect(svc.fulltext({ q: "vpn" })).resolves.toEqual([{ id: "kb1", title: "VPN" }]);
+    const empty: any = await svc.fulltext({});
+    expect(empty).toMatchObject({ data: [], meta: { total: 0, page: 1, limit: 20 } });
+    const out: any = await svc.fulltext({ q: "vpn" });
+    expect(out.data).toEqual([{ id: "kb1", title: "VPN" }]);
     const { svc: s2 } = setup({ $queryRaw: jest.fn(async () => { throw new Error("no tsvector"); }) });
     const fb: any = await s2.fulltext({ q: "vpn" });
     expect(fb.data).toHaveLength(1); // contains-search fallback via list()
