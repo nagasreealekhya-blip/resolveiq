@@ -48,8 +48,8 @@ code. External reviews are recorded as pending until actually completed.
 | A1 | No controller calls Prisma directly | VERIFIED | `architecture.spec.ts`, empty ledger | 2026-12-19 |
 | A2 | Services never import controllers | VERIFIED | `architecture.spec.ts` | 2026-12-19 |
 | A3 | Cross-zone imports are clean | VERIFIED | `boundary-check.mjs` (516 files) | 2026-12-20 |
-| A4 | No circular dependencies | NOT IMPLEMENTED | No cycle test | - |
-| A5 | Module template + ownership documented | NOT IMPLEMENTED | - | - |
+| A4 | No circular dependencies | VERIFIED | `architecture.spec.ts` cycle scan + detector self-test | 2026-12-21 |
+| A5 | Module template + ownership documented | PARTIALLY VERIFIED | `docs/architecture.md` template/ownership section | 2026-12-21 |
 | A6 | Second consumer of shared contracts | NOT IMPLEMENTED | - | - |
 | A7 | Incident update + history are atomic | VERIFIED | `incidents.service` tx tests | 2026-12-19 |
 | A8 | Lost updates prevented on core paths | VERIFIED | Version guard + probes | 2026-12-18 |

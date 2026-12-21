@@ -112,8 +112,22 @@ Incident lifecycle `OPEN → ASSIGNED → IN_PROGRESS → (PENDING) → RESOLVED
 - Full decision log: `docs/DECISIONS.md`. Known debt: `docs/audit/TECHNICAL_DEBT.md`.
 
 ## Layering and dependency rules (enforced)
-- `apps/api/src` is organized by feature module (`auth`, `incidents`, `ops`, `users`, `domain`, `misc`, `ai`, `analytics`, `mfa`) plus `common/` (global providers: Prisma, audit, notifications, metrics, tracing, shared state).
+- `apps/api/src` is organized by feature module (`auth`, `incidents`, `ops`, `users`, `domain`, `misc`, `ai`, `analytics`, `mfa`, `workflows`) plus `common/` (global providers: Prisma, audit, notifications, metrics, tracing, shared state).
 - Direction: controller ? service ? Prisma. Services never import controllers, `common/` never imports a feature module, and only `*.module.ts` files wire controllers. These rules are enforced by `apps/api/src/architecture.spec.ts` (fails the suite on a violation) and explained in `docs/adr/0006-service-layer.md`.
 - `packages/shared` holds cross-app contracts and has no dependency on either app.
 - The web app talks to the API exclusively through the documented HTTP contract (`docs/openapi.json`); `scripts/web-contract.mjs` fails if a web call site uses an undocumented path.
-- Module graph: `AppModule` ? feature modules ? `CommonModule` (global) ? `PrismaService`. Feature modules do not depend on each other's providers; they share only what `CommonModule` exports.
+- Module graph: `AppModule` ? feature modules ? `CommonModule` (global) ? `PrismaService`.
+- **Feature-to-feature module imports are allow-listed, not forbidden.** The current reviewed edges are `incidents -> workflows` (incident hooks dispatch automation) and `auth -> mfa` (login challenge, step-up). A new edge fails `architecture.spec.ts` until it is added to the ledger with a reason. Feature modules never import another module's controller.
+- **No circular imports.** `architecture.spec.ts` builds the relative-import graph of the API sources and fails on any cycle, so module wiring order can never become load-bearing.
+
+## Module template (what a new domain looks like)
+
+```
+apps/api/src/<domain>/
+  <domain>.module.ts        # wiring only: controllers + providers (+ reviewed module imports)
+  <domain>.controller.ts    # HTTP mapping only: no Prisma, no business rules
+  <domain>.service.ts       # business rules, authorization checks, transactions, audit
+  <domain>.service.spec.ts  # behaviour tests at the service boundary
+```
+
+Ownership: the module owner is the team that owns its service. Cross-domain reads go through an exported service (never a controller or another module's Prisma access), and shared infrastructure is provided by the global `CommonModule`. Tests that need a controller's permission metadata stay in a small controller spec; everything behavioural lives in the service spec.

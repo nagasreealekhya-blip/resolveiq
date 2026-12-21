@@ -627,6 +627,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Real-Postgres integration tests (`integration-db.spec.ts`, run against `resolveiq_integration`, 7/7): atomic commit of row+history+audit; a late FK failure rolls **everything** back (version and priority unchanged, no history/audit rows); two concurrent dispatches never lose a write (version delta and row counts equal the succeeded runs).
 - Verified: API build OK; full suite **583 passed / 7 skipped** (the 7 skips are the opt-in DB tests), exit 0.
 
+## Architecture fitness: cycle detection + module ledger (2026-12-21, verified)
+- `architecture.spec.ts` now builds the relative-import graph of the API sources and fails on **any import cycle**; a self-test injects a synthetic `a -> b -> c -> a` graph to prove the detector can fail.
+- Feature-to-feature Nest module imports are now an explicit **allow-listed ledger** instead of an undocumented reality. The audit found two: `incidents -> workflows` (automation hooks) and `auth -> mfa` (login challenge/step-up) - the second was not documented anywhere.
+- `docs/architecture.md` corrected: it claimed feature modules never depend on each other's providers, which was false. It now states the actual rule, lists the reviewed edges, documents the module template and ownership model, and records the no-cycle rule.
+- Verified: API build OK; architecture spec **8/8**; full suite **586 passed / 7 skipped** (the 7 are opt-in DB tests), exit 0.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
