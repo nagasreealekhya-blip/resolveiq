@@ -35,6 +35,7 @@ function setup(over: any = {}) {
       updateMany: jest.fn(async () => ({ count: 1 })),
     },
     incidentHistory: { create: jest.fn(async ({ data }: any) => ({ id: "h1", ...data })) },
+    auditLog: { create: jest.fn(async ({ data }: any) => ({ id: "a1", ...data })) },
     knowledgeArticle: { findFirst: jest.fn(async () => ({ id: "kb1", title: "VPN fix" })) },
     ...over,
   };
@@ -86,6 +87,11 @@ describe("workflow execution", () => {
     // Version-guarded write, not a blind update: a concurrent edit can never be lost.
     expect(db.incident.updateMany).toHaveBeenCalledWith({ where: { id: "inc1", version: 3 }, data: { teamId: "t1", version: { increment: 1 } } });
     expect(db.incidentHistory.create).toHaveBeenCalledWith({ data: { incidentId: "inc1", actorId: "agent1", action: "WORKFLOW_TEAM_ASSIGNED", field: "teamId", oldValue: "", newValue: "t1" } });
+    // Audit is part of the same transaction, after the guarded write and the history row.
+    expect(db.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ actorId: "agent1", action: "WORKFLOW_INCIDENT_UPDATED", resource: "Incident", resourceId: "inc1", metadata: expect.objectContaining({ ruleId: "r1", workflowAction: "WORKFLOW_TEAM_ASSIGNED", field: "teamId" }) }) });
+    const order = (m: any) => m.mock.invocationCallOrder[0];
+    expect(order(db.incident.updateMany)).toBeLessThan(order(db.incidentHistory.create));
+    expect(order(db.incidentHistory.create)).toBeLessThan(order(db.auditLog.create));
     expect(db.workflowRun.update.mock.calls[0][0].data.status).toBe("SUCCEEDED");
     expect(audit.log).not.toHaveBeenCalled();
   });
@@ -108,6 +114,18 @@ describe("workflow execution", () => {
     expect(db.incident.updateMany).toHaveBeenCalledTimes(3);
     expect(db.incidentHistory.create).not.toHaveBeenCalled();
     expect(db.workflowRun.update.mock.calls[0][0].data.status).toBe("DEAD_LETTER");
+  });
+
+  it("rolls the mutation back and dead-letters when the audit write keeps failing", async () => {
+    const { svc, db } = setup();
+    db.auditLog.create.mockRejectedValue(new Error("audit down"));
+    const out = await svc.dispatch("incident.created", event());
+    expect(out.failed).toBe(1);
+    // The transaction rejects on every attempt, so the retry loop exhausts.
+    expect(db.incident.updateMany).toHaveBeenCalledTimes(3);
+    const updated = db.workflowRun.update.mock.calls[0][0].data;
+    expect(updated.status).toBe("DEAD_LETTER");
+    expect(updated.error).toContain("audit down");
   });
 
   it("does not create a run when conditions do not match", async () => {

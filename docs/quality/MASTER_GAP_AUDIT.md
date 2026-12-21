@@ -1,0 +1,202 @@
+# ResolveIQ - Master gap audit
+
+Date: 2026-12-21. Audit only: no code, schema, dependency, CI or deployment change was made.
+Classification: **VERIFIED** / **PARTIALLY VERIFIED** / **NOT IMPLEMENTED** / **NOT TESTED** /
+**BLOCKED BY EXTERNAL RESOURCE**. Scores are self-assessments, not independent certification.
+
+---
+
+## 1. Architecture (self-score 9.0)
+
+- **Existing implementation:** pnpm monorepo (`apps/web`, `apps/api`, `packages/shared`); controller -> service in every module; global `CommonModule` for Prisma/audit/notifications; 10 ADRs in `docs/adr/`; shared contract package.
+- **Verified evidence:** `architecture.spec.ts` (services never import controllers, `common/` never imports a feature module, controller `this.db` ledger empty), `scripts/boundary-check.mjs` in CI (no web->API source, shared->app, E2E->API internals), ADR index, `docs/architecture.md`.
+- **Missing functionality:** standard module template; circular-dependency detection; a second real consumer of `packages/shared`; frontend module boundaries (pages/components are flat); documented module ownership.
+- **Known defects and risks:** frontend modularity is ad-hoc (many admin pages go through one generic `CrudPage`); extension points are documented but never exercised.
+- **Files requiring changes:** `apps/api/src/architecture.spec.ts`, `packages/shared/*`, `apps/web/components/*`, `apps/web/app/(app)/*`, `docs/architecture.md`, `docs/adr/`.
+- **Dependencies:** none (local).
+- **Recommended implementation:** publish the module template; add a cycle-detection fitness test; add a second consumer (e.g. the E2E/scripts layer importing shared types instead of duplicating shapes); document ownership in `architecture.md`.
+- **Automated tests required:** cycle detection, isolation matrix, second-consumer build.
+- **Manual verification required:** module-boundary review against the template.
+- **Acceptance criteria:** every domain follows one documented template; an injected cycle fails CI; every shared contract has more than one consumer.
+- **Classification:** core layering **VERIFIED**; extension/frontend modularity **PARTIALLY VERIFIED**; cycle detection **NOT IMPLEMENTED**.
+
+## 2. Backend (9.2)
+
+- **Existing implementation:** DTO validation (`forbidNonWhitelisted`), RBAC guard, optimistic concurrency (`version` + 409), idempotency keys, transactional incident writes + history, workflow executor with retries/dead-letter, retention sweeps, SLA advisory lock.
+- **Verified evidence:** 582 unit tests / 4 skipped (2026-12-21, coverage thresholds met), real-Postgres concurrency/rollback tests, version/idempotency probes, security checks 22/22, permission matrix, workflow suite 19/19.
+- **Missing functionality:** audit entry for workflow-driven incident mutations (history is written; `AuditService` is not); automated transactional-consistency assertions across all services; tests for partial failure across external boundaries beyond email.
+- **Known defects and risks:** workflow actions rely on history, not audit, for traceability; retry semantics of a version conflict are tested at unit level only (not against real Postgres).
+- **Files requiring changes:** `apps/api/src/workflows/workflows.service.ts`, `workflows.service.spec.ts`, `common/integration-db.spec.ts`, other `*.service.ts` with side effects.
+- **Dependencies:** none.
+- **Recommended implementation:** write an audit row inside the same transaction as the guarded workflow mutation; add real-Postgres workflow race tests; add an audit-coverage assertion per mutating endpoint.
+- **Automated tests required:** concurrent workflow actions, retry exhaustion, dead-letter replay, audit/history atomicity, rollback leaves no rows.
+- **Manual verification required:** review of every mutating endpoint for authorization + audit.
+- **Acceptance criteria:** no untracked business mutation, no inconsistent history after a transaction failure, every sensitive operation audited.
+- **Classification:** **PARTIALLY VERIFIED** (workflow audit coverage).
+
+## 3. Frontend & UX (8.0)
+
+- **Existing implementation:** 45 pages, design-system primitives (`ui.tsx`), command palette, dark mode, skeletons/empty/error+retry, focus-trapped dialogs, responsive layouts, SSE notifications with polling fallback.
+- **Verified evidence:** axe-clean scans on ~26 routes (3 browsers for the original set), keyboard-only specs, dialog focus tests, 375/768/1280 overflow checks, visual baselines (opt-in), web build + lint clean.
+- **Missing functionality:** full WCAG 2.2 AA audit; manual NVDA review; reduced-motion, zoom, high-contrast testing; bespoke forms for workflows still served by `CrudPage`.
+- **Known defects and risks:** axe cannot judge focus order or announcement quality; a11y regressions are possible in new pages; SSE is in-process only (multi-instance needs pub/sub).
+- **Files requiring changes:** `apps/web/components/ui.tsx`, `CrudPage.tsx`, `apps/web/app/(app)/admin/*`, `tests/e2e/a11y.spec.ts`, `docs/ACCESSIBILITY.md`.
+- **Dependencies:** design decisions from milestone S1.1.
+- **Recommended implementation:** A11Y audit -> fix critical/serious -> NVDA script -> regression spec; convert high-traffic admin pages to bespoke forms.
+- **Automated tests required:** axe per route, keyboard flows, reduced-motion/zoom checks where automatable.
+- **Manual verification required:** NVDA on Windows, keyboard-only walkthrough of every core workflow, 200% zoom, high contrast, reduced motion.
+- **Acceptance criteria:** zero critical/serious defects; every core workflow operable without a mouse; manual audit recorded.
+- **Classification:** automated a11y **VERIFIED**; manual audit **NOT TESTED**.
+
+## 4. Database (8.8)
+
+- **Existing implementation:** Prisma schema (40+ models), 9 migrations, rollback drill, automated restore verification, retention policy, justified indexes, advisory-locked SLA sweep, shared-state Redis abstraction.
+- **Verified evidence:** `rollback-drill.mjs` PASS (40 tables / 7 migrations -> 0 -> 40 / 7), `restore-verify.mjs` 15/15 tables identical, 100k-row EXPLAIN review + aggregation rewrite, Redis outage/recovery unit tests, multi-instance check.
+- **Missing functionality:** pool sizing based on measurements; connection-exhaustion test; Redis *failover* (needs a second host); backup retention policy; point-in-time recovery; migration compatibility tests; documented RTO/RPO.
+- **Known defects and risks:** default pool was exercised but never tuned; backup files have no retention/verification schedule.
+- **Files requiring changes:** `apps/api/src/prisma.service.ts`, `scripts/backup-db.mjs`, `scripts/restore-verify.mjs`, `docs/deployment.md`, `docs/retention.md`.
+- **Dependencies:** staging host for PITR/failover (S3.3).
+- **Recommended implementation:** measure pool saturation under the load ladder, set pool size, add exhaustion test; document RTO/RPO; schedule and rotate backups.
+- **Automated tests required:** connection exhaustion, Redis restart, restore-verify in CI (scratch DB).
+- **Manual verification required:** failover with a second host.
+- **Acceptance criteria:** measured recovery from DB, cache and connection failures with no unexplained data loss.
+- **Classification:** backup/restore/indexes **VERIFIED**; pool tuning, PITR, failover **NOT TESTED**; Redis failover **BLOCKED BY EXTERNAL RESOURCE**.
+
+## 5. Security (8.5)
+
+- **Existing implementation:** helmet, enforced CSP, cookie auth with rotating hashed refresh tokens, MFA + replay guard + step-up, account/IP throttling, RBAC, DTO validation, upload validation, audit trail, ZAP baseline, dependency audit, Dependabot, `SECURITY.md`, pen-test pack.
+- **Verified evidence:** security-checks 22/22, ZAP baseline (recorded in `docs/audit/SECURITY_VALIDATION.md`), `pnpm audit` 1 dev-only moderate, MFA bypass probes, IDOR/CSRF/SQLi probes.
+- **Missing functionality:** independent penetration test; edge/WAF rate limiting; SBOM; dependency provenance; secret scanning in CI; container image scanning exists (Trivy) but no signed images.
+- **Known defects and risks:** no independent review has ever been performed; ZAP baseline is not a pen test; production rate limiting is app-level only.
+- **Files requiring changes:** `.github/workflows/ci.yml`, `ops/` (edge config), `package.json`, `SECURITY.md`, `docs/security/PEN_TEST_PACK.md`.
+- **Dependencies:** external tester (S4.1), staging (S3.3).
+- **Recommended implementation:** add SBOM (e.g. `syft`/`pnpm licenses`), secret scanning, edge rate limit config; commission the test.
+- **Automated tests required:** security regression suite extended per finding; dependency/SBOM gates.
+- **Manual verification required:** independent pen test and retest.
+- **Acceptance criteria:** independent report with no unresolved critical/high findings.
+- **Classification:** implemented controls **VERIFIED**; independent verification **BLOCKED BY EXTERNAL RESOURCE**; edge limiting/SBOM **NOT IMPLEMENTED**.
+
+## 6. API & documentation (9.0)
+
+- **Existing implementation:** versioned `/api/v1`, OpenAPI artifact drift-checked in CI (104 paths), Swagger, consistent `{data,meta}` envelope and error shape, web consumer contract check, deprecation policy.
+- **Verified evidence:** `docs/openapi.json` regenerated cleanly, `scripts/web-contract.mjs` PASS (69 paths used, 0 undocumented), DTO specs.
+- **Missing functionality:** runtime response-schema contract tests for every path; backward-compatibility automation; versioning/deprecation *tests*; a CHANGELOG distinct from release notes; consumer-driven contracts with examples.
+- **Known defects and risks:** the existing contract check only matches paths, so a removed response field would not be caught; `web-contract` uses dynamic segments as wildcards.
+- **Files requiring changes:** `scripts/web-contract.mjs`, new `scripts/api-contract.mjs`, `apps/api/src/openapi.ts`, `docs/api-documentation.md`, `docs/CHANGELOG.md`.
+- **Dependencies:** a running API + seeded DB (available).
+- **Recommended implementation:** generate requests for each path, validate responses against the OpenAPI schemas, run in CI; snapshot the schema and diff for backward compatibility.
+- **Automated tests required:** per-path runtime contract, auth/authz matrix, deprecation window test.
+- **Manual verification required:** review of breaking-change policy against a real change.
+- **Acceptance criteria:** every documented endpoint has a verified runtime contract; API changes cannot silently break consumers.
+- **Classification:** documentation/drift **VERIFIED**; runtime contract **NOT IMPLEMENTED**.
+
+## 7. AI (8.0)
+
+- **Existing implementation:** heuristic classifier + priority severity rules, Ollama and OpenAI-compatible providers, Zod validation, heuristic fallback, injection defenses, KB grounding, accept/reject feedback, 304-case eval engine with deterministic dev/test split, benchmark harness, evaluation dashboard.
+- **Verified evidence:** category 82.2% overall / **73.7% held-out**, macro F1 82.3% / 73.1%, priority 67.4% / 61.0%, severe recall 83.5% / 76.0%; benchmark: no local model both usable and within 5 s; learned NB/centroid experiment failed held-out (66.1% vs 73.7%).
+- **Missing functionality:** separate validation split and duplicate/near-duplicate detection; calibration; confidence thresholds + human-review routing; OOD/ambiguous tests; hallucination rate; model versioning + regression gates; the proposed targets (>=90% held-out, macro F1 >=0.88, priority F1 >=0.85, severe recall >=95%) are **not met**.
+- **Known defects and risks:** the 304 cases are small and hand-curated; held-out gains are noisy; live generation is not viable on this CPU; priority quality is moderate.
+- **Files requiring changes:** `apps/api/src/ai/ai-eval.dataset.ts`, `ai-eval.ts`, `ai-learned.ts`, `ai.service.ts`, `ai-benchmark.ts`, `docs/performance/ai-eval-report.md`.
+- **Dependencies:** possibly faster inference hardware (external).
+- **Recommended implementation:** expand the dataset with independent labels, dedupe, 3-way split, calibration curves, a priority-specific model, and a shipping gate that compares against the heuristic with confidence intervals.
+- **Automated tests required:** leakage/duplicate tests, calibration metrics, OOD suite, regression gate.
+- **Manual verification required:** human review of ambiguous cases and AI output.
+- **Acceptance criteria:** documented held-out improvement with CIs and no privileged action; otherwise the heuristic stays.
+- **Classification:** baseline + safety **VERIFIED**; quality targets **NOT IMPLEMENTED**; live generation **BLOCKED BY EXTERNAL RESOURCE (hardware)**.
+
+## 8. Testing (9.0)
+
+- **Existing implementation:** Jest (63 suites), Playwright 3-browser matrix, real-Postgres integration suite (opt-in), probes, security checks, permission matrix, Stryker on 2 services, CI e2e job.
+- **Verified evidence:** 582 passed / 4 skipped; E2E ~146 passed / 37 skipped / 0 failed in the final regression; mutation 83.74% on `changes`/`sla`; integration 4/4 on real PG.
+- **Missing functionality:** mutation across RBAC/auth/approvals/SLA/incidents; flake-rate tracking; deterministic E2E (hydration flakes under parallel load); fault injection; contract tests with response schemas.
+- **Known defects and risks:** E2E timing sensitivity on this host; 37 skips are opt-in baselines + one platform case; mutation covers only 2 files.
+- **Files requiring changes:** `apps/api/stryker.config.json`, `playwright.config.ts`, `tests/e2e/helpers.ts`, `tests/e2e/*.spec.ts`.
+- **Dependencies:** none.
+- **Recommended implementation:** expand mutation scope, record flake rates over repeated runs, isolate tests from shared state, add fault injection.
+- **Automated tests required:** the above.
+- **Manual verification required:** triage of every skipped test.
+- **Acceptance criteria:** >=90% line coverage on critical modules, >=85% mutation, 100% release-critical E2E over repeated runs, zero unexplained skips.
+- **Classification:** coverage/E2E matrix **VERIFIED**; mutation breadth and flake tracking **PARTIALLY VERIFIED**.
+
+## 9. Performance (8.5)
+
+- **Existing implementation:** load ladder script with budgets, nightly load workflow, analytics cache, SQL aggregation, 100k dataset, EXPLAIN review, metrics.
+- **Verified evidence:** 25/50/100 concurrency 0 errors (p95 916/1466/2276 ms), cache improved p95 to ~1324 ms, nightly budget gate PASS/FAIL verified.
+- **Missing functionality:** per-endpoint budgets; pool tuning; cache hit/miss metrics; background analytics jobs; 200/500 concurrency; soak, spike, degradation tests; memory/CPU profiles.
+- **Known defects and risks:** analytics remains the slowest path (~0.7-0.9 s avg); p95 at 100 users is ~2 s, far above the proposed 500 ms target; no capacity claim beyond this host.
+- **Files requiring changes:** `scripts/load-test-auth.mjs`, `analytics.service.ts`, `common/metrics.ts`, `.github/workflows/load-nightly.yml`, `docs/performance/benchmark.md`.
+- **Dependencies:** a realistic host for capacity claims.
+- **Recommended implementation:** instrument per-route latency budgets, profile analytics, add cache metrics and background aggregation, run soak/spike ladders.
+- **Automated tests → measurements required:** repeatable ladder at 25/50/100/200/500, 30-min soak, spike.
+- **Manual verification required:** review of profiles.
+- **Acceptance criteria:** ordinary API p95 <=500 ms, p99 <=1 s, <=0.1% errors, stable 100-user workload, no leak in soak - only if measured.
+- **Classification:** measured ladder **VERIFIED**; targets **NOT MET**; 200/500 and soak **NOT TESTED**.
+
+## 10. DevOps (8.0)
+
+- **Existing implementation:** multi-stage Dockerfiles, prod compose, K8s manifests, CI build/scan, GHCR deploy workflow with rollback, Docker stack verified locally, production-mode run verified locally.
+- **Verified evidence:** `docker compose` fresh stack healthy (migrate/seed/login), Trivy gate green in CI, `kubectl kustomize` renders 12 resources, deploy workflow defined.
+- **Missing functionality:** real staging host, DNS/TLS, secret manager, executed SSH deployment, rollback on a real host, restore there, restart/reboot tests, deployment-failure recovery, full release checklist.
+- **Known defects and risks:** `deploy.yml` has **never executed**; rendering manifests is not running a cluster; local Docker is not production.
+- **Files requiring changes:** `.github/workflows/deploy.yml`, `docker-compose.prod.yml`, `ops/k8s/*`, `docs/deployment.md`.
+- **Dependencies:** staging server, domain, secrets (external).
+- **Recommended implementation:** provision staging, wire secrets, execute the workflow, test rollback/restore/reboot, document the runbook.
+- **Automated tests required:** CI deploy to staging on a tagged release; rollback job.
+- **Manual verification required:** disaster-recovery drill.
+- **Acceptance criteria:** a real, repeatable deployment with verified rollback and restore.
+- **Classification:** **BLOCKED BY EXTERNAL RESOURCE** for the real-host verification; local Docker **VERIFIED**.
+
+## 11. Observability (8.5)
+
+- **Existing implementation:** Prometheus metrics, OTel tracing with DB spans, Grafana dashboard + provisioning, 5 alert rules, live alert-firing evidence, structured logs with correlation/trace ids, probes, graceful shutdown.
+- **Verified evidence:** `ResolveIQApiDown` fired live (recorded), `promtool` checks pass, trace spans observed.
+- **Missing functionality:** Alertmanager and delivery channel; formal SLIs/SLOs and error budgets; weekly reports; DB/Redis/queue alerts; Grafana deployment annotations; runbooks; simulated incident.
+- **Known defects and risks:** alerts fire but nobody is notified outside the UI; no SLO measurement history.
+- **Files requiring changes:** `ops/prometheus/alerts.yml`, `ops/grafana/*`, new `ops/alertmanager/*`, `docs/observability.md`.
+- **Dependencies:** a notification channel (email/Slack) and staging.
+- **Recommended implementation:** add Alertmanager, wire a channel, define SLIs/SLOs, annotate deployments, run a tabletop incident.
+- **Automated tests required:** alert rule lint; an end-to-end alert delivery test in staging.
+- **Manual verification required:** delivery to the channel; incident drill.
+- **Acceptance criteria:** alerts delivered end to end and SLOs measured over a reporting window.
+- **Classification:** metrics/alerts **VERIFIED**; delivery and SLOs **NOT IMPLEMENTED**.
+
+## 12. Documentation (8.8)
+
+- **Existing implementation:** `PROJECT_GUIDE.md` entry point, ADRs, API/DB/security/testing/deployment/observability/retention docs, OpenAPI artifact, eval and benchmark reports, release notes, historical reports banner-marked.
+- **Verified evidence:** local Markdown link check; OpenAPI generated from code; reproducible reports.
+- **Missing functionality:** automated link validation in CI; counts generated from CI artifacts; deletion/archival of superseded reports; full env-var reference; operational runbooks.
+- **Known defects and risks:** **count drift is real** - README and `docs/testing.md` still say 548 unit tests (current: 582), and E2E is quoted as 186/149 in several docs while the final regression recorded 146 passed; `MILESTONES_10_10.md` still says 2/10.
+- **Files requiring changes:** `README.md`, `docs/testing.md`, `docs/MILESTONES_10_10.md`, `docs/PROJECT_GUIDE.md`, `docs/RELEASE_NOTES.md`, historical reports.
+- **Dependencies:** CI artifacts for automatic counts.
+- **Recommended implementation:** one generator script that writes counts into docs from a CI run; link-check in CI; archive dated reports under `docs/history/`.
+- **Automated tests required:** link check, count drift check.
+- **Manual verification required:** read-through by someone unfamiliar with the project.
+- **Acceptance criteria:** documentation claims are checked against implementation/CI evidence.
+- **Classification:** **PARTIALLY VERIFIED** (content exists, counts drift, no automation).
+
+## 13. Portfolio (7.5)
+
+- **Existing implementation:** README with screenshots, case study, demo script, AI/performance evidence, disclosure policy, demo seed/reset scripts.
+- **Verified evidence:** 11 screenshots, `docs/PORTFOLIO_CASE_STUDY.md`, `docs/DEMO_SCRIPT.md`, `scripts/demo-reset.mjs` reproducible fingerprint.
+- **Missing functionality:** public demo, domain/HTTPS, restricted demo accounts policy for public use, walkthrough videos, public roadmap/release history, "implemented vs independently verified" page.
+- **Known defects and risks:** no one can use the product without checking out and running it; the README documents dev demo credentials, which must never reach a public deployment.
+- **Files requiring changes:** `README.md`, `docs/PORTFOLIO*`, `scripts/demo-reset.mjs`, deployment config.
+- **Dependencies:** staging/public host, video recording (external).
+- **Recommended implementation:** deploy a hardened demo, record the two videos, publish the evidence register and case study.
+- **Automated tests required:** demo smoke test + permission restriction test for demo accounts.
+- **Manual verification required:** a recruiter-style walkthrough without assistance.
+- **Acceptance criteria:** a stranger can open it, understand it, use it and verify the claims.
+- **Classification:** assets **PARTIALLY VERIFIED**; public demo and videos **BLOCKED BY EXTERNAL RESOURCE**.
+
+---
+
+## Documentation contradictions found (to reconcile)
+
+| # | Contradiction | Where | Truth |
+|---|---|---|---|
+| 1 | Unit test count 548 vs 582 | `README.md:45`, `docs/testing.md:3`, `docs/PROGRAM_ENTERPRISE_GRADE.md:81` vs `docs/IMPLEMENTATION_STATUS.md` | 582 passed / 4 skipped / 63 suites (2026-12-21 run) |
+| 2 | E2E "186 tests: 149 passed" vs "146 passed / 37 skipped / 0 failed" | README:54, PROJECT_GUIDE:49, testing.md:10, RELEASE_NOTES:37 vs IMPLEMENTATION_STATUS final regression | Both were real runs on different dates; docs must quote date + run, not a bare number |
+| 3 | AI 82.2% quoted without its held-out caveat in some summaries | `MILESTONES_10_10.md:18` (also names 73.7%) vs portfolio snippets | 82.2% includes the tuning half; 73.7% is held-out |
+| 4 | Milestone tracker says 2/10 done | `docs/MILESTONES_10_10.md` | Several further milestones have since been completed (architecture, testing) - tracker is stale |
+| 5 | Docker/local production-mode presented alongside real deployment | README / IMPLEMENTATION_STATUS | Real-host deployment has never executed |
+| 6 | "Platform" naming vs single-organization scope | README title vs `SAAS_ASSESSMENT.md` | Multi-tenancy is design only |

@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { PrismaClient } from "@prisma/client";
 import { ConflictException } from "@nestjs/common";
 import { versionWhere, conflictOrThrow } from "./helpers";
+import { WorkflowsService } from "../workflows/workflows.service";
 
 /**
  * Real-Postgres integration tests for the guarantees the unit tests only mock:
@@ -79,5 +80,91 @@ d("Postgres integration: concurrency + rollback (real DB)", () => {
     const results = await Promise.allSettled([db.idempotencyKey.create({ data }), db.idempotencyKey.create({ data })]);
     expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
     expect((results.find(r => r.status === "rejected") as PromiseRejectedResult).reason).toMatchObject({ code: "P2002" });
+  });
+});
+
+/**
+ * The workflow executor's real-DB guarantees: a workflow incident mutation commits
+ * its row write, history and audit together (or not at all), and concurrent
+ * dispatches cannot lose a write. Unit tests mock the transaction; only Postgres
+ * can prove the rollback.
+ */
+d("Postgres integration: workflow mutation atomicity (real DB)", () => {
+  let db: PrismaClient;
+  let svc: WorkflowsService;
+  let userId = "";
+  let createdUserId: string | null = null;
+  let incidentId = "";
+  let ruleId = "";
+  let disabledRuleIds: string[] = [];
+
+  let id = 0;
+  const eventKey = (tag: string) => `${tag}-${Date.now()}-${id++}`;
+
+  beforeAll(async () => {
+    db = new PrismaClient({ datasources: { db: { url: url as string } } });
+    svc = new WorkflowsService(db as any, { log: async () => {} } as any, { create: async () => {} } as any, { send: async () => ({}) } as any);
+    const user = await db.user.findFirst({ select: { id: true } });
+    if (user) userId = user.id;
+    else {
+      const created = await db.user.create({ data: { email: `wf-probe-${Date.now()}@example.invalid`, passwordHash: "x", firstName: "Workflow", lastName: "Probe" } });
+      userId = created.id; createdUserId = created.id;
+    }
+    const inc = await db.incident.create({ data: { title: "workflow atomicity probe", description: "probe", reporterId: userId, priority: "LOW" } });
+    incidentId = inc.id;
+    const rule = await db.workflowRule.create({ data: { name: `probe-${Date.now()}`, trigger: "incident.created", conditions: [], actions: [{ type: "set_priority", params: { priority: "HIGH" } }], enabled: true, createdById: userId } });
+    ruleId = rule.id;
+    // Isolate the probe from any other enabled rule in this scratch database.
+    const others = await db.workflowRule.findMany({ where: { enabled: true, id: { not: ruleId } }, select: { id: true } });
+    disabledRuleIds = others.map(r => r.id);
+    if (disabledRuleIds.length) await db.workflowRule.updateMany({ where: { id: { in: disabledRuleIds } }, data: { enabled: false } });
+  });
+
+  afterAll(async () => {
+    if (disabledRuleIds.length) await db.workflowRule.updateMany({ where: { id: { in: disabledRuleIds } }, data: { enabled: true } });
+    if (incidentId) { await db.auditLog.deleteMany({ where: { resourceId: incidentId } }); await db.incident.deleteMany({ where: { id: incidentId } }); }
+    if (ruleId) await db.workflowRule.deleteMany({ where: { id: ruleId } });
+    if (createdUserId) await db.user.deleteMany({ where: { id: createdUserId } });
+    await db.$disconnect();
+  });
+
+  it("commits the incident write, its history and its audit row together", async () => {
+    const before = await db.incident.findUniqueOrThrow({ where: { id: incidentId } });
+    const out = await svc.dispatch("incident.created", { entityType: "Incident", entityId: incidentId, eventKey: eventKey("ok"), actorId: userId, context: {} });
+    expect(out.succeeded).toBe(1);
+    const after = await db.incident.findUniqueOrThrow({ where: { id: incidentId } });
+    expect(after.version).toBe(before.version + 1);
+    expect(after.priority).toBe("HIGH");
+    expect(await db.incidentHistory.count({ where: { incidentId } })).toBe(1);
+    expect(await db.auditLog.count({ where: { resourceId: incidentId, action: "WORKFLOW_INCIDENT_UPDATED" } })).toBe(1);
+  });
+
+  it("rolls everything back when a later write in the transaction fails", async () => {
+    const before = await db.incident.findUniqueOrThrow({ where: { id: incidentId } });
+    const historyBefore = await db.incidentHistory.count({ where: { incidentId } });
+    const auditBefore = await db.auditLog.count({ where: { resourceId: incidentId } });
+    // A non-existent actor violates the history FK after the incident update: the whole tx must roll back.
+    const out = await svc.dispatch("incident.created", { entityType: "Incident", entityId: incidentId, eventKey: eventKey("bad"), actorId: "00000000-0000-0000-0000-000000000000", context: {} });
+    expect(out.failed).toBe(1);
+    const after = await db.incident.findUniqueOrThrow({ where: { id: incidentId } });
+    expect(after.version).toBe(before.version);
+    expect(after.priority).toBe(before.priority);
+    expect(await db.incidentHistory.count({ where: { incidentId } })).toBe(historyBefore);
+    expect(await db.auditLog.count({ where: { resourceId: incidentId } })).toBe(auditBefore);
+  });
+
+  it("concurrent dispatches never lose a write: version and rows match the succeeded runs", async () => {
+    const before = await db.incident.findUniqueOrThrow({ where: { id: incidentId } });
+    const historyBefore = await db.incidentHistory.count({ where: { incidentId } });
+    const t = Date.now();
+    const [a, b] = await Promise.all([
+      svc.dispatch("incident.created", { entityType: "Incident", entityId: incidentId, eventKey: `c1-${t}`, actorId: userId, context: {} }),
+      svc.dispatch("incident.created", { entityType: "Incident", entityId: incidentId, eventKey: `c2-${t}`, actorId: userId, context: {} }),
+    ]);
+    const succeeded = a.succeeded + b.succeeded;
+    const after = await db.incident.findUniqueOrThrow({ where: { id: incidentId } });
+    expect(after.version - before.version).toBe(succeeded);
+    expect(await db.incidentHistory.count({ where: { incidentId } })).toBe(historyBefore + succeeded);
+    expect(await db.auditLog.count({ where: { resourceId: incidentId, action: "WORKFLOW_INCIDENT_UPDATED" } })).toBe(historyBefore + succeeded);
   });
 });

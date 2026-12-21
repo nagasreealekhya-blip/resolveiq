@@ -136,13 +136,18 @@ export class WorkflowsService {
   }
 
   /**
-   * Version-guarded incident mutation for workflow actions: the row write and its
-   * history entry commit in one transaction, and a concurrent user edit can never be
-   * overwritten (the version no longer matches → the executor retries and re-reads).
+   * Version-guarded incident mutation for workflow actions: the row write, its
+   * history entry and its audit entry commit in one transaction. A concurrent user
+   * edit can never be overwritten (the version no longer matches, the executor
+   * retries and re-reads), and a privileged automation change can never exist
+   * without both its history and its audit trail. Unlike the interactive path's
+   * best-effort audit, a failed audit here rolls the mutation back - the retry loop
+   * then either succeeds or dead-letters with the incident untouched.
    */
   private async mutateIncident(
     incidentId: string,
     actorId: string | undefined,
+    rule: any,
     plan: (inc: any) => { data: any; action: string; field: string; oldValue: string; newValue: string },
   ) {
     await this.db.$transaction(async (tx: any) => {
@@ -152,6 +157,7 @@ export class WorkflowsService {
       const claimed = await tx.incident.updateMany({ where: { id: incidentId, ...versionWhere(inc) }, data: { ...data, version: { increment: 1 } } });
       if (claimed.count === 0) throw new Error("incident modified concurrently - retrying");
       await tx.incidentHistory.create({ data: { incidentId, actorId: actorId ?? null, action, field, oldValue, newValue } });
+      await tx.auditLog.create({ data: { actorId: actorId ?? undefined, action: "WORKFLOW_INCIDENT_UPDATED", resource: "Incident", resourceId: incidentId, metadata: { ruleId: rule?.id, ruleName: rule?.name, trigger: rule?.trigger, workflowAction: action, field, oldValue, newValue } } });
     });
   }
 
@@ -161,15 +167,15 @@ export class WorkflowsService {
     switch (action.type) {
       case "assign_team":
         if (!incidentId) throw new PermanentActionError("assign_team needs an Incident event");
-        await this.mutateIncident(incidentId, ctx.event.actorId, (inc) => ({ data: { teamId: params.teamId as string }, action: "WORKFLOW_TEAM_ASSIGNED", field: "teamId", oldValue: inc.teamId ?? "", newValue: String(params.teamId) }));
+        await this.mutateIncident(incidentId, ctx.event.actorId, ctx.rule, (inc) => ({ data: { teamId: params.teamId as string }, action: "WORKFLOW_TEAM_ASSIGNED", field: "teamId", oldValue: inc.teamId ?? "", newValue: String(params.teamId) }));
         return;
       case "set_priority":
         if (!incidentId) throw new PermanentActionError("set_priority needs an Incident event");
-        await this.mutateIncident(incidentId, ctx.event.actorId, (inc) => ({ data: { priority: params.priority as any }, action: "WORKFLOW_PRIORITY_CHANGED", field: "priority", oldValue: inc.priority, newValue: String(params.priority) }));
+        await this.mutateIncident(incidentId, ctx.event.actorId, ctx.rule, (inc) => ({ data: { priority: params.priority as any }, action: "WORKFLOW_PRIORITY_CHANGED", field: "priority", oldValue: inc.priority, newValue: String(params.priority) }));
         return;
       case "escalate_incident": {
         if (!incidentId) throw new PermanentActionError("escalate_incident needs an Incident event");
-        await this.mutateIncident(incidentId, ctx.event.actorId, (inc) => ({ data: { priority: NEXT_PRIORITY[inc.priority] as any }, action: "WORKFLOW_ESCALATED", field: "priority", oldValue: inc.priority, newValue: NEXT_PRIORITY[inc.priority] }));
+        await this.mutateIncident(incidentId, ctx.event.actorId, ctx.rule, (inc) => ({ data: { priority: NEXT_PRIORITY[inc.priority] as any }, action: "WORKFLOW_ESCALATED", field: "priority", oldValue: inc.priority, newValue: NEXT_PRIORITY[inc.priority] }));
         return;
       }
       case "notify_manager": {

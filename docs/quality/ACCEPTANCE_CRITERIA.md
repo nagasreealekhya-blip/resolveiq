@@ -1,0 +1,210 @@
+# ResolveIQ - Acceptance criteria for the 13 areas
+
+Date: 2026-12-21. These are the measurable bars for scoring an area 10. Current status uses the same
+classification as `MASTER_GAP_AUDIT.md`: VERIFIED / PARTIALLY VERIFIED / NOT IMPLEMENTED /
+NOT TESTED / BLOCKED BY EXTERNAL RESOURCE. **No target below is claimed as met.**
+
+## Summary
+
+| # | Area | Area-level target | Current status |
+|---|---|---|---|
+| 1 | Architecture | Modular, extensible, independently validated | PARTIALLY VERIFIED |
+| 2 | Backend | Complete transactional, audit and failure guarantees | PARTIALLY VERIFIED |
+| 3 | Frontend & UX | Full accessibility and usability verification | PARTIALLY VERIFIED |
+| 4 | Database | HA, failover, recovery and tuning evidence | PARTIALLY VERIFIED |
+| 5 | Security | Independent pen test and remediation | BLOCKED BY EXTERNAL RESOURCE |
+| 6 | API & docs | Complete runtime contract verification | PARTIALLY VERIFIED |
+| 7 | AI | Improved held-out quality, explainability, safety | PARTIALLY VERIFIED |
+| 8 | Testing | Comprehensive coverage, mutation, stable E2E | PARTIALLY VERIFIED |
+| 9 | Performance | Predictable latency and capacity | PARTIALLY VERIFIED |
+| 10 | DevOps | Real staging/production deployment verification | BLOCKED BY EXTERNAL RESOURCE |
+| 11 | Observability | End-to-end alert delivery and SLO evidence | PARTIALLY VERIFIED |
+| 12 | Documentation | One accurate, automatically verified source of truth | PARTIALLY VERIFIED |
+| 13 | Portfolio | Live demo, video, professional case study | BLOCKED BY EXTERNAL RESOURCE |
+
+## 1. Architecture
+
+| Criterion | Target | Verification | Status |
+|---|---|---|---|
+| One module template per domain | 100% of domains | Review + lint rule | NOT IMPLEMENTED |
+| No controller touches Prisma | 0 controllers | `architecture.spec.ts` | VERIFIED |
+| No circular dependencies | 0 cycles | Fitness test | NOT IMPLEMENTED |
+| Cross-zone imports | 0 violations | `boundary-check.mjs` | VERIFIED |
+| Shared contracts have >=2 consumers | all | Build graph check | NOT IMPLEMENTED |
+| ADR for every major decision | complete | ADR index review | PARTIALLY VERIFIED |
+
+## 2. Backend
+
+| Criterion | Target | Verification | Status |
+|---|---|---|---|
+| Sensitive mutations audited | 100% | Endpoint audit matrix | PARTIALLY VERIFIED |
+| Workflow incident mutations audited + historical | 100% | Unit + integration tests | PARTIALLY VERIFIED (history yes, audit no) |
+| Lost updates under concurrency | 0 | Real-Postgres race tests | VERIFIED (core paths) |
+| Transaction rollback leaves no partial rows | 0 | `integration-db.spec.ts` | VERIFIED |
+| Retry exhaustion / dead-letter / replay | covered | Workflow tests | VERIFIED |
+| Version conflicts under workflow actions | covered | Tests | PARTIALLY VERIFIED (unit only) |
+
+## 3. Frontend & UX
+
+| Criterion | Target | Verification | Status |
+|---|---|---|---|
+| Axe violations | 0 critical/serious | Playwright axe spec | VERIFIED (automated scope) |
+| Manual NVDA review | pass | Recorded audit | NOT TESTED |
+| WCAG 2.2 AA audit | pass | Independent report | BLOCKED BY EXTERNAL RESOURCE (auditor) |
+| Keyboard-only operation of core flows | 100% | E2E keyboard specs | VERIFIED (Chromium/Firefox; WebKit platform skip) |
+| Responsive 375/768/1280 | no overflow | E2E assertions | VERIFIED |
+| Reduced motion / 200% zoom / high contrast | pass | Manual checks | NOT TESTED |
+| Bespoke forms for workflow-heavy admin pages | 100% | Review | PARTIALLY VERIFIED |
+
+## 4. Database
+
+| Criterion | Target | Verification | Status |
+|---|---|---|---|
+| Migration apply + rollback | pass | `rollback-drill.mjs` | VERIFIED |
+| Restore into a clean DB | row-for-row match | `restore-verify.mjs` | VERIFIED |
+| Connection pool sized from measurement | documented | Load + saturation test | NOT IMPLEMENTED |
+| Connection exhaustion behavior | graceful | Test | NOT TESTED |
+| Redis restart / recovery | pass | `shared-state.spec.ts`, multi-instance check | VERIFIED |
+| Redis failover | pass | Second host | BLOCKED BY EXTERNAL RESOURCE |
+| Point-in-time recovery | measured | Staging PG | BLOCKED BY EXTERNAL RESOURCE |
+| Backup retention + automated verification | scheduled | Cron/CI | PARTIALLY VERIFIED |
+| RTO / RPO documented | measured | Drill | NOT IMPLEMENTED |
+| Slow queries at realistic volume | measured | 100k EXPLAIN report | VERIFIED |
+
+## 5. Security
+
+| Criterion | Target | Verification | Status |
+|---|---|---|---|
+| Independent penetration test | report | External | BLOCKED BY EXTERNAL RESOURCE |
+| Critical/high findings open | 0 | Report | NOT TESTED |
+| Dependency audit | 0 high/critical | `pnpm audit` in CI | VERIFIED (1 dev-only moderate) |
+| Container scan | 0 fixable high/critical | Trivy in CI | VERIFIED |
+| SBOM generated | yes | CI artifact | NOT IMPLEMENTED |
+| Dependency provenance | yes | CI artifact | NOT IMPLEMENTED |
+| Secret scanning | yes | CI | NOT IMPLEMENTED (tracked-files scan done once) |
+| Edge rate limiting | configured | Edge config | NOT IMPLEMENTED |
+| MFA / rotation / CSRF / IDOR probes | pass | `security-checks.mjs` | VERIFIED |
+
+> ZAP baseline is not a penetration test and is not counted as one.
+
+## 6. API & documentation
+
+| Criterion | Target | Verification | Status |
+|---|---|---|---|
+| Runtime contract per OpenAPI path | 100% | New contract script | NOT IMPLEMENTED |
+| Response schema validation | 100% | Contract script | NOT IMPLEMENTED |
+| Auth/authz contract | 100% | Permission matrix | PARTIALLY VERIFIED (GETs) |
+| Backward-compatibility check | automated | Schema diff | NOT IMPLEMENTED |
+| Deprecation policy + test | documented + tested | Review + test | PARTIALLY VERIFIED (policy documented) |
+| Web consumer paths documented | 0 undocumented | `web-contract.mjs` | VERIFIED |
+| OpenAPI drift | 0 | CI | VERIFIED |
+| CHANGELOG | maintained | Review | PARTIALLY VERIFIED (release notes) |
+
+## 7. AI
+
+| Criterion | Target | Verification | Status |
+|---|---|---|---|
+| Held-out category accuracy | >=90% | Eval CLI | NOT MET (73.7%) |
+| Category macro F1 | >=0.88 | Eval CLI | NOT MET (0.731) |
+| Priority macro F1 | >=0.85 | Eval CLI | NOT MET (measured 67.4% exact accuracy; macro F1 lower) |
+| Severe-priority recall | >=95% | Eval CLI | NOT MET (76.0% held-out) |
+| Schema-valid responses | 100% | Zod tests | VERIFIED (invalid -> fallback) |
+| Privileged actions triggered by AI | 0 | Code review | VERIFIED |
+| Calibration reported | yes | Report | NOT IMPLEMENTED |
+| Train/val/test + duplicate control | yes | Eval engine | NOT IMPLEMENTED |
+| Prompt injection suite | pass | `ai-injection.spec.ts` | VERIFIED |
+| Provider outage/timeout/malformed | pass | `ai-provider.spec.ts` | VERIFIED |
+
+Targets are engineering goals, not certified thresholds; accept a model only with confidence intervals and per-class results.
+
+## 8. Testing
+
+| Criterion | Target | Verification | Status |
+|---|---|---|---|
+| Line coverage, critical modules | >=90% | Coverage report | PARTIALLY VERIFIED |
+| Mutation score, critical modules | >=85% | Stryker | PARTIALLY VERIFIED (2 files, 83.74%) |
+| Release-critical E2E stability | 100% over repeated runs | CI history | PARTIALLY VERIFIED |
+| Unexplained skipped tests | 0 | Triage log | PARTIALLY VERIFIED (37 documented skips) |
+| Security regression | pass | `security-checks.mjs` | VERIFIED |
+| Real-Postgres integration | pass | `integration-db.spec.ts` | VERIFIED |
+| Flake rate tracked | yes | Dashboard | NOT IMPLEMENTED |
+| Fault injection | covered | Tests | NOT IMPLEMENTED |
+
+## 9. Performance
+
+| Criterion | Target | Verification | Status |
+|---|---|---|---|
+| Ordinary API p95 | <=500 ms | Load ladder | NOT MET (~2.3 s worst mix) |
+| Ordinary API p99 | <=1 s | Load ladder | NOT MET |
+| Error rate | <=0.1% | Load ladder | VERIFIED (0 errors in measured runs) |
+| 100-user workload stable | yes | Load ladder | VERIFIED (measured, single host) |
+| 200/500 users | measured | Load ladder | NOT TESTED |
+| 30-minute soak | no leak | Soak test | NOT TESTED |
+| Per-endpoint budgets | defined | Config | NOT IMPLEMENTED |
+| Analytics optimized vs baseline | improved | Benchmark | VERIFIED (p95 1769 -> 1324 ms) |
+
+No capacity claim beyond what was measured on this host.
+
+## 10. DevOps
+
+| Criterion | Target | Verification | Status |
+|---|---|---|---|
+| Real staging deployment | executed | Deploy log | BLOCKED BY EXTERNAL RESOURCE |
+| Rollback on staging | executed | Drill record | BLOCKED BY EXTERNAL RESOURCE |
+| Restore on staging | executed | Drill record | BLOCKED BY EXTERNAL RESOURCE |
+| DNS + TLS | configured | Staging | BLOCKED BY EXTERNAL RESOURCE |
+| Secrets in a secret manager | yes | Review | NOT IMPLEMENTED |
+| Health/readiness probes | working | Local + staging | VERIFIED (local) |
+| Restart / reboot recovery | tested | Staging | NOT TESTED |
+| Deploy-failure recovery | tested | Staging | NOT TESTED |
+| Images build + scan | pass | CI | VERIFIED |
+| K8s manifests render | pass | kustomize | VERIFIED (not applied) |
+
+## 11. Observability
+
+| Criterion | Target | Verification | Status |
+|---|---|---|---|
+| Metrics endpoint | working | Live | VERIFIED |
+| OTel tracing | working | Live spans | VERIFIED |
+| Grafana dashboard | provisioned | Local stack | PARTIALLY VERIFIED |
+| Alert rules lint | pass | `promtool` | VERIFIED |
+| Alert fires | verified | Recorded 2026-12-20 | VERIFIED |
+| Alert delivery to a channel | verified | Staging | NOT IMPLEMENTED |
+| SLIs defined | yes | Config | NOT IMPLEMENTED |
+| SLOs + error budget | measured | Reporting window | NOT IMPLEMENTED |
+| Weekly reports | produced | Artifact | NOT IMPLEMENTED |
+| DB/Redis/queue alerts | configured | Rules | PARTIALLY VERIFIED |
+| Incident runbooks + drill | done | Record | PARTIALLY VERIFIED |
+
+Proposed SLOs: availability 99.9%, ordinary API p95 500 ms, critical-incident creation success 99.9% - measured over an agreed window, not inferred from one test.
+
+## 12. Documentation
+
+| Criterion | Target | Verification | Status |
+|---|---|---|---|
+| Single authoritative guide | yes | `PROJECT_GUIDE.md` | VERIFIED |
+| Test counts correct | 100% | Automated generation | NOT IMPLEMENTED (README/testing.md stale) |
+| Duplicate/obsolete reports removed | 0 | Review | PARTIALLY VERIFIED |
+| Historical snapshots marked | 100% | Review | PARTIALLY VERIFIED |
+| Link validation | automated | CI | NOT IMPLEMENTED |
+| Env vars documented | 100% | `.env.example` review | PARTIALLY VERIFIED |
+| Threat model | present | Doc | VERIFIED |
+| Runbooks | complete | Doc | PARTIALLY VERIFIED |
+| Release notes versioned | maintained | Doc | VERIFIED |
+
+## 13. Portfolio
+
+| Criterion | Target | Verification | Status |
+|---|---|---|---|
+| Public live demo | working | URL | BLOCKED BY EXTERNAL RESOURCE |
+| Domain + HTTPS | configured | URL | BLOCKED BY EXTERNAL RESOURCE |
+| Restricted demo accounts + synthetic data | enforced | Permission test | NOT IMPLEMENTED (demo data exists) |
+| Safe demo reset | works | `demo-reset.mjs` | VERIFIED (local) |
+| 5-8 min product video | published | Link | NOT IMPLEMENTED |
+| 2 min architecture video | published | Link | NOT IMPLEMENTED |
+| Case study | complete | Doc | VERIFIED |
+| Diagrams (architecture, ER, deployment) | present | Docs | VERIFIED |
+| Screenshots of major workflows | complete | Docs | PARTIALLY VERIFIED |
+| Public roadmap + release history | published | Repo | PARTIALLY VERIFIED |
+| Security disclosure policy | published | `SECURITY.md` | VERIFIED |
+| Implemented vs independently verified | explained | This register | PARTIALLY VERIFIED |

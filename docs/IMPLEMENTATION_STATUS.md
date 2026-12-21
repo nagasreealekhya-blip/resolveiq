@@ -621,6 +621,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Scope, stated honestly: the fan-out is in-process. With several API instances a client may miss a push from another instance, which the polling fallback covers; a Redis pub/sub adapter is the documented extension point.
 - Verified: API build OK; `notification-stream` + `notifications.service` + architecture specs **25/25**; a live authenticated request to the stream returned **200** with `Content-Type: text/event-stream`, keep-alive and credentialed CORS (route mapped on boot); web build + lint OK; OpenAPI regenerated (104 paths); full suite **582 passed / 4 skipped**, coverage thresholds met (exit 0).
 
+## Workflow audit atomicity + concurrency evidence (2026-12-21, verified)
+- The workflow executor's incident mutations now write the **audit entry inside the same transaction** as the version-guarded row write and the history row. Unlike the interactive path's best-effort audit, a failed audit here rolls the mutation back - the retry loop then either succeeds or dead-letters with the incident untouched, so a privileged automation change can never exist without both its history and its audit trail. Metadata records rule id/name/trigger, the workflow action, field and old/new values.
+- Unit tests (`workflows.service.spec.ts`, 20/20): audit payload, invocation order updateMany -> history -> audit, persistent audit failure -> 3 attempts -> `DEAD_LETTER`.
+- Real-Postgres integration tests (`integration-db.spec.ts`, run against `resolveiq_integration`, 7/7): atomic commit of row+history+audit; a late FK failure rolls **everything** back (version and priority unchanged, no history/audit rows); two concurrent dispatches never lose a write (version delta and row counts equal the succeeded runs).
+- Verified: API build OK; full suite **583 passed / 7 skipped** (the 7 skips are the opt-in DB tests), exit 0.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
