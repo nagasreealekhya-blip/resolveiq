@@ -1,8 +1,7 @@
 # ResolveIQ — current-state project guide
 
 Authoritative entry point. Everything here was true at the last verified commit on
-`upgrade/program-10-10` (2026-12-18). When a number conflicts with an older dated
-report, trust this guide and `docs/IMPLEMENTATION_STATUS.md`.
+`main` (2026-12-21). When a number conflicts with an older dated report, trust this guide and `docs/IMPLEMENTATION_STATUS.md`.
 
 ## What it is
 A single-organization ITSM platform: incidents, service requests + catalog, SLA,
@@ -45,10 +44,11 @@ ops/          Prometheus alert rules + Grafana dashboard/provisioning
 | Phase history | `docs/IMPLEMENTATION_STATUS.md` |
 
 ## Verified state
-- Unit/AI/integration suites: **546 passed**, 4 opt-in DB tests skipped (`pnpm --filter @apps/api test`).
+- Unit/AI/integration suites: **609 passed**, 7 opt-in DB tests skipped (`pnpm --filter @apps/api test`; 67 suites).
 - Playwright E2E: **186 tests: 149 passed / 37 skipped** across Chromium, Firefox and WebKit (`pnpm --filter @apps/web exec playwright test --config ../../playwright.config.ts`, servers running; skips = opt-in pixel baselines + one WebKit platform case).
 - Builds: API `tsc` and web `next build` green; web `next lint` clean.
 - Security: permission matrix PASS, `security-checks.mjs` 22/22, ZAP baseline 0 failures, Trivy secret scan clean, `pnpm audit` 1 dev-only moderate.
+- Governance gates: API compatibility (`scripts/api-compat.mjs`, HEAD diff 297 compatible / 0 breaking) and secret scan (`scripts/secret-scan.mjs`, 401 files / 0 findings) are wired into CI; script unit tests 28/28.
 - Multi-instance: shared Redis state, Redis outage/recovery, cross-instance sessions, S3 attachment storage and backup/restore verified (Phase 6 evidence).
 
 ## Run it in 6 commands

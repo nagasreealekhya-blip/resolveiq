@@ -4,6 +4,7 @@ import { PrismaService } from "../prisma.service";
 import { JwtUser, isManager } from "../common/auth";
 import { SnapshotDto } from "../common/dtos";
 import { getSharedState } from "../common/shared-state";
+import { publicUserSelect } from "../common/sanitize";
 import { range } from "./analytics.utils";
 
 /**
@@ -208,7 +209,7 @@ type Visibility = { all: boolean; reporterId?: string; agentId?: string; teamIds
       };
     });
     const savedWhere: any = v.all ? {} : v.reporterId ? { userId: v.reporterId } : { OR: [{ userId: { in: agents.map(a => a.id) } }, ...(v.teamIds?.length ? [{ teamId: { in: v.teamIds } }] : [])] };
-    const saved = await this.db.serviceScorecard.findMany({ where: savedWhere, orderBy: { createdAt: "desc" }, take: 20, include: { user: true, team: true } });
+    const saved = await this.db.serviceScorecard.findMany({ where: savedWhere, orderBy: { createdAt: "desc" }, take: 20, include: { user: { select: publicUserSelect }, team: true } });
     return { cards, saved, period: { from, to } };
   }
 

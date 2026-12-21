@@ -1,4 +1,5 @@
 import { DocumentBuilder, SwaggerModule, OpenAPIObject } from "@nestjs/swagger";
+import { applyResponseSchemas } from "./openapi-schemas";
 
 /**
  * Single source for the OpenAPI document: used by the live /api/docs UI
@@ -6,7 +7,7 @@ import { DocumentBuilder, SwaggerModule, OpenAPIObject } from "@nestjs/swagger";
  * docs/openapi.json in CI and fails on drift (contract test).
  */
 export function openApiDocument(app: any): OpenAPIObject {
-  return SwaggerModule.createDocument(
+  const doc = SwaggerModule.createDocument(
     app,
     new DocumentBuilder()
       .setTitle("ResolveIQ API")
@@ -14,4 +15,6 @@ export function openApiDocument(app: any): OpenAPIObject {
       .addCookieAuth("access_token")
       .build(),
   );
+  // Declares a response schema for every operation (throws if a route is unmapped).
+  return applyResponseSchemas(doc);
 }

@@ -1,7 +1,14 @@
 # API
 
 Base path `/api/v1`. Interactive reference: **Swagger at `/api/docs`**. Machine-readable and
-CI-drift-checked: **`docs/openapi.json`** (98 paths, regenerated with `node scripts/gen-openapi.mjs`).
+CI-drift-checked: **`docs/openapi.json`** (104 paths / 148 operations, regenerated with `node scripts/gen-openapi.mjs`).
+
+Every operation declares its success response schema (148/148: 145 JSON, plus `text/plain` for
+`/metrics`, `text/event-stream` for `/notifications/stream` and `*/*` binary for attachment
+downloads) and a shared `default` `ErrorResponse`. The component schemas and per-`operationId`
+mapping live in `apps/api/src/openapi-schemas.ts`; OpenAPI generation fails if a route has no
+mapped schema or a mapping is stale. `scripts/api-contract.mjs` validates live responses against
+these schemas at runtime.
 
 ## Conventions
 - **Auth:** `POST /auth/login` sets httpOnly cookies (`access_token`, and `refresh_token` scoped to
@@ -34,6 +41,14 @@ The API is versioned in the URL (`/api/v1`). Within v1:
 - Clients must tolerate unknown response fields. The web client's usage is checked against the
   OpenAPI artifact on every CI run (`scripts/web-contract.mjs`), so an accidental removal is caught
   before release rather than by a user.
+- **Automated compatibility gate:** `node scripts/api-compat.mjs --base <git-ref>` resolves local
+  `$ref`s in both documents and classifies changes (endpoints, parameters, request bodies, response
+  statuses/media types/schemas, nested fields, types, nullability, enums, constraints, security).
+  Removing operations/response fields/statuses or narrowing request input is breaking and fails
+  unless `info.version` moves to a new major; deprecating an operation is compatible and reported
+  as a warning. CI runs it after the OpenAPI drift check against `origin/<base>` on pull requests
+  and `HEAD~1` on pushes. Unit tests: `scripts/lib/api-compat.test.mjs` (14 tests, recursive
+  `$ref` cycles included).
 
 ## Endpoint groups
 | Group | Highlights |

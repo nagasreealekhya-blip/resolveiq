@@ -63,7 +63,7 @@ const refreshMaxAge = () => Math.max(1, parseInt(process.env.REFRESH_TOKEN_DAYS 
    */
   async rotate(raw: string | undefined, res: any, req?: any) {
     if (!raw) throw new UnauthorizedException("No refresh token");
-    const stored = await this.db.refreshToken.findUnique({ where: { tokenHash: hashToken(raw) }, include: { user: true } });
+    const stored = await this.db.refreshToken.findUnique({ where: { tokenHash: hashToken(raw) }, include: { user: { select: { isActive: true, deletedAt: true } } } });
     if (!stored) throw new UnauthorizedException("Refresh token invalid/expired");
     if (stored.revokedAt) {
       await this.db.refreshToken.updateMany({ where: { userId: stored.userId, revokedAt: null }, data: { revokedAt: new Date() } });

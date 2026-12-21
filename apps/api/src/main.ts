@@ -9,6 +9,7 @@ import helmet from "helmet";
 import * as crypto from "crypto";
 import { AppModule } from "./app.module";
 import { AllExceptionsFilter } from "./common/http";
+import { SanitizeResponseInterceptor } from "./common/sanitize";
 import { FixedWindowRateLimiter } from "./common/rate-limit";
 import { metrics } from "./common/metrics";
 import { traceIds } from "./tracing";
@@ -24,6 +25,8 @@ async function bootstrap(){
     if(bytes!==32) new Logger("MFA").warn("MFA_ENCRYPTION_KEY must decode to 32 bytes — MFA will be unavailable"); }
   const app=await NestFactory.create(AppModule);
   app.useGlobalFilters(new AllExceptionsFilter());
+  // Defense in depth: never serialize sensitive columns even if an include is widened later.
+  app.useGlobalInterceptors(new SanitizeResponseInterceptor());
   app.use(helmet({contentSecurityPolicy:false}));
   app.use(cookieParser());
   // Correlation IDs + structured request logging + Prometheus HTTP metrics (observability)

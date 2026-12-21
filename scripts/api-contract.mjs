@@ -1,13 +1,15 @@
 // Runtime API contract against a running, seeded API. Complements the static checks:
 //   - every documented operation exists and enforces authentication (401 unauthenticated),
 //   - every documented GET answers 2xx for an admin with a JSON payload,
-//   - list responses follow the {data, meta} envelope policy (never a bare array).
-// It also reports how many operations declare a response schema in OpenAPI: today that
-// is 0, so response-schema validation is explicitly NOT claimed until the API annotates
-// its return types.
+//   - list responses follow the {data, meta} envelope policy (never a bare array),
+//   - every successful login + GET response is validated at runtime against the
+//     response schema declared for its operation in docs/openapi.json.
+// It also reports how many operations declare a success response schema in OpenAPI
+// (all 148 today; non-JSON endpoints use text/plain, text/event-stream or */*).
 //
 // Usage: node scripts/api-contract.mjs   (API must be running and seeded)
 import { readFileSync } from "fs";
+import { contentMatches, validateSchema } from "./lib/schema-validate.mjs";
 
 const B = process.env.API || "http://localhost:4000/api/v1";
 const spec = JSON.parse(readFileSync("docs/openapi.json", "utf8"));
@@ -27,14 +29,39 @@ for (const [specPath, item] of Object.entries(spec.paths))
   for (const method of METHODS)
     if (item[method]) operations.push({ method, path: specPath.replace(/^\/api\/v1/, ""), op: item[method], params: [...(item.parameters || []), ...(item[method].parameters || [])] });
 
-const schemaCount = operations.filter(({ op }) => {
-  const responses = op.responses || {};
-  return Object.values(responses).some(r => r.content?.["application/json"]?.schema && Object.keys(r.content["application/json"].schema).length);
-}).length;
+/** The declared success response content (first 2xx with a schema) for an operation. */
+const successMedia = op => {
+  for (const [status, response] of Object.entries(op.responses || {})) {
+    if (!/^2\d\d$/.test(status) || !response.content) continue;
+    for (const [mediaType, media] of Object.entries(response.content)) {
+      if (media?.schema && Object.keys(media.schema).length) return { status, mediaType, schema: media.schema };
+    }
+  }
+  return null;
+};
+const schemaCount = operations.filter(({ op }) => !!successMedia(op)).length;
+const jsonSchemaCount = operations.filter(({ op }) => successMedia(op)?.mediaType === "application/json").length;
 
 let failures = 0;
 const results = [];
 const check = (ok, name, detail = "") => { if (!ok) failures++; results.push({ ok, name, detail }); };
+let runtimeSchemaPass = 0, runtimeSchemaFail = 0;
+const validateAgainstDeclared = (op, body, label) => {
+  const contract = successMedia(op);
+  if (!contract) {
+    runtimeSchemaFail++;
+    check(false, `schema ${label}`, "no success response schema declared");
+    return;
+  }
+  const errors = validateSchema(contract.schema, body, spec);
+  if (errors.length) {
+    runtimeSchemaFail++;
+    const shown = errors.slice(0, 4).join("; ") + (errors.length > 4 ? ` (+${errors.length - 4} more)` : "");
+    check(false, `schema ${label}`, shown);
+  } else {
+    runtimeSchemaPass++;
+  }
+};
 
 async function req(method, path, { cookie, body, stream } = {}) {
   const r = await fetch(B + path, {
@@ -64,6 +91,8 @@ for (const { method, path } of operations) {
 const login = await req("POST", "/auth/login", { body: ADMIN });
 const cookie = cookieOf(login);
 check(login.status === 201 && !!cookie, "admin login", `status ${login.status}${cookie ? "" : " (no cookie)"}`);
+const loginOp = spec.paths["/api/v1/auth/login"]?.post;
+if (login.status >= 200 && login.status < 300 && login.json !== undefined) validateAgainstDeclared(loginOp, login.json, "POST /auth/login");
 
 const ids = {};
 if (cookie) {
@@ -95,7 +124,7 @@ const resolveParam = (name, path) => {
 
 let getPass = 0, getFail = 0, getSkip = 0;
 const skips = [];
-for (const { method, path, params } of operations.filter(o => o.method === "get")) {
+for (const { method, path, params, op } of operations.filter(o => o.method === "get")) {
   if (!cookie) { getSkip++; skips.push(`${path}: no session`); continue; }
   let target = path, reason = "";
   for (const prm of params.filter(p => p.in === "path")) {
@@ -110,10 +139,16 @@ for (const { method, path, params } of operations.filter(o => o.method === "get"
   const isDownload = /download$/.test(path);
   const isMetrics = path === "/metrics";
   const isStream = path === "/notifications/stream";
+  const contract = successMedia(op);
   const r = await req("GET", target, { cookie, stream: isStream });
   if (isStream) {
-    if (r.status === 200 && /text\/event-stream/.test(r.contentType)) getPass++;
-    else { getFail++; check(false, `GET ${path}`, `expected 200 text/event-stream, got ${r.status} ${r.contentType}`); }
+    const contentType = r.contentType || "";
+    const mediaOk = !!contract && contentMatches(contract.mediaType, contentType);
+    if (r.status === 200 && /text\/event-stream/.test(contentType) && mediaOk) { getPass++; runtimeSchemaPass++; }
+    else {
+      getFail++; runtimeSchemaFail++;
+      check(false, `GET ${path}`, `expected 200 text/event-stream matching declared schema media, got ${r.status} ${contentType}`);
+    }
     continue;
   }
   if (r.status < 200 || r.status >= 300) {
@@ -121,8 +156,25 @@ for (const { method, path, params } of operations.filter(o => o.method === "get"
     check(false, `GET ${path}`, `expected 2xx, got ${r.status}`);
     continue;
   }
-  if (isDownload) { getPass++; continue; }
-  if (isMetrics) { getPass++; check(/text\/plain/.test(r.headers.get("content-type") || ""), "GET /metrics content-type", r.headers.get("content-type") || ""); continue; }
+  if (isDownload) {
+    const contentType = r.headers.get("content-type") || "";
+    if (contract && contentMatches(contract.mediaType, contentType)) { getPass++; runtimeSchemaPass++; }
+    else {
+      getFail++; runtimeSchemaFail++;
+      check(false, `GET ${path}`, `download content-type ${contentType || "(none)"} does not match declared ${contract?.mediaType || "(none)"}`);
+    }
+    continue;
+  }
+  if (isMetrics) {
+    const contentType = r.headers.get("content-type") || "";
+    const mediaOk = !!contract && contentMatches(contract.mediaType, contentType);
+    if (/text\/plain/.test(contentType) && mediaOk) { getPass++; runtimeSchemaPass++; }
+    else {
+      getFail++; runtimeSchemaFail++;
+      check(false, "GET /metrics content-type", `${contentType || "(none)"} (declared ${contract?.mediaType || "(none)"})`);
+    }
+    continue;
+  }
 
   const issues = [];
   if (r.json === undefined) issues.push("response is not JSON");
@@ -130,6 +182,17 @@ for (const { method, path, params } of operations.filter(o => o.method === "get"
   if (r.json && typeof r.json === "object" && Array.isArray(r.json.data)) {
     const m = r.json.meta;
     if (!m || !["total", "page", "limit", "totalPages"].every(k => typeof m[k] === "number")) issues.push("list envelope without numeric meta{total,page,limit,totalPages}");
+  }
+  if (!contract || contract.mediaType !== "application/json") {
+    issues.push("no declared JSON success response schema");
+    runtimeSchemaFail++;
+  } else if (r.json !== undefined) {
+    const errors = validateSchema(contract.schema, r.json, spec);
+    if (errors.length) {
+      runtimeSchemaFail++;
+      const shown = errors.slice(0, 4).join("; ") + (errors.length > 4 ? ` (+${errors.length - 4} more)` : "");
+      issues.push(`response schema mismatch: ${shown}`);
+    } else runtimeSchemaPass++;
   }
   if (issues.length) { getFail++; check(false, `GET ${path}`, issues.join("; ")); }
   else getPass++;
@@ -142,6 +205,7 @@ for (const r of results.filter(r => !r.ok)) console.log(`FAIL ${r.name} ${r.deta
 if (skips.length) for (const s of skips) console.log(`SKIP ${s}`);
 console.log(`\nAuth enforcement: ${authChecks.length - authFailed.length}/${authChecks.length} documented protected operations answered 401 unauthenticated`);
 console.log(`GET contract: ${getPass} passed, ${getFail} failed, ${getSkip} skipped`);
-console.log(`Response schemas declared in OpenAPI: ${schemaCount}/${operations.length} - schema-level validation ${schemaCount ? "enabled" : "NOT possible until response types are annotated"}`);
+console.log(`Response schemas declared in OpenAPI: ${schemaCount}/${operations.length} operations (${jsonSchemaCount} JSON, ${schemaCount - jsonSchemaCount} text/event-stream/plain/binary)`);
+console.log(`Response schema runtime validation: ${runtimeSchemaPass} passed, ${runtimeSchemaFail} failed (login + successful GET responses)`);
 console.log(failures ? `API CONTRACT FAIL (${failures} failure${failures === 1 ? "" : "s"})` : "API CONTRACT PASS");
 process.exitCode = failures ? 1 : 0;

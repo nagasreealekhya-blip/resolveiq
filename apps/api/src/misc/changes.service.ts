@@ -2,6 +2,7 @@ import { Injectable, BadRequestException, ForbiddenException, NotFoundException 
 import { PrismaService } from "../prisma.service";
 import { JwtUser, isAdmin } from "../common/auth";
 import { pagination, paged, AuditService, versionWhere, conflictOrThrow } from "../common/helpers";
+import { publicUserSelect } from "../common/sanitize";
 import { ApproveDto, CreateChangeDto, UpdateChangeDto } from "../common/dtos";
 
 /**
@@ -12,7 +13,7 @@ import { ApproveDto, CreateChangeDto, UpdateChangeDto } from "../common/dtos";
 @Injectable()
 export class ChangesService {
   constructor(private db: PrismaService, private audit: AuditService) {}
-  private inc = { requester: { select: { id: true, firstName: true, lastName: true } }, approvals: { include: { approver: true } } };
+  private inc = { requester: { select: { id: true, firstName: true, lastName: true } }, approvals: { include: { approver: { select: publicUserSelect } } } };
 
   async list(q: any) {
     const p = pagination(q);

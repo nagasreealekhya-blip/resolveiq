@@ -24,8 +24,8 @@ code. External reviews are recorded as pending until actually completed.
 
 | ID | Claim | Status | Evidence | Checked |
 |---|---|---|---|---|
-| T1 | Unit/integration suite passes | VERIFIED | 582 passed / 4 opt-in skipped, 63 suites, exit 0 | 2026-12-21 |
-| T2 | Coverage thresholds met | VERIFIED | `test:coverage` exit 0 (86/69/70/91) | 2026-12-21 |
+| T1 | Unit/integration suite passes | VERIFIED | 609 passed / 7 opt-in skipped, 67 suites (66 passed + 1 skipped), exit 0 | 2026-12-21 |
+| T2 | Coverage thresholds met | VERIFIED | `test:coverage` exit 0 (91.82/79.03/85.91/94.52 vs 86/69/70/91) | 2026-12-21 |
 | T3 | Playwright 3-browser matrix | VERIFIED | Final regression 146 passed / 37 skipped / 0 failed | 2026-12-20 |
 | T4 | E2E is stable under parallel load | PARTIALLY VERIFIED | Documented timeout flakes; serial reruns pass | 2026-12-20 |
 | T5 | Real-Postgres concurrency + rollback tests | VERIFIED | `integration-db.spec.ts` 4/4 on `resolveiq_integration` | 2026-12-20 |
@@ -38,8 +38,12 @@ code. External reviews are recorded as pending until actually completed.
 | T12 | Permission matrix (32 GETs x 4 roles) | VERIFIED | `permission-matrix.mjs` PASS | 2026-12-20 |
 | T13 | Version-conflict probe | VERIFIED | stale replay -> 409, row unchanged | 2026-12-20 |
 | T14 | Idempotency probe | VERIFIED | replay same id, different payload 409 | 2026-12-20 |
-| T15 | Web consumer contract (paths) | VERIFIED | 69 paths, 0 undocumented | 2026-12-20 |
-| T16 | Runtime response contracts for all OpenAPI paths | PARTIALLY VERIFIED | `scripts/api-contract.mjs`: 138/138 auth, 58/58 GETs; 0/148 response schemas declared | 2026-12-21 |
+| T15 | Web consumer contract (paths) | VERIFIED | 74 paths used, 104 documented, 0 undocumented | 2026-12-21 |
+| T16 | Runtime response contracts for all OpenAPI paths | VERIFIED | `docs/openapi.json`: 148/148 operations declare success schemas (145 JSON, 3 non-JSON); `scripts/api-contract.mjs`: 138/138 auth, 58/58 GETs (2 fixture skips), 59/59 runtime schema validations passed | 2026-12-21 |
+| T17 | Cross-instance SSE fan-out via Redis pub/sub | PARTIALLY VERIFIED | `RedisNotificationPubSub` unit tests (origin dedupe, malformed reject, fallback/close); local SSE intact; no live two-instance Redis run yet | 2026-12-21 |
+| T18 | Response schema mapping cannot silently drift | VERIFIED | `apps/api/src/openapi.spec.ts` 8/8: unmapped operation, stale mapping and component collision all throw; local `$ref`s resolve | 2026-12-21 |
+| T19 | Runtime schema validator itself is tested | VERIFIED | `node --test scripts/lib/schema-validate.test.mjs`: 8/8; wired into CI | 2026-12-21 |
+| T20 | No sensitive fields (passwordHash, MFA secret, token hashes) in API responses | VERIFIED | Safe `publicUserSelect` projections + global `SanitizeResponseInterceptor`; `sanitize.spec.ts` 4/4; live probe on 6 responses = 0 leaks; targeted suites 109/109 + full suite pass | 2026-12-21 |
 
 ## Architecture and backend
 
@@ -87,7 +91,7 @@ code. External reviews are recorded as pending until actually completed.
 | S4 | MFA end-to-end | VERIFIED | E2E + unit + bypass probes | 2026-12-17 |
 | S5 | Independent penetration test | BLOCKED BY EXTERNAL RESOURCE | Pack prepared, not performed | - |
 | S6 | SBOM / provenance | NOT IMPLEMENTED | - | - |
-| S7 | Secret scanning in CI | NOT IMPLEMENTED | One-off tracked-files scan | - |
+| S7 | Secret scanning in CI | VERIFIED | `scripts/secret-scan.mjs` wired into CI build job: 8 high-confidence rules, 401 text files scanned from 433 candidates, 32 binary skipped, 0 findings; 6 unit tests. Scope: tracked + non-ignored untracked working-tree files (ignored files and full git history out of scope) | 2026-12-21 |
 | S8 | Edge-level rate limiting | NOT IMPLEMENTED | App-level only | - |
 | S9 | ZAP baseline | VERIFIED | `docs/audit/SECURITY_VALIDATION.md` | 2026-12-17 |
 
@@ -114,13 +118,13 @@ code. External reviews are recorded as pending until actually completed.
 
 | ID | Claim | Status | Evidence | Checked |
 |---|---|---|---|---|
-| P1 | OpenAPI artifact is current | VERIFIED | Regenerated, 104 paths, drift-clean | 2026-12-21 |
+| P1 | OpenAPI artifact is current | VERIFIED | Regenerated, 104 paths / 148 operations with response schemas, drift-clean | 2026-12-21 |
 | P2 | Deprecation policy documented | VERIFIED | `docs/api-documentation.md` | 2026-12-21 |
-| P3 | Deprecation/versioning tests | NOT IMPLEMENTED | - | - |
-| P4 | Backward-compatibility automation | NOT IMPLEMENTED | - | - |
+| P3 | Deprecation/versioning tests | VERIFIED | `scripts/lib/api-compat.test.mjs` 14/14: deprecated operation removal still breaking in same major, allowed on major bump; version regression flagged; deprecation warning emitted | 2026-12-21 |
+| P4 | Backward-compatibility automation | VERIFIED | `scripts/api-compat.mjs` + CI step; HEAD diff: 148 -> 148 ops, 297 compatible, 0 breaking; classifier covers params/request/response schemas including recursive `$ref`s | 2026-12-21 |
 | P5 | PROJECT_GUIDE is the entry point | VERIFIED | README links it | 2026-12-18 |
-| P6 | Documentation link validation | PARTIALLY VERIFIED | One-off script check, not in CI | 2026-12-18 |
-| P7 | Test counts in docs match reality | NOT VERIFIED | README/testing.md say 548, current 582 | 2026-12-21 |
+| P6 | Documentation link validation | VERIFIED | `scripts/docs-check.mjs` in CI: 39 relative links across 58 files PASS | 2026-12-21 |
+| P7 | Test counts in current docs match reality | VERIFIED | README / PROJECT_GUIDE / testing.md reconciled to 609 passed / 7 skipped, 67 suites; historical dated reports remain historical | 2026-12-21 |
 | P8 | Duplicate reports consolidated | PARTIALLY VERIFIED | Snapshots banner-marked, still present | 2026-12-21 |
 
 ## Deployment and observability

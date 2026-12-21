@@ -2,6 +2,7 @@ import { Injectable, BadRequestException, NotFoundException } from "@nestjs/comm
 import { PrismaService } from "../prisma.service";
 import { JwtUser } from "../common/auth";
 import { pagination, paged } from "../common/helpers";
+import { publicUserSelect } from "../common/sanitize";
 import { CreateProblemDto, UpdateProblemDto } from "../common/dtos";
 
 /** Problem management: list/create/read/update/delete, with incidents linked by id. */
@@ -11,7 +12,7 @@ export class ProblemsService {
   async list(q: any) {
     const p = pagination(q); const where: any = {}; if (q.status) where.status = q.status;
     const [data, total] = await Promise.all([
-      this.db.problem.findMany({ where, skip: p.skip, take: p.take, orderBy: { createdAt: "desc" }, include: { owner: true, _count: { select: { incidents: true } } } }),
+      this.db.problem.findMany({ where, skip: p.skip, take: p.take, orderBy: { createdAt: "desc" }, include: { owner: { select: publicUserSelect }, _count: { select: { incidents: true } } } }),
       this.db.problem.count({ where }),
     ]);
     return paged(data, total, p.page, p.limit);
@@ -23,7 +24,7 @@ export class ProblemsService {
     return this.db.problem.create({ data: { ...d, ownerId: d.ownerId || u.sub, ...(dto.incidentIds?.length ? { incidents: { connect: dto.incidentIds.map((id: string) => ({ id })) } } : {}) } });
   }
   async get(id: string) {
-    const p = await this.db.problem.findUnique({ where: { id }, include: { incidents: true, owner: true } });
+    const p = await this.db.problem.findUnique({ where: { id }, include: { incidents: true, owner: { select: publicUserSelect } } });
     if (!p) throw new NotFoundException();
     return p;
   }

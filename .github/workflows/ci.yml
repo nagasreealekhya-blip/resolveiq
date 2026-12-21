@@ -14,11 +14,15 @@ jobs:
       JWT_SECRET: ci-test-secret-at-least-32-characters-long
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       # pnpm version comes from package.json "packageManager" (pnpm@9.0.0) — do not duplicate here
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      # Secret scan (tracked + non-ignored files; high-confidence token shapes, no extra dependency).
+      - name: Secret scan
+        run: node scripts/secret-scan.mjs
       # Fail the build on any high or critical advisory (moderates are tracked separately).
       - name: Dependency audit
         run: pnpm audit --audit-level=high
@@ -41,17 +45,38 @@ jobs:
         with: { name: api-test-log, path: "${{ runner.temp }}/api-test.log", retention-days: 7 }
       - run: pnpm --filter @apps/api build
       - run: pnpm --filter @apps/web build
+      # Unit tests for the dependency-free contract/governance scripts used by CI.
+      - name: Contract and governance script unit tests
+        run: node --test scripts/lib/schema-validate.test.mjs scripts/lib/api-compat.test.mjs scripts/lib/secret-scan.test.mjs
       # OpenAPI contract: regenerate from dist and fail on drift vs the committed artifact.
       - name: OpenAPI contract (regenerate + drift check)
         run: |
           node scripts/gen-openapi.mjs
           git diff --exit-code docs/openapi.json
+      # Backward compatibility: breaking API changes require a new major version.
+      - name: API backward-compatibility check
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="origin/${{ github.base_ref }}"
+            git fetch --no-tags --depth=1 origin "${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}" || true
+          else
+            BASE="HEAD~1"
+          fi
+          if git rev-parse --verify --quiet "$BASE^{commit}" > /dev/null; then
+            node scripts/api-compat.mjs --base "$BASE"
+          else
+            echo "No base revision ($BASE) available; skipping API compatibility diff"
+          fi
       # Consumer side: every path the web client calls must be in the published contract.
       - name: Web consumer contract
         run: node scripts/web-contract.mjs
       # Cross-zone boundaries: web must not import API source, shared must not depend on an app.
       - name: Cross-zone dependency boundaries
         run: node scripts/boundary-check.mjs
+      # Documentation stays navigable: every relative Markdown link must resolve.
+      - name: Documentation link check
+        run: node scripts/docs-check.mjs
       # Compose must stay valid; the required secrets are supplied here (fail-fast is by design).
       - name: Validate compose configuration
         run: docker compose -f docker-compose.yml -f docker-compose.prod.yml config > /dev/null
