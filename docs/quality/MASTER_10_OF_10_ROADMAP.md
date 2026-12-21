@@ -85,7 +85,7 @@ Scores are self-assessments unless a document in the register says otherwise. Ex
 | 4 | Connection-pool, Redis failure and recovery testing | 1 | PARTIAL (2026-12-21: pool exhaustion measured + 503 mapping; Redis outage/recovery unit-tested; Redis failover needs a second host) |
 | 5 | Remove conflicting reports, automate evidence generation | 1 | TODO |
 | 6 | WCAG 2.2 AA + manual NVDA audit | 2 | TODO |
-| 7 | Expand mutation coverage, stabilize repeated E2E runs | 2 | TODO |
+| 7 | Expand mutation coverage, stabilize repeated E2E runs | 2 | PARTIAL (2026-12-21: totp 88.78% added; auth.ts infeasible under findRelatedTests; E2E flake tracking not yet done) |
 | 8 | Improve held-out classification, priority and calibration | 2 | TODO |
 | 9 | Optimize analytics, realistic load and soak testing | 3 | TODO |
 | 10 | Edge rate limiting, security hardening, pen-test prep | 3 | TODO |

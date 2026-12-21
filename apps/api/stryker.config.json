@@ -10,7 +10,8 @@
   },
   "mutate": [
     "src/ops/sla.service.ts",
-    "src/misc/changes.service.ts"
+    "src/misc/changes.service.ts",
+    "src/mfa/totp.ts"
   ],
   "coverageAnalysis": "perTest",
   "concurrency": 2,

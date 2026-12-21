@@ -30,7 +30,7 @@ code. External reviews are recorded as pending until actually completed.
 | T4 | E2E is stable under parallel load | PARTIALLY VERIFIED | Documented timeout flakes; serial reruns pass | 2026-12-20 |
 | T5 | Real-Postgres concurrency + rollback tests | VERIFIED | `integration-db.spec.ts` 4/4 on `resolveiq_integration` | 2026-12-20 |
 | T6 | Mutation score on measured services | VERIFIED | 83.74% (`changes`, `sla`) | 2026-12-20 |
-| T7 | Mutation coverage across critical domains | NOT IMPLEMENTED | Only 2 files measured | 2026-12-20 |
+| T7 | Mutation coverage across critical domains | PARTIALLY VERIFIED | sla 77.69%, changes 87.76%, totp 88.78%; auth.ts not feasible under findRelatedTests | 2026-12-21 |
 | T8 | Automated accessibility scan | VERIFIED | axe specs on ~26 routes | 2026-12-20 |
 | T9 | Manual NVDA / WCAG 2.2 AA audit | NOT TESTED | - | - |
 | T10 | Independent accessibility retest | BLOCKED BY EXTERNAL RESOURCE | Needs an auditor | - |

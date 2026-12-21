@@ -645,6 +645,12 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - New `scripts/pool-check.mjs` (scratch DBs only) measures the behaviour: with `connection_limit=1&pool_timeout=1` a 5x400 ms burst produced **2 P2024** (3 succeeded); with `connection_limit=5` the same burst was **5/5 with zero timeouts**. Numbers and the sizing formula (`instances * connection_limit + reserved < max_connections`, Prisma default `2*CPU+1`) are recorded in `docs/performance/benchmark.md`. No pool size was changed: the 100-user ladder already ran at 0 errors with the default, so a change would not be measurement-driven.
 - Verified: API build OK; `http.spec.ts` 5/5; `POOL CHECK PASS` on `resolveiq_integration`.
 
+## Mutation breadth + targeting finding (2026-12-21, measured)
+- Expanded the Stryker target set beyond the two services: `src/mfa/totp.ts` measured at **88.78% mutation score** (98 mutants, ~18.6 tests per mutant, above the 85 high threshold). Survivors are `EqualityOperator`/`BitwiseOperator`/`ConditionalExpression`/`ArithmeticOperator` mutants in the TOTP window math - recorded as follow-up, not claimed as killed.
+- **Attempted `src/common/auth.ts` and removed it**: because it is imported by nearly every suite, `enableFindRelatedTests` dragged the whole test suite into each mutant. The run reached only 20% after ~46 minutes with **100 timeouts** and an ETA of ~3 more hours, then crashed. File-level mutation targeting is unsuitable for globally-imported modules with this runner config; a per-mutant test-scope strategy would be needed first.
+- The `sla.service.ts` / `changes.service.ts` scores from the earlier assertion pass (77.69% / 87.76%) still stand; the config keeps the three measured targets (`sla`, `changes`, `totp`).
+- Not done in this pass: the E2E determinism work (flake tracking needs repeated full-matrix runs, which compete with mutation for this host's CPU).
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).
