@@ -640,6 +640,11 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Two GETs are skipped with a reason (no seeded attachment / no workflow rule exists): the script never invents a fixture.
 - Verified: API build OK; affected specs **63/63**; `API CONTRACT PASS` against the running seeded API.
 
+## Connection-pool failure semantics (2026-12-21, verified)
+- `AllExceptionsFilter` now maps infrastructure failures to their real HTTP semantics instead of a generic 500: Prisma **P2024** (pool timeout) and **P1001 / PrismaClientInitializationError** (database unreachable) become **503** with `Retry-After: 5` and explicit messages, so clients and load balancers treat them as retryable (the same contract as `/health/ready`). Internal errors still never leak their message in production.
+- New `scripts/pool-check.mjs` (scratch DBs only) measures the behaviour: with `connection_limit=1&pool_timeout=1` a 5x400 ms burst produced **2 P2024** (3 succeeded); with `connection_limit=5` the same burst was **5/5 with zero timeouts**. Numbers and the sizing formula (`instances * connection_limit + reserved < max_connections`, Prisma default `2*CPU+1`) are recorded in `docs/performance/benchmark.md`. No pool size was changed: the 100-user ladder already ran at 0 errors with the default, so a change would not be measurement-driven.
+- Verified: API build OK; `http.spec.ts` 5/5; `POOL CHECK PASS` on `resolveiq_integration`.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

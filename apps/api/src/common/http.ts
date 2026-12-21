@@ -11,10 +11,22 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const req = ctx.getRequest();
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | string[] = "Internal server error";
+    let retryAfter: string | null = null;
     if (exception instanceof HttpException) {
       status = exception.getStatus();
       const r: any = exception.getResponse();
       message = typeof r === "string" ? r : (r?.message ?? exception.message);
+    } else if ((exception as any)?.code === "P2024") {
+      // Prisma pool timeout: the DB is saturated, not broken. Retryable, so 503 + Retry-After
+      // (a 500 would tell clients and load balancers the request can never succeed).
+      status = HttpStatus.SERVICE_UNAVAILABLE;
+      message = "Database connection pool exhausted - retry shortly";
+      retryAfter = "5";
+    } else if ((exception as any)?.code === "P1001" || (exception as any)?.name === "PrismaClientInitializationError") {
+      // Database unreachable: same contract as /health/ready (503), so a load balancer drains the instance.
+      status = HttpStatus.SERVICE_UNAVAILABLE;
+      message = "Database unavailable - retry shortly";
+      retryAfter = "5";
     } else if (exception instanceof Error) {
       message = process.env.NODE_ENV === "production" ? "Internal server error" : exception.message;
     }
@@ -23,6 +35,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       level: "error", requestId, ...traceIds(), method: req?.method, path: req?.originalUrl || req?.url, status,
       error: (exception as Error)?.name, message: process.env.NODE_ENV === "production" ? undefined : (exception as Error)?.message,
     }), (exception as Error)?.stack);
+    if (retryAfter) res.setHeader?.("Retry-After", retryAfter);
     res.status(status).json({
       statusCode: status,
       message: Array.isArray(message) ? message.join(", ") : message,

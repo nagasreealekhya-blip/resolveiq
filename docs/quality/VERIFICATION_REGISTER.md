@@ -68,7 +68,7 @@ code. External reviews are recorded as pending until actually completed.
 | D3 | Backup restore into a clean DB | VERIFIED | 15/15 tables identical | 2026-12-20 |
 | D4 | Redis outage/recovery | VERIFIED | `shared-state.spec.ts` + multi-instance check | 2026-12-18 |
 | D5 | Redis failover | BLOCKED BY EXTERNAL RESOURCE | Needs a second host | - |
-| D6 | Connection-pool sizing / exhaustion | NOT TESTED | Defaults only | - |
+| D6 | Connection-pool sizing / exhaustion | PARTIALLY VERIFIED | P2024 measured and mapped to 503; sizing documented; no size changed (load ladder had 0 errors) | 2026-12-21 |
 | D7 | Point-in-time recovery | BLOCKED BY EXTERNAL RESOURCE | Needs managed PG/staging | - |
 | D8 | RTO/RPO documented | NOT IMPLEMENTED | - | - |
 | D9 | Analytics optimized on 100k rows | VERIFIED | `docs/performance/benchmark.md` | 2026-12-18 |

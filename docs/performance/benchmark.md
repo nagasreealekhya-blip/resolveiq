@@ -173,3 +173,25 @@ Same load profile (`node scripts/load-test-auth.mjs 25 200`, one run each, this 
 Both tails improved (-25% p95, -11% p99); p50 moved the other way in these single runs, so
 treat the deltas as directionally useful, not precise. The analytics endpoint itself is served
 from cache after the first request in each TTL window.
+
+## Connection pool behaviour (`scripts/pool-check.mjs`, 2026-12-21)
+
+Measured against `resolveiq_integration` with Prisma's `connection_limit`/`pool_timeout` URL
+parameters, burst = 5 concurrent queries of 400 ms each:
+
+| Pool | Timeout | Succeeded | P2024 (pool timeout) | Wall time |
+|---|---|---|---|---|
+| 1 | 1 s | 3 | **2** | 1407 ms |
+| 5 | 5 s | **5** | 0 | 756 ms |
+
+What this proves: a saturated pool fails fast with Prisma `P2024`, which the API now maps to
+**503 + Retry-After** instead of a generic 500 (unit-tested in `common/http.spec.ts`), and a
+right-sized pool absorbs the same burst with no errors.
+
+Sizing guidance (documented, deliberately not changed in code): PostgreSQL has a fixed
+`max_connections` (100 by default), so per-instance pool size must satisfy
+`instances * connection_limit + reserved < max_connections`. Prisma's default is `2 * CPU + 1`.
+The 100-concurrency load ladder already ran with the default pool at 0 errors, so no change is
+justified by measurement yet; set `?connection_limit=..&pool_timeout=..` on `DATABASE_URL` when
+instance count or database limits demand it. Redis *failover* remains unmeasured (needs a second
+host); Redis outage/recovery is covered by `shared-state.spec.ts`.
