@@ -1,4 +1,4 @@
-import { BadRequestException } from "@nestjs/common";
+import { BadRequestException, ConflictException } from "@nestjs/common";
 import { WorkflowsService } from "./workflows.service";
 import { matchesConditions, validateWorkflowDefinition } from "./workflow.types";
 
@@ -8,7 +8,7 @@ import { matchesConditions, validateWorkflowDefinition } from "./workflow.types"
  * bound, and "never fail the caller".
  */
 const rule = (over: any = {}) => ({
-  id: "r1", name: "Auto assign", trigger: "incident.created", enabled: true,
+  id: "r1", name: "Auto assign", trigger: "incident.created", enabled: true, version: 1,
   conditions: [{ field: "priority", op: "eq", value: "HIGH" }],
   actions: [{ type: "assign_team", params: { teamId: "t1" } }],
   ...over,
@@ -16,11 +16,12 @@ const rule = (over: any = {}) => ({
 
 function setup(over: any = {}) {
   const db: any = {
+    $transaction: jest.fn(async (fn: any) => fn(db)),
     workflowRule: {
       findMany: jest.fn(async () => [rule()]),
       findUnique: jest.fn(async () => rule()),
       create: jest.fn(async ({ data }: any) => ({ id: "r1", ...data })),
-      update: jest.fn(async ({ data }: any) => ({ ...rule(), ...data })),
+      updateMany: jest.fn(async () => ({ count: 1 })),
       delete: jest.fn(async () => ({})),
     },
     workflowRun: {
@@ -30,9 +31,10 @@ function setup(over: any = {}) {
       count: jest.fn(async () => 0),
     },
     incident: {
-      update: jest.fn(async () => ({})),
-      findUnique: jest.fn(async () => ({ priority: "MEDIUM", title: "VPN down", team: { managerId: "mgr1" }, category: { name: "Network" } })),
+      findUnique: jest.fn(async () => ({ id: "inc1", version: 3, priority: "MEDIUM", teamId: null, title: "VPN down", team: { managerId: "mgr1" }, category: { name: "Network" } })),
+      updateMany: jest.fn(async () => ({ count: 1 })),
     },
+    incidentHistory: { create: jest.fn(async ({ data }: any) => ({ id: "h1", ...data })) },
     knowledgeArticle: { findFirst: jest.fn(async () => ({ id: "kb1", title: "VPN fix" })) },
     ...over,
   };
@@ -81,9 +83,31 @@ describe("workflow execution", () => {
     const { svc, db, audit } = setup();
     const out = await svc.dispatch("incident.created", event());
     expect(out).toMatchObject({ matched: 1, succeeded: 1, failed: 0 });
-    expect(db.incident.update).toHaveBeenCalledWith({ where: { id: "inc1" }, data: { teamId: "t1" } });
+    // Version-guarded write, not a blind update: a concurrent edit can never be lost.
+    expect(db.incident.updateMany).toHaveBeenCalledWith({ where: { id: "inc1", version: 3 }, data: { teamId: "t1", version: { increment: 1 } } });
+    expect(db.incidentHistory.create).toHaveBeenCalledWith({ data: { incidentId: "inc1", actorId: "agent1", action: "WORKFLOW_TEAM_ASSIGNED", field: "teamId", oldValue: "", newValue: "t1" } });
     expect(db.workflowRun.update.mock.calls[0][0].data.status).toBe("SUCCEEDED");
     expect(audit.log).not.toHaveBeenCalled();
+  });
+
+  it("retries a lost version race instead of overwriting the concurrent edit", async () => {
+    const { svc, db } = setup();
+    db.incident.updateMany.mockResolvedValueOnce({ count: 0 }).mockResolvedValue({ count: 1 });
+    const out = await svc.dispatch("incident.created", event());
+    expect(out).toMatchObject({ succeeded: 1, failed: 0 });
+    expect(db.incident.updateMany).toHaveBeenCalledTimes(2);
+    // The losing attempt wrote no history; only the winning retry did.
+    expect(db.incidentHistory.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("dead-letters after persistent conflicts with no history side effects", async () => {
+    const { svc, db } = setup();
+    db.incident.updateMany.mockResolvedValue({ count: 0 });
+    const out = await svc.dispatch("incident.created", event());
+    expect(out.failed).toBe(1);
+    expect(db.incident.updateMany).toHaveBeenCalledTimes(3);
+    expect(db.incidentHistory.create).not.toHaveBeenCalled();
+    expect(db.workflowRun.update.mock.calls[0][0].data.status).toBe("DEAD_LETTER");
   });
 
   it("does not create a run when conditions do not match", async () => {
@@ -98,7 +122,7 @@ describe("workflow execution", () => {
     db.workflowRun.create.mockRejectedValueOnce(Object.assign(new Error("unique"), { code: "P2002" }));
     const out = await svc.dispatch("incident.created", event());
     expect(out).toMatchObject({ matched: 1, skipped: 1, succeeded: 0 });
-    expect(db.incident.update).not.toHaveBeenCalled();
+    expect(db.incident.updateMany).not.toHaveBeenCalled();
   });
 
   it("retries a failing action and ends in DEAD_LETTER", async () => {
@@ -171,8 +195,16 @@ describe("rule management", () => {
     await svc.updateRule("r1", { enabled: false }, u, {});
     await svc.removeRule("r1", u, {});
     expect(db.workflowRule.create).toHaveBeenCalled();
-    expect(db.workflowRule.update.mock.calls[0][0].data.version).toEqual({ increment: 1 });
+    expect(db.workflowRule.updateMany.mock.calls[0][0].where).toEqual({ id: "r1", version: 1 });
+    expect(db.workflowRule.updateMany.mock.calls[0][0].data.version).toEqual({ increment: 1 });
     expect(db.workflowRule.delete).toHaveBeenCalledWith({ where: { id: "r1" } });
     expect(audit.log.mock.calls.map((c: any) => c[1])).toEqual(["WORKFLOW_CREATED", "WORKFLOW_UPDATED", "WORKFLOW_DELETED"]);
+  });
+  it("rejects a concurrent rule edit with 409 and writes no audit entry", async () => {
+    const { svc, db, audit } = setup();
+    db.workflowRule.updateMany.mockResolvedValue({ count: 0 });
+    const u: any = { sub: "admin1", roles: ["SUPER_ADMIN"], permissions: ["*"] };
+    await expect(svc.updateRule("r1", { enabled: false }, u, {})).rejects.toBeInstanceOf(ConflictException);
+    expect(audit.log).not.toHaveBeenCalled();
   });
 });

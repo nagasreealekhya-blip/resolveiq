@@ -2,8 +2,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, Ticket, PlusCircle, BookOpen, Bell, Users, BarChart3, Settings, Shield, Layers, RefreshCcw, FileText, Award, User, ListTodo, CheckSquare, Zap } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, post } from "../lib/api";
+import { useNotificationStream } from "../lib/useNotificationStream";
 
 export const NAV:any[]=[
   {href:"/dashboard",label:"Dashboard",icon:LayoutDashboard},
@@ -42,7 +44,14 @@ export const NAV:any[]=[
 ];
 export default function Sidebar({user}:any){
   const path=usePathname(); const [unread,setUnread]=useState(0); const [dark,setDark]=useState(false);
-  useEffect(()=>{ api("/notifications/unread-count").then((d:any)=>setUnread(d.unread||0)).catch(()=>{}); },[path]);
+  const qc=useQueryClient();
+  const refresh=useCallback(()=>{
+    api("/notifications/unread-count").then((d:any)=>setUnread(d.unread||0)).catch(()=>{});
+    qc.invalidateQueries({queryKey:["notifs"]});
+  },[qc]);
+  useEffect(()=>{ refresh(); },[path, refresh]);
+  // Real-time badge: pushed over SSE, with bounded polling if the stream stays down.
+  useNotificationStream(refresh);
   const visible=NAV.filter(n=>!n.roles||n.roles.some((r:string)=>user?.roles?.includes(r)));
   const logout=async()=>{ await post("/auth/logout",{}).catch(()=>{}); location.href="/login"; };
   return <aside className="flex h-full w-64 flex-col bg-slate-900 text-slate-200">

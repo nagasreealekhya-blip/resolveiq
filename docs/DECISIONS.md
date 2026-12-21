@@ -22,4 +22,7 @@
 - 2026-12-17: AI_TIMEOUT_MS=5000 retained for interactive paths on slow CPUs (measured live classify 19-25s); fallback is primary interactive mode, provider accepted when timeout raised + enum normalization.
 - 2026-12-17: multi-tenancy deferred — single-org only until SAAS_ASSESSMENT proposal is implemented (no tenant schema changes made).
 - 2026-12-18: every list endpoint returns the `{data, meta}` envelope (reference-data lists paginate too; web dropdowns request `?limit=100`). DTOs carry UUID/date/length/range constraints and the global ValidationPipe forbids non-whitelisted properties. OpenAPI artifact (`docs/openapi.json`) is generated from `dist` and drift-checked in CI.
+- 2026-12-21: workflow automation writes incidents through the same version guard + transactional history as the interactive path, and rule edits are version-guarded (409 on a concurrent edit).
+- 2026-12-21: no learned classifier is shipped. Naive Bayes / TF-IDF centroid were trained on the dev half of the 304-case set and selected by 5-fold CV inside dev; the best candidate scored 58.6% CV and 66.1% on the held-out test half vs the heuristic's 73.7%. The heuristic remains the production default; the experiment is reproducible via `ai:eval`.
+- 2026-12-21: notification push uses Server-Sent Events (`GET /notifications/stream`) with an in-process per-user fan-out and a bounded web polling fallback. Multi-instance fan-out is out of scope until Redis pub/sub is added; push never fires from inside a caller transaction.
 

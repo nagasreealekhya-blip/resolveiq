@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"; import { api, 
 import { Button, Card, Spinner, Empty, Badge, fmtDate, useToast } from "../../../components/ui";
 export default function Notifications(){
   const qc=useQueryClient(); const toast=useToast();
-  const q=useQuery({queryKey:[" notifs".trim()],queryFn:()=>api("/notifications?limit=50")});
+  const q=useQuery({queryKey:["notifs"],queryFn:()=>api("/notifications?limit=50")});
   const rows=q.data?.data||[];
   const mark=async(id?:string)=>{ id?await patch(`/notifications/${id}/read`,{}):await patch("/notifications/read-all",{}); qc.invalidateQueries(); toast("Marked read"); };
   return <div><div className="mb-4 flex justify-between"><h1 className="text-2xl font-bold">Notifications <span className="text-sm text-slate-600">({q.data?.unread||0} unread)</span></h1><Button variant="secondary" onClick={()=>mark()}>Mark all read</Button></div>

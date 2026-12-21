@@ -596,6 +596,24 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - Full production build (shared + API + web) booted without Docker: API from `dist` with `NODE_ENV=production` on :4000, web via `next start` on :3000. Health/live/ready 200, `/login` 200, metrics 404 without token (production rule), `smoke.mjs` PASS and `security-checks.mjs` ALL PASS against it. Evidence: `docs/verification/production-mode-local-2026-12-20.md`.
 - Still NOT a real deployment: no remote host, registry, TLS or secrets; the SSH deploy workflow remains unexecuted, and the Docker images could not be re-verified (engine unavailable on this host).
 
+## Workflow automation: version guards + incident history (2026-12-21, verified)
+- Closed the workflow gaps recorded in the correctness blueprint. `WorkflowRule` updates now claim the row with `updateMany where {id, version}` (409 on a concurrent admin edit, no audit entry written on the losing side), and incident-mutating actions (`assign_team`, `set_priority`, `escalate_incident`) no longer issue a blind `incident.update`.
+- New `WorkflowsService.mutateIncident` runs the guarded write (`where {id, version}`, `version: {increment:1}`) and its `IncidentHistory` row in one `$transaction`, like the interactive incident path. A lost race throws a retryable error, so the executor re-reads and retries; a persistent conflict ends in `DEAD_LETTER` with no history side effects.
+- Tests: 5 new/updated in `workflows.service.spec.ts` (guarded write + history payload, retry after a lost race, dead-letter without history, guarded rule update, 409 on a concurrent rule edit). Workflow suite **19/19**.
+
+## Learned classifier experiment: no held-out improvement (2026-12-21, measured)
+- Blueprint item C asked for a real classifier attempt, not a nicer-looking AI. Implemented `ai/ai-learned.ts` (pure): word unigram+bigram tokenization, multinomial Naive Bayes with Laplace smoothing and hapax pruning, TF-IDF nearest centroid as a second family, a heuristic-fallback combinator, and deterministic k-fold cross-validation.
+- **Protocol:** the same 304-case dataset and the same hash-keyed 40% test split. Model selection is 5-fold CV **inside dev only** (186 cases); the best-CV candidate is quoted once on the untouched test half (118 cases).
+- **Result:** best CV candidate was TF-IDF centroid (minDoc 1) at **58.6%** CV category accuracy; on test it scored **66.1%** vs the heuristic's **73.7%** (macro F1 65.8% vs 73.1%). Naive Bayes fitted on all of dev and scored on dev shows ~96%, which is pure leakage (every case was in its own training set) - its CV score is 56.5%.
+- **Decision:** per the acceptance rule, no learned model is promoted; the heuristic remains the production default. The experiment is reproducible via `pnpm --filter @apps/api ai:eval` and is recorded in `docs/performance/ai-eval-report.md` (+ `.json`). 14 new tests (`ai-learned.spec.ts`) pin tokenization, smoothing, determinism, CV math and split stability.
+
+## Real-time notifications (SSE) + workflow/AI follow-ups (2026-12-21, verified)
+- `GET /api/v1/notifications/stream` (`@Sse`, `notifications:read`) pushes per-user Server-Sent Events via `NotificationStream` (in-process Subject per connection, 25s keep-alive ping, cleanup on disconnect; `takeUntil` shutdown signal completes clients and releases heartbeat timers).
+- `NotificationService.create` publishes only after a standalone write, never inside a caller transaction (the row could still roll back); disabled in-app notifications are not pushed.
+- Web `Sidebar` subscribes through `useNotificationStream`: EventSource with credentials, fallback to bounded polling after 3 consecutive errors (stopped when the stream reopens, or immediately when `EventSource` is unavailable), refreshing unread count and the notifications query. Multi-instance caveat: push reaches clients on the same API instance only; polling covers the rest (Redis pub/sub is the extension point).
+- Verification fixes: constructor property/method name collision (`stream`) in `NotificationsService`, and shutdown previously completed only the subject while the heartbeat interval kept running (hung Jest + leaked timer).
+- Verified: API build OK; full unit suite **582 passed / 4 skipped** (63 suites passed, 1 skipped); web `next build` + `next lint` clean; OpenAPI regenerated (104 paths, now includes `/api/v1/notifications/stream`). E2E not re-run in this pass.
+
 ## Known limitations
 - Email: adapter verified over **real SMTP protocol against a local sink** (`scripts/smtp-sink-test.mjs` PASS: envelope, template subject + reset link captured); external provider delivery unverified (no credentials available), unconfigured = safe no-op.
 - Portfolio: screenshots captured via Playwright into `docs/screenshots/` (login/dashboard/incidents/analytics/admin-users/knowledge-base) and embedded in README; tracked-files secrets scan clean (both `.env` ignored).

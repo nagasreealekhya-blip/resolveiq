@@ -13,6 +13,7 @@ import { mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
 import { EVAL_DATASET } from "./ai-eval.dataset";
 import { evaluatePredictions, EvalReport, Prediction, splitDataset } from "./ai-eval";
+import { crossValidate, predictCentroid, predictNaiveBayes, trainCentroid, trainNaiveBayes } from "./ai-learned";
 import { classifyPrompt, heuristicClassify, ollamaChat, parseClassification } from "./ai.service";
 
 const ROOT = join(__dirname, "..", "..", "..", "..");
@@ -72,6 +73,20 @@ async function main() {
   const { dev, test } = splitDataset(EVAL_DATASET);
   const devReport = evaluatePredictions(dev, heuristicPredict);
   const testReport = evaluatePredictions(test, heuristicPredict);
+  // Learned experiment under the same protocol: compare model families by 5-fold
+  // cross-validation *inside dev only*, then quote the untouched test half once for
+  // the best CV candidate. Fitting on all of dev and scoring dev would be leakage.
+  const candidates = [
+    { name: "Naive Bayes, minDoc 1", fit: (tr: typeof dev) => trainNaiveBayes(tr, c => c.category, { minDocCount: 1 }), predict: (m: any, t: string) => predictNaiveBayes(m, t)?.label ?? null },
+    { name: "Naive Bayes, minDoc 2", fit: (tr: typeof dev) => trainNaiveBayes(tr, c => c.category, { minDocCount: 2 }), predict: (m: any, t: string) => predictNaiveBayes(m, t)?.label ?? null },
+    { name: "Naive Bayes, minDoc 2, alpha 0.5", fit: (tr: typeof dev) => trainNaiveBayes(tr, c => c.category, { minDocCount: 2, alpha: 0.5 }), predict: (m: any, t: string) => predictNaiveBayes(m, t)?.label ?? null },
+    { name: "TF-IDF centroid, minDoc 1", fit: (tr: typeof dev) => trainCentroid(tr, c => c.category, { minDocCount: 1 }), predict: (m: any, t: string) => predictCentroid(m, t)?.label ?? null },
+    { name: "TF-IDF centroid, minDoc 2", fit: (tr: typeof dev) => trainCentroid(tr, c => c.category, { minDocCount: 2 }), predict: (m: any, t: string) => predictCentroid(m, t)?.label ?? null },
+  ].map(c => ({ ...c, cv: crossValidate(dev, 5, c.fit as any, c.predict as any) }));
+  const best = candidates.reduce((a, b) => (b.cv > a.cv ? b : a));
+  const bestModel = best.fit(dev);
+  const bestTest = evaluatePredictions(test, text => ({ category: best.predict(bestModel as any, text) ?? heuristicPredict(text).category, priority: heuristicPredict(text).priority }));
+  const learnedWins = bestTest.category.accuracy > testReport.category.accuracy;
   const datasetHash = createHash("sha256").update(JSON.stringify(EVAL_DATASET)).digest("hex").slice(0, 16);
   const model = process.env.OLLAMA_MODEL || "qwen3.5:9b";
 
@@ -125,6 +140,19 @@ async function main() {
     `| Priority within one level | ${pct(devReport.priorityWithinOneLevel)} | ${pct(testReport.priorityWithinOneLevel)} |`,
     `| Severe recall | ${pct(devReport.severeRecall)} | ${pct(testReport.severeRecall)} |`,
     "",
+    "### Learned classifier experiment (same split, model selection by cross-validation)",
+    `Two model families (multinomial Naive Bayes and TF-IDF nearest centroid) over word unigrams+bigrams, compared by 5-fold cross-validation **inside dev only** (${dev.length} cases), then the best-CV candidate is quoted once on the untouched test half (${test.length} cases).`,
+    "",
+    "| Candidate | Dev 5-fold CV category accuracy |",
+    "|---|---|",
+    ...candidates.map(c => `| ${c.name} | ${pct(c.cv)} |`),
+    `| Heuristic (dev, for reference) | ${pct(devReport.category.accuracy)} |`,
+    "",
+    `Best CV candidate: **${best.name}** (CV ${pct(best.cv)}). On test: category ${pct(bestTest.category.accuracy)} vs heuristic ${pct(testReport.category.accuracy)} (macro F1 ${pct(bestTest.category.macroF1)} vs ${pct(testReport.category.macroF1)}).`,
+    `Decision rule: promote a learned model only if it beats the heuristic on the held-out half. **Result: ${learnedWins ? "learned wins - candidate for integration" : "no held-out improvement - the heuristic stays the production default"}.**`,
+    "",
+    "Why the naive alternative is misleading: fitting on all of dev and scoring dev gives Naive Bayes ~96%, but its CV score is far lower - every dev case was in its own training set. The test number confirms the CV estimate, not the optimistic one.",
+    "",
     "### Category per-class metrics",
     classTable(heuristic.category),    "",
     "### Category confusion matrix",
@@ -175,7 +203,7 @@ async function main() {
 
   mkdirSync(OUT_DIR, { recursive: true });
   writeFileSync(join(OUT_DIR, "ai-eval-report.md"), md);
-  writeFileSync(join(OUT_DIR, "ai-eval-results.json"), JSON.stringify({ datasetHash, n: EVAL_DATASET.length, heuristic, dev: devReport, test: testReport, comparison }, null, 2) + "\n");
+  writeFileSync(join(OUT_DIR, "ai-eval-results.json"), JSON.stringify({ datasetHash, n: EVAL_DATASET.length, heuristic, dev: devReport, test: testReport, learned: { candidates, best: best.name, bestCv: best.cv, test: bestTest, wins: learnedWins }, comparison }, null, 2) + "\n");
   console.log(`AI eval: ${EVAL_DATASET.length} cases · category ${pct(heuristic.category.accuracy)} · macroF1 ${pct(heuristic.category.macroF1)} · priority ${pct(heuristic.priority.accuracy)} · severe recall ${pct(heuristic.severeRecall)}`);
   console.log(`Held out: test n=${testReport.n} · category ${pct(testReport.category.accuracy)} · macroF1 ${pct(testReport.category.macroF1)} · priority ${pct(testReport.priority.accuracy)}`);
   console.log(`Report written to docs/performance/ai-eval-report.md`);

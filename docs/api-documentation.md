@@ -21,6 +21,20 @@ CI-drift-checked: **`docs/openapi.json`** (98 paths, regenerated with `node scri
 - **Probes/metrics:** `GET /health`, `/health/live`, `/health/ready` (503 when the DB is down);
   `GET /metrics` (Prometheus, token-gated in production).
 
+## Versioning and deprecation policy
+The API is versioned in the URL (`/api/v1`). Within v1:
+- **Compatible (no notice):** adding endpoints, optional request fields, response fields, or new
+  enum values the client is expected to ignore; changing error messages.
+- **Deprecation (at least one minor release of notice):** removing or renaming a field/endpoint,
+  changing a default, tightening validation. Deprecated items are marked in Swagger with
+  `@deprecated` and announced in `docs/RELEASE_NOTES.md`; both the old and new behaviour remain
+  available during the window.
+- **Breaking:** only in a new major version (`/api/v2`), with the previous version served in
+  parallel for one release cycle.
+- Clients must tolerate unknown response fields. The web client's usage is checked against the
+  OpenAPI artifact on every CI run (`scripts/web-contract.mjs`), so an accidental removal is caught
+  before release rather than by a user.
+
 ## Endpoint groups
 | Group | Highlights |
 |---|---|

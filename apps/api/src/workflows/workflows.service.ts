@@ -1,10 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { createHash } from "crypto";
 import { PrismaService } from "../prisma.service";
 import { AuditService, NotificationService } from "../common/helpers";
 import { EmailService } from "../common/email.service";
 import { JwtUser } from "../common/auth";
-import { pagination, paged } from "../common/helpers";
+import { pagination, paged, versionWhere } from "../common/helpers";
 import {
   MAX_ATTEMPTS, MAX_DEPTH, matchesConditions, validateWorkflowDefinition,
   WorkflowAction, WorkflowTrigger,
@@ -67,9 +67,14 @@ export class WorkflowsService {
     if (dto.trigger !== undefined || dto.actions !== undefined || dto.conditions !== undefined) {
       this.definition({ trigger: dto.trigger ?? existing.trigger, conditions: dto.conditions ?? existing.conditions, actions: dto.actions ?? existing.actions });
     }
-    const rule = await this.db.workflowRule.update({ where: { id }, data: { name: dto.name, description: dto.description, trigger: dto.trigger, conditions: dto.conditions, actions: dto.actions, enabled: dto.enabled, version: { increment: 1 } } });
+    // Optimistic concurrency: two admins editing the same rule cannot silently overwrite each other.
+    const claimed = await this.db.workflowRule.updateMany({
+      where: { id, ...versionWhere(existing) },
+      data: { name: dto.name, description: dto.description, trigger: dto.trigger, conditions: dto.conditions, actions: dto.actions, enabled: dto.enabled, version: { increment: 1 } },
+    });
+    if (claimed.count === 0) throw new ConflictException("This workflow rule was modified concurrently. Reload it and retry.");
     await this.audit.log(u.sub, "WORKFLOW_UPDATED", "WorkflowRule", id, dto, req);
-    return rule;
+    return this.getRule(id);
   }
   async removeRule(id: string, u: JwtUser, req: any) {
     await this.getRule(id);
@@ -130,23 +135,41 @@ export class WorkflowsService {
     return summary;
   }
 
+  /**
+   * Version-guarded incident mutation for workflow actions: the row write and its
+   * history entry commit in one transaction, and a concurrent user edit can never be
+   * overwritten (the version no longer matches → the executor retries and re-reads).
+   */
+  private async mutateIncident(
+    incidentId: string,
+    actorId: string | undefined,
+    plan: (inc: any) => { data: any; action: string; field: string; oldValue: string; newValue: string },
+  ) {
+    await this.db.$transaction(async (tx: any) => {
+      const inc = await tx.incident.findUnique({ where: { id: incidentId }, select: { id: true, version: true, priority: true, teamId: true } });
+      if (!inc) throw new PermanentActionError("incident not found");
+      const { data, action, field, oldValue, newValue } = plan(inc);
+      const claimed = await tx.incident.updateMany({ where: { id: incidentId, ...versionWhere(inc) }, data: { ...data, version: { increment: 1 } } });
+      if (claimed.count === 0) throw new Error("incident modified concurrently - retrying");
+      await tx.incidentHistory.create({ data: { incidentId, actorId: actorId ?? null, action, field, oldValue, newValue } });
+    });
+  }
+
   private async runAction(action: WorkflowAction, ctx: { rule: any; event: WorkflowEvent; depth: number }) {
     const incidentId = ctx.event.entityType === "Incident" ? ctx.event.entityId : undefined;
     const params = action.params ?? {};
     switch (action.type) {
       case "assign_team":
         if (!incidentId) throw new PermanentActionError("assign_team needs an Incident event");
-        await this.db.incident.update({ where: { id: incidentId }, data: { teamId: params.teamId as string } });
+        await this.mutateIncident(incidentId, ctx.event.actorId, (inc) => ({ data: { teamId: params.teamId as string }, action: "WORKFLOW_TEAM_ASSIGNED", field: "teamId", oldValue: inc.teamId ?? "", newValue: String(params.teamId) }));
         return;
       case "set_priority":
         if (!incidentId) throw new PermanentActionError("set_priority needs an Incident event");
-        await this.db.incident.update({ where: { id: incidentId }, data: { priority: params.priority as any } });
+        await this.mutateIncident(incidentId, ctx.event.actorId, (inc) => ({ data: { priority: params.priority as any }, action: "WORKFLOW_PRIORITY_CHANGED", field: "priority", oldValue: inc.priority, newValue: String(params.priority) }));
         return;
       case "escalate_incident": {
         if (!incidentId) throw new PermanentActionError("escalate_incident needs an Incident event");
-        const inc = await this.db.incident.findUnique({ where: { id: incidentId }, select: { priority: true } });
-        if (!inc) throw new PermanentActionError("incident not found");
-        await this.db.incident.update({ where: { id: incidentId }, data: { priority: NEXT_PRIORITY[inc.priority] as any } });
+        await this.mutateIncident(incidentId, ctx.event.actorId, (inc) => ({ data: { priority: NEXT_PRIORITY[inc.priority] as any }, action: "WORKFLOW_ESCALATED", field: "priority", oldValue: inc.priority, newValue: NEXT_PRIORITY[inc.priority] }));
         return;
       }
       case "notify_manager": {

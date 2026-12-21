@@ -1,3 +1,4 @@
+import { lastValueFrom, of } from "rxjs";
 import { NotificationsService } from "./notifications.service";
 
 /**
@@ -99,5 +100,20 @@ describe("NotificationsService reads/writes", () => {
     const { s, db } = setupCrud();
     await expect(s.remove("n1", u)).resolves.toEqual({ success: true });
     expect(db.notification.deleteMany).toHaveBeenCalledWith({ where: { id: "n1", userId: "emp1" } });
+  });
+});
+
+describe("NotificationsService SSE stream", () => {
+  it("subscribes the caller to the fan-out", () => {
+    const events = of({ type: "notification", data: { id: "n1" } });
+    const stream: any = { subscribe: jest.fn(() => events) };
+    const s = new NotificationsService({} as any, stream);
+    expect(s.stream(u)).toBe(events);
+    expect(stream.subscribe).toHaveBeenCalledWith("emp1");
+  });
+
+  it("completes immediately when no stream provider is available", async () => {
+    const s = new NotificationsService({} as any);
+    await expect(lastValueFrom(s.stream(u), { defaultValue: null })).resolves.toBeNull();
   });
 });

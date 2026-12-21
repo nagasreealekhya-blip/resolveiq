@@ -1,6 +1,7 @@
-import { Injectable, ConflictException, Logger } from "@nestjs/common";
+import { Injectable, ConflictException, Logger, Optional } from "@nestjs/common";
 import { PrismaService } from "../prisma.service";
 import { EmailService, Templates } from "./email.service";
+import { NotificationStream } from "./notification-stream";
 export function dateKey(d:Date){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
 /** Parse a JWT-style duration ("900", "15m", "1h", "7d") into milliseconds. Invalid input falls back. */
 export function durationMs(value:string|undefined,fallbackMs:number):number{
@@ -37,11 +38,14 @@ export { TRANSITIONS } from "./constants";
   }
 }
 @Injectable() export class NotificationService {
-  constructor(private db:PrismaService, private email:EmailService){}
+  constructor(private db:PrismaService, private email:EmailService, @Optional() private stream?:NotificationStream){}
   /** `client` lets a caller enlist the notification in its own transaction (defaults to the shared client). */
   async create(userId:string,type:string,title:string,body?:string,link?:string,data?:any,client:any=this.db){
     const pref=await client.notificationPreference.findUnique({where:{userId}}).catch(()=>null);
     const created = (pref && pref.inApp===false) ? null : await client.notification.create({data:{userId,type,title,body,link,data}});
+    // Push only after a standalone write. Inside a caller's transaction the row may still
+    // roll back, so streaming there would announce a notification that never existed.
+    if(created && client===this.db) this.stream?.publish(userId,{type:"notification",data:{id:created.id,type,title,body,link,createdAt:created.createdAt}});
     if(pref?.email){
       const u=await client.user.findUnique({where:{id:userId},select:{email:true}}).catch(()=>null);
       if(u?.email){ const origin=process.env.WEB_ORIGIN||"http://localhost:3000";

@@ -2,6 +2,7 @@ import { Global, Module, Injectable, Logger } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
 import { PrismaService } from "../prisma.service";
 import { AuditService, NotificationService } from "./helpers";
+import { NotificationStream } from "./notification-stream";
 import { EmailService } from "./email.service";
 import { IdempotencyService } from "./idempotency.service";
 import { RetentionService } from "./retention.service";
@@ -46,5 +47,5 @@ import { metrics } from "./metrics";
     if(breaches) this.logger.warn(`${breaches} SLA breach(es) recorded`);
   }
 }
-@Global() @Module({ providers:[PrismaService,AuditService,NotificationService,EmailService,SlaScheduler,IdempotencyService,RetentionService], exports:[PrismaService,AuditService,NotificationService,EmailService,IdempotencyService,RetentionService] })
+@Global() @Module({ providers:[PrismaService,AuditService,NotificationService,NotificationStream,EmailService,SlaScheduler,IdempotencyService,RetentionService], exports:[PrismaService,AuditService,NotificationService,NotificationStream,EmailService,IdempotencyService,RetentionService] })
 export class CommonModule {}
