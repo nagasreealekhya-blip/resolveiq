@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { INCIDENT_STATUSES, PRIORITIES } from "@resolveiq/shared";
 import { api } from "../lib/api";
 import { Card, Skeleton, Empty, ErrorBox, Badge, Button, fmtDate, userName } from "./ui";
 export default function IncidentList({mine=false,title="Incidents"}:any){
@@ -16,8 +17,8 @@ export default function IncidentList({mine=false,title="Incidents"}:any){
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold">{title}</h1><Link href="/incidents/new"><Button>+ New Incident</Button></Link></div>
     <div className="mb-4 flex flex-wrap gap-2">
       <input placeholder="Search title/description…" className="w-64" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/>
-      <select aria-label="Status filter" value={status} onChange={e=>setStatus(e.target.value)} className="w-44"><option value="">All statuses</option>{["OPEN","ASSIGNED","IN_PROGRESS","PENDING","RESOLVED","CLOSED","REOPENED"].map(s=><option key={s}>{s}</option>)}</select>
-      <select aria-label="Priority filter" value={priority} onChange={e=>setPriority(e.target.value)} className="w-40"><option value="">All priorities</option>{["CRITICAL","HIGH","MEDIUM","LOW"].map(s=><option key={s}>{s}</option>)}</select>
+      <select aria-label="Status filter" value={status} onChange={e=>setStatus(e.target.value)} className="w-44"><option value="">All statuses</option>{INCIDENT_STATUSES.map(s=><option key={s}>{s}</option>)}</select>
+      <select aria-label="Priority filter" value={priority} onChange={e=>setPriority(e.target.value)} className="w-40"><option value="">All priorities</option>{PRIORITIES.map(s=><option key={s}>{s}</option>)}</select>
       <select aria-label="Sort order" value={sort} onChange={e=>setSort(e.target.value)} className="w-44"><option value="-createdAt">Newest</option><option value="createdAt">Oldest</option><option value="-priority">Priority</option></select>
     </div>
     {q.isLoading?<Card className="p-0"><Skeleton rows={8}/></Card>:q.error?<ErrorBox msg={(q.error as any).message}/>:rows.length===0?<Card><Empty msg="No incidents match. Create one!"/></Card>:

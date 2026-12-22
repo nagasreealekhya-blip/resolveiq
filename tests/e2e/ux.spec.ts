@@ -66,7 +66,9 @@ test("keyboard only: sign in, navigate to incidents and search", async ({ page, 
   const palette = page.getByRole("combobox", { name: "Search" });
   await expect(palette).toBeFocused();
   await page.keyboard.type("printer");
-  await expect(page.getByRole("option").first()).toBeVisible();
+  // Scope to the palette listbox: page filters behind the dialog also contain option roles.
+  const firstResult = page.getByRole("listbox", { name: "Search results" }).getByRole("option").first();
+  await expect(firstResult).toBeVisible();
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/incidents\/.+/);
 });

@@ -4,10 +4,12 @@ import { usePathname } from "next/navigation";
 import { LayoutDashboard, Ticket, PlusCircle, BookOpen, Bell, Users, BarChart3, Settings, Shield, Layers, RefreshCcw, FileText, Award, User, ListTodo, CheckSquare, Zap } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { ROLES } from "@resolveiq/shared";
 import { api, post } from "../lib/api";
 import { useNotificationStream } from "../lib/useNotificationStream";
 
-export const NAV:any[]=[
+type Role = (typeof ROLES)[number];
+export const NAV:{href:string;label:string;icon:any;roles?:Role[]}[]=[
   {href:"/dashboard",label:"Dashboard",icon:LayoutDashboard},
   {href:"/incidents",label:"Incidents",icon:Ticket},
   {href:"/my-incidents",label:"My Incidents",icon:ListTodo},

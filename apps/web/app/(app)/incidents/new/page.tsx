@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react"; import { useQuery } from "@tanstack/react-query"; import { useRouter } from "next/navigation";
+import { PRIORITIES } from "@resolveiq/shared";
 import { api, post } from "../../../../lib/api"; import { Button, Card, ErrorBox, Field, useToast } from "../../../../components/ui";
 export default function NewIncident(){
   const router=useRouter(); const toast=useToast(); const [f,setF]=useState<any>({priority:"MEDIUM"}); const [err,setErr]=useState(""); const [ai,setAi]=useState<any>(null);
@@ -13,7 +14,7 @@ export default function NewIncident(){
     <Field label="Description"><textarea rows={4} required value={f.description||""} onChange={e=>setF({...f,description:e.target.value})}/></Field>
     <div className="grid grid-cols-2 gap-3">
       <Field label="Category"><select value={f.categoryId||""} onChange={e=>setF({...f,categoryId:e.target.value||null})}><option value="">Select…</option>{(cats.data?.data||[]).map((c:any)=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-      <Field label="Priority"><select value={f.priority} onChange={e=>setF({...f,priority:e.target.value})}>{["CRITICAL","HIGH","MEDIUM","LOW"].map(p=><option key={p}>{p}</option>)}</select></Field>
+      <Field label="Priority"><select value={f.priority} onChange={e=>setF({...f,priority:e.target.value})}>{PRIORITIES.map(p=><option key={p}>{p}</option>)}</select></Field>
       <Field label="Assign to (optional)"><select value={f.assigneeId||""} onChange={e=>setF({...f,assigneeId:e.target.value||null})}><option value="">Unassigned</option>{(users.data?.data||[]).map((u:any)=><option key={u.id} value={u.id}>{u.firstName} {u.lastName} — {u.userRoles?.map((r:any)=>r.role.name).join(",")}</option>)}</select></Field>
       <Field label="Team (optional)"><select value={f.teamId||""} onChange={e=>setF({...f,teamId:e.target.value||null})}><option value="">None</option>{(teams.data?.data||[]).map((t:any)=><option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
     </div>

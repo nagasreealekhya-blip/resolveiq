@@ -1,4 +1,5 @@
 import { Injectable, ConflictException, Logger, Optional } from "@nestjs/common";
+import type { Paged } from "@resolveiq/shared";
 import { PrismaService } from "../prisma.service";
 import { EmailService, Templates } from "./email.service";
 import { NotificationStream } from "./notification-stream";
@@ -16,7 +17,7 @@ export function unknownCodes(requested:string[],known:string[]):string[]{
   const k=new Set(known); return [...new Set(requested)].filter(c=>!k.has(c));
 }
 export function pagination(q:any){ const page=Math.max(1,parseInt(q.page||"1")); const limit=Math.min(100,Math.max(1,parseInt(q.limit||"20"))); return {skip:(page-1)*limit,take:limit,page,limit}; }
-export function paged(data:any[],total:number,page:number,limit:number){ return {data,meta:{total,page,limit,totalPages:Math.ceil(total/limit)}}; }
+export function paged<T>(data:T[],total:number,page:number,limit:number):Paged<T>{ return {data,meta:{total,page,limit,totalPages:Math.ceil(total/limit)}}; }
 /** Optimistic-concurrency guard for read-then-write updates: pair with `version:{increment:1}` in the update data. Rows predating the column (unit mocks) omit the guard instead of failing. */
 export function versionWhere(row:{version?:number}|null|undefined){ return row?.version!==undefined?{version:row.version}:{}; }
 /** A guarded update whose version no longer matches loses the race exactly like a missing row (Prisma P2025) — surface that as 409, never 500. */

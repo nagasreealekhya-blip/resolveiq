@@ -1,37 +1,21 @@
+import {
+  CONDITION_FIELDS, CONDITION_OPS, PRIORITIES, WORKFLOW_ACTIONS, WORKFLOW_TRIGGERS,
+  type WorkflowAction, type WorkflowActionType, type WorkflowCondition, type WorkflowTrigger,
+} from "@resolveiq/shared";
+
+export {
+  CONDITION_FIELDS, CONDITION_OPS, PRIORITIES, WORKFLOW_ACTIONS, WORKFLOW_TRIGGERS,
+  type WorkflowAction, type WorkflowActionType, type WorkflowCondition, type WorkflowTrigger,
+};
+
 /**
  * Workflow automation vocabulary (v1.0 Phase 2).
  *
  * A rule is DATA: an allowlisted trigger, declarative conditions and an allowlisted
- * action list. There is deliberately no expression language and no JavaScript
- * evaluation - anything outside these lists is rejected when the rule is saved.
+ * action list. The vocabulary lives in @resolveiq/shared so the API and the admin UI
+ * validate/build the same options. There is deliberately no expression language and
+ * no JavaScript evaluation - anything outside these lists is rejected when the rule is saved.
  */
-export const WORKFLOW_TRIGGERS = [
-  "incident.created",
-  "incident.priority_changed",
-  "incident.status_changed",
-  "service_request.created",
-  "sla.breached",
-] as const;
-export type WorkflowTrigger = typeof WORKFLOW_TRIGGERS[number];
-
-export const CONDITION_FIELDS = ["priority", "category", "teamId", "requestType", "role", "slaStatus", "businessHours"] as const;
-export const CONDITION_OPS = ["eq", "in", "exists"] as const;
-export type WorkflowCondition = { field: typeof CONDITION_FIELDS[number]; op: typeof CONDITION_OPS[number]; value?: unknown };
-
-export const WORKFLOW_ACTIONS = [
-  "assign_team",
-  "set_priority",
-  "notify_manager",
-  "escalate_incident",
-  "create_approval_task",
-  "recommend_kb",
-  "send_email",
-  "audit_event",
-] as const;
-export type WorkflowActionType = typeof WORKFLOW_ACTIONS[number];
-export type WorkflowAction = { type: WorkflowActionType; params?: Record<string, unknown> };
-
-export const PRIORITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const;
 
 /** Hard safety limits, enforced at save time and at execution time. */
 export const MAX_ACTIONS = 10;

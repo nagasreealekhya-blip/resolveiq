@@ -12,10 +12,11 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildImportGraph, checkModuleBoundaries, findCycles } from "./lib/import-graph.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE_EXT = /\.(ts|tsx|js|mjs|cjs)$/;
-const SKIP = new Set(["node_modules", ".next", "dist", ".git", "coverage", "test-results"]);
+const SKIP = new Set(["node_modules", ".next", ".next-e2e", ".next-check", "dist", ".git", "coverage", "test-results", "playwright-report"]);
 
 /** Each zone: where it lives, which specifiers it may not use, and which roots it may not resolve into. */
 const ZONES = [
@@ -58,8 +59,24 @@ for (const zone of ZONES) {
   }
 }
 
+// Frontend import graph: no import cycles, and feature modules under
+// apps/web/modules are imported only through their public index entry.
+const webBase = resolve(ROOT, "apps/web");
+const webFiles = walk(webBase).filter(f => SOURCE_EXT.test(f)).map(f => resolve(f));
+const webGraph = buildImportGraph(webFiles, f => readFileSync(f, "utf8"));
+const rel = f => relative(ROOT, f).replace(/\\/g, "/");
+for (const cycle of findCycles(webGraph)) {
+  violations++;
+  console.log(`FAIL web import cycle: ${[...cycle, cycle[0]].map(rel).join(" -> ")}`);
+}
+const moduleViolations = checkModuleBoundaries({ modulesDir: resolve(webBase, "modules"), graph: webGraph });
+for (const v of moduleViolations) {
+  violations++;
+  console.log(`FAIL ${rel(v.from)} imports ${rel(v.target)} (${v.reason})`);
+}
+
 if (violations) {
   console.log(`\nBOUNDARY CHECK FAILED: ${violations} violation(s) in ${scanned} files`);
   process.exit(1);
 }
-console.log(`BOUNDARY CHECK PASS (${scanned} files across ${ZONES.map(z => z.dir).join(", ")})`);
+console.log(`BOUNDARY CHECK PASS (${scanned} files across ${ZONES.map(z => z.dir).join(", ")}; web graph ${webFiles.length} files, 0 cycles, 0 module-boundary violations)`);

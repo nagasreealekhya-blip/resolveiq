@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react"; import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { PRIORITIES } from "@resolveiq/shared";
 import { api, post } from "../../../lib/api";
 import { Button, Card, Spinner, Empty, ErrorBox, Badge, Field, Modal, useToast, fmtDate, userName } from "../../../components/ui";
 export default function SRs(){
@@ -23,7 +24,7 @@ export default function SRs(){
       <Field label="Title"><input required value={f.title||""} onChange={e=>setF({...f,title:e.target.value})}/></Field>
       <Field label="Description"><textarea rows={3} required value={f.description||""} onChange={e=>setF({...f,description:e.target.value})}/></Field>
       <Field label="Category"><select value={f.category} onChange={e=>setF({...f,category:e.target.value})}>{["Software installation","New employee IT access","Hardware request","Account access request","Password reset request","Application access request","General"].map(c=><option key={c}>{c}</option>)}</select></Field>
-      <Field label="Priority"><select value={f.priority||"MEDIUM"} onChange={e=>setF({...f,priority:e.target.value})}>{["CRITICAL","HIGH","MEDIUM","LOW"].map(p=><option key={p}>{p}</option>)}</select></Field>
+      <Field label="Priority"><select value={f.priority||"MEDIUM"} onChange={e=>setF({...f,priority:e.target.value})}>{PRIORITIES.map(p=><option key={p}>{p}</option>)}</select></Field>
       <Field label="Approver"><select value={f.approverId||""} onChange={e=>setF({...f,approverId:e.target.value||null})}><option value="">None (auto OPEN)</option>{(users.data?.data||[]).map((u:any)=><option key={u.id} value={u.id}>{userName(u)} ({u.userRoles?.map((r:any)=>r.role.name).join(",")})</option>)}</select></Field>
       <div className="flex justify-end gap-2"><Button variant="secondary" onClick={()=>setOpen(false)}>Cancel</Button><Button type="submit">Submit</Button></div>
     </form></Modal>

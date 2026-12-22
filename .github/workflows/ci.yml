@@ -58,6 +58,8 @@ jobs:
           scripts/lib/ops-config.test.mjs
           scripts/lib/sbom.test.mjs
           scripts/lib/alert-webhook.test.mjs
+          scripts/lib/shared-consumers.test.mjs
+          scripts/lib/import-graph.test.mjs
       # Static checks for edge rate limits, SLO rules and Alertmanager routing.
       - name: Operational config static checks
         run: node scripts/ops-config-check.mjs
@@ -87,9 +89,13 @@ jobs:
       # Consumer side: every path the web client calls must be in the published contract.
       - name: Web consumer contract
         run: node scripts/web-contract.mjs
-      # Cross-zone boundaries: web must not import API source, shared must not depend on an app.
+      # Cross-zone boundaries: web must not import API source, shared must not depend on an app,
+      # web import graph is acyclic, and feature modules use their public index only.
       - name: Cross-zone dependency boundaries
         run: node scripts/boundary-check.mjs
+      # Every shared contract export must have at least two app consumers.
+      - name: Shared-contract consumer check
+        run: node scripts/shared-consumers.mjs
       # Documentation stays navigable: every relative Markdown link must resolve.
       - name: Documentation link check
         run: node scripts/docs-check.mjs

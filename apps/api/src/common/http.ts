@@ -1,4 +1,5 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from "@nestjs/common";
+import type { ApiError } from "@resolveiq/shared";
 import { traceIds } from "../tracing";
 
 /** Consistent error shape + structured server-side logging for 5xx. Response: {statusCode,message,timestamp,requestId,path}. */
@@ -36,12 +37,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
       error: (exception as Error)?.name, message: process.env.NODE_ENV === "production" ? undefined : (exception as Error)?.message,
     }), (exception as Error)?.stack);
     if (retryAfter) res.setHeader?.("Retry-After", retryAfter);
-    res.status(status).json({
+    const body: ApiError = {
       statusCode: status,
       message: Array.isArray(message) ? message.join(", ") : message,
       timestamp: new Date().toISOString(),
       requestId,
       path: req?.originalUrl || req?.url,
-    });
+    };
+    res.status(status).json(body);
   }
 }

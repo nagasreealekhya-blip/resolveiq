@@ -1,10 +1,10 @@
 "use client";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { INCIDENT_STATUSES, PRIORITIES, TRANSITIONS } from "@resolveiq/shared";
 import { api, post, patch, API } from "../lib/api";
 import { Card, Spinner, ErrorBox, Badge, Button, Field, fmtDate, userName, useToast } from "./ui";
 
-const STATUSES=["OPEN","ASSIGNED","IN_PROGRESS","PENDING","RESOLVED","CLOSED","REOPENED"];
 export default function IncidentDetail({id}:any){
   const qc=useQueryClient(); const toast=useToast();
   const [comment,setComment]=useState(""); const [internal,setInternal]=useState(false);
@@ -44,13 +44,13 @@ export default function IncidentDetail({id}:any){
           </div></Card>
         <Card><h3 className="font-semibold mb-3">Update status / assign</h3>
           <div className="flex flex-wrap gap-2 items-end">
-            <Field label="New status"><select value={status} onChange={e=>setStatus(e.target.value)} className="w-44"><option value="">Select…</option>{STATUSES.map(s=><option key={s}>{s}</option>)}</select></Field>
+            <Field label="New status"><select value={status} onChange={e=>setStatus(e.target.value)} className="w-44"><option value="">Select…</option>{INCIDENT_STATUSES.map(s=><option key={s} disabled={s!==inc.status&&!(TRANSITIONS[inc.status]||[]).includes(s)}>{s}</option>)}</select></Field>
             <Button onClick={()=>status&&run(()=>patch(`/incidents/${id}/status`,{status}),"Status updated")}>Apply status</Button>
             <Field label="Assign to"><select value={assignee} onChange={e=>setAssignee(e.target.value)} className="w-52"><option value="">Select user…</option>{(agents.data?.data||agents.data||[]).map((u:any)=><option key={u.id} value={u.id}>{userName(u)} ({u.email})</option>)}</select></Field>
             <Button onClick={()=>assignee&&run(()=>patch(`/incidents/${id}/assign`,{assigneeId:assignee}),"Assigned")}>Assign</Button>
           </div>
           <Field label="Priority / Category"><div className="flex gap-2">
-            <select defaultValue={inc.priority} id="prio" aria-label="Priority" className="w-40">{["CRITICAL","HIGH","MEDIUM","LOW"].map(p=><option key={p}>{p}</option>)}</select>
+            <select defaultValue={inc.priority} id="prio" aria-label="Priority" className="w-40">{PRIORITIES.map(p=><option key={p}>{p}</option>)}</select>
             <select defaultValue={inc.categoryId||""} id="cat" aria-label="Category" className="w-48"><option value="">No category</option>{(cats.data?.data||[]).map((c:any)=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
             <Button variant="secondary" onClick={()=>run(()=>patch(`/incidents/${id}`,{priority:(document.getElementById("prio") as any).value,categoryId:(document.getElementById("cat") as any).value||null}),"Updated")}>Save</Button>
           </div></Field>
