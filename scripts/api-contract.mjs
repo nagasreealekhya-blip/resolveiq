@@ -6,7 +6,9 @@
 //     against the response schema declared for its operation in docs/openapi.json,
 //   - request payloads used for login + write fixtures are checked against the
 //     declared request schema; temporary fixtures cover every path id the GET pass
-//     needs and are deleted afterwards (zero skips are allowed).
+//     needs and are deleted afterwards (zero skips are allowed),
+//   - every documented JSON request body rejects an unknown field with 400 and every
+//     request body with required fields rejects an empty object with 400 (no side effects).
 // It also reports how many operations declare response/request schemas in OpenAPI
 // (all 148 operations declare a success response schema).
 //
@@ -281,7 +283,66 @@ for (const { method, path, params, op } of operations.filter(o => o.method === "
 // A skipped operation means the contract did not actually validate that path.
 if (getSkip > 0) check(false, "GET contract fixtures", `${getSkip} operation(s) skipped: ${skips.join("; ")}`);
 
-// ---------- 3. delete temporary fixtures (and validate cleanup responses) ----------
+// ---------- 3. request-validation sweep over every documented JSON request body ----------
+// Sends only payloads guaranteed to fail validation, so no business state is written:
+// an unknown field (forbidNonWhitelisted) and, when the schema declares required fields,
+// an empty object. Every such request must be rejected with 400, never accepted or 500.
+const derefSchema = (schema, depth = 0) => {
+  if (!schema || typeof schema !== "object" || depth > 8) return schema || {};
+  if (typeof schema.$ref === "string") {
+    const m = /^#\/components\/schemas\/(.+)$/.exec(schema.$ref);
+    if (m && spec.components?.schemas?.[m[1]]) return derefSchema(spec.components.schemas[m[1]], depth + 1);
+  }
+  if (Array.isArray(schema.allOf)) {
+    return schema.allOf.reduce((acc, part) => {
+      const resolved = derefSchema(part, depth + 1);
+      return {
+        ...acc,
+        ...resolved,
+        properties: { ...(acc.properties || {}), ...(resolved.properties || {}) },
+        required: [...new Set([...(acc.required || []), ...(resolved.required || [])])],
+      };
+    }, { ...schema, allOf: undefined });
+  }
+  return schema;
+};
+let requestRejectPass = 0, requestRejectFail = 0;
+let unknownFieldChecks = 0, requiredFieldChecks = 0;
+if (cookie) {
+  for (const { method, path, op, params } of operations) {
+    if (!op.requestBody) continue;
+    const contract = requestSchemaFor(op);
+    if (!contract) {
+      requestRejectFail++;
+      check(false, `request validation ${method.toUpperCase()} ${path}`, "request body has no JSON schema");
+      continue;
+    }
+    let target = path;
+    for (const prm of params.filter(p => p.in === "path")) {
+      target = target.replace(`{${prm.name}}`, resolveParam(prm.name, path) || PLACEHOLDER);
+    }
+    const negative = async (body, kind) => {
+      const r = await req(method, target, { cookie, body });
+      if (r.status === 400) requestRejectPass++;
+      else {
+        requestRejectFail++;
+        check(false, `request validation ${method.toUpperCase()} ${path} (${kind})`, `expected 400, got ${r.status}: ${(r.text || "").slice(0, 160)}`);
+      }
+    };
+    unknownFieldChecks++;
+    await negative({ __unexpected_contract_field__: "invalid" }, "unknown field");
+    const resolved = derefSchema(contract.schema);
+    if (Array.isArray(resolved.required) && resolved.required.length > 0) {
+      requiredFieldChecks++;
+      await negative({}, "missing required");
+    }
+  }
+} else {
+  requestRejectFail++;
+  check(false, "request validation sweep", "no admin session");
+}
+
+// ---------- 4. delete temporary fixtures (and validate cleanup responses) ----------
 let cleanupPass = 0, cleanupFail = 0;
 for (const [method, path] of cleanup.reverse()) {
   const template = method === "DELETE" ? path.replace(/[0-9a-f-]{36}$/i, "{id}") : path;
@@ -306,6 +367,7 @@ console.log(`GET contract: ${getPass} passed, ${getFail} failed, ${getSkip} skip
 console.log(`Fixture cleanup: ${cleanupPass} passed, ${cleanupFail} failed`);
 console.log(`Response schemas declared in OpenAPI: ${schemaCount}/${operations.length} operations (${jsonSchemaCount} JSON, ${schemaCount - jsonSchemaCount} text/event-stream/plain/binary)`);
 console.log(`Request schema runtime validation: ${requestSchemaPass} passed, ${requestSchemaFail} failed (login + write fixtures)`);
+console.log(`Request rejection sweep: ${requestRejectPass} passed, ${requestRejectFail} failed (${unknownFieldChecks} ops unknown-field, ${requiredFieldChecks} ops missing-required, all expect 400)`);
 console.log(`Response schema runtime validation: ${runtimeSchemaPass} passed, ${runtimeSchemaFail} failed (login + fixture write/delete + GET responses)`);
 console.log(failures ? `API CONTRACT FAIL (${failures} failure${failures === 1 ? "" : "s"})` : "API CONTRACT PASS");
 process.exitCode = failures ? 1 : 0;

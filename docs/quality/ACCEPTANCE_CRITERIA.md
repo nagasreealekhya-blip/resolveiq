@@ -91,7 +91,7 @@ NOT TESTED / BLOCKED BY EXTERNAL RESOURCE. **No target below is claimed as met.*
 
 | Criterion | Target | Verification | Status |
 |---|---|---|---|
-| Runtime contract per OpenAPI path | 100% | New contract script | PARTIALLY VERIFIED (138/138 auth, 60/60 GETs 0 skips with temp fixtures, request schemas on 56 DTOs; remaining write success paths not all exercised) |
+| Runtime contract per OpenAPI path | 100% | New contract script | PARTIALLY VERIFIED (138/138 auth, 60/60 GETs 0 skips with temp fixtures, request schemas on 56 DTOs, 94/94 negative validation rejections -> 400; remaining write success paths not all exercised) |
 | Response schema validation | 100% | Contract script | VERIFIED (148/148 operations declare success schemas; 70/70 live responses validated) |
 | Auth/authz contract | 100% | Permission matrix | PARTIALLY VERIFIED (GETs + 138/138 unauthenticated 401) |
 | Backward-compatibility check | automated | Schema diff | VERIFIED (`api-compat.mjs` gate + 15 tests; pre-commit 388 compatible / 0 breaking) |
