@@ -43,6 +43,13 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d api web
 
 `API_IMAGE`/`WEB_IMAGE` select the images (defaults `resolveiq-api:latest` / `resolveiq-web:latest`). The API container never runs migrations at startup; `migrate` uses the Dockerfile's `build` stage because the production image intentionally carries no Prisma CLI.
 
+## Operational configs (2026-12-22)
+
+- **Edge limits:** `ops/edge/nginx.conf` is a full nginx config (mount as `/etc/nginx/nginx.conf`; compose profile `edge`, host port `EDGE_PORT` default 8080). It applies per-IP rates (auth 10 r/m burst 5, API 30 r/s burst 60), connection cap 25 and 429 statuses. Kubernetes limits live in `ops/k8s/ingress.yaml` and `ops/k8s/ingress-auth.yaml`; set `TRUST_PROXY` on the API when behind the edge so app-level throttling sees the client IP.
+- **Alertmanager + SLOs:** `ops/alertmanager/alertmanager.yml` routes critical/warning alerts to the local webhook sink (`scripts/alert-webhook-sink.mjs`, compose service `alert-webhook`) and Prometheus targets `alertmanager:9093`; replace the receiver URL for a real on-call channel. SLO rules are in `ops/prometheus/slo-rules.yml`; SLO definitions and the on-call runbook are in `docs/operations/SLO.md`.
+- **SBOM:** `docs/quality/sbom.cdx.json` is deterministic from `pnpm-lock.yaml`; regenerate after lockfile changes with `node scripts/sbom.mjs` and verify with `node scripts/sbom.mjs --check`.
+- **Validation:** `node scripts/ops-config-check.mjs`, `node scripts/secret-scan.mjs [--history]`, `node scripts/sbom.mjs --check`; CI also runs `promtool`, `amtool` and `nginx -t` via Docker in the `docker` job and validates all compose profiles.
+
 ## CI/CD
 - `ci.yml` builds both production images on every run and scans them with Trivy (`HIGH,CRITICAL`, fixable only, fails the job), validates the merged compose configuration, and keeps the existing build/test/E2E jobs.
 - `deploy.yml` (manual dispatch or `v*` tag) pushes `api`, `web` and `migrate` images to GHCR, applies `prisma migrate deploy`, deploys over SSH, verifies `/api/v1/health/ready` and re-deploys the previous tag when verification fails. It is gated by the `DEPLOY_ENABLED` repository variable.
@@ -67,7 +74,8 @@ kubectl apply -k ops/k8s
 ```
 
 Verified statically (`kubectl` present, no cluster on this host): `kubectl kustomize ops/k8s`
-renders all 12 resources. A cluster-level `apply` is **not** verified here.
+renders all 13 resources (including the stricter `ingress-auth.yaml`). A cluster-level `apply`
+is **not** verified here.
 
 ## Verification (2026-12-18, this host, Docker engine 29.10.1)
 - **API image** (`resolveiq-api:dev`, multi-stage): container started against the local Postgres and reported `GET /api/v1/health` 200, `GET /api/v1/health/ready` 200, Docker `HEALTHCHECK` **healthy**, and `POST /api/v1/auth/login` **201** for the production-seeded admin. Image size 624 MB (the previous workspace-wide runtime install was 2.16 GB).

@@ -49,19 +49,32 @@ corepack pnpm --filter @apps/api dev:server
 #       └ prisma.User.findUnique / prisma.LoginHistory.count / prisma.RefreshToken.create ...
 ```
 
-## 3. Alerts and dashboards
-- Rules: `ops/prometheus/alerts.yml` (API down, database down, 5xx ratio > 5%, p95 > 2s, SLA breaches). Validated with `promtool check rules` → **SUCCESS: 5 rules found**.
+## 3. Alerts, SLOs, Alertmanager and dashboards
+- Rules: `ops/prometheus/alerts.yml` (API down, database down, 5xx ratio > 5%, p95 > 2s, SLA breaches; validated with `promtool check rules`) and `ops/prometheus/slo-rules.yml` (7 recording rules + 3 error-budget burn-rate alerts). SLO definitions, thresholds and the on-call runbook: `docs/operations/SLO.md` (runbook anchor `docs/operations/SLO.md#alert-runbook`).
+- Alertmanager: `ops/alertmanager/alertmanager.yml` routes critical and warning alerts to the `resolveiq-webhook` receiver and inhibits warning/critical availability alerts while `ResolveIQApiDown` fires for the same instance. `ops/prometheus/prometheus.yml` points Prometheus at `alertmanager:9093`.
+- Local delivery sink: `scripts/alert-webhook-sink.mjs` validates Alertmanager webhook v4 payloads, logs one structured JSON line per delivery and exposes `/healthz`. The compose `observability` profile runs it as `alert-webhook` alongside `alertmanager`.
 - Scrape config: `ops/prometheus/prometheus.yml` (production adds a bearer `metrics_token` file).
 - Dashboard: `ops/grafana/dashboards/resolveiq-api.json` (9 panels: DB up, in-flight, uptime, SLA breaches, request rate, 5xx ratio, p95, DB p95 by model, heap).
+- Edge rate limiting: `ops/edge/nginx.conf` limits `/api/v1/auth/*` to 10 requests/minute per client IP (burst 5) and other `/api/*` routes to 30 requests/second (burst 60), returning 429; connection limit 25, body limit 10m. Kubernetes uses `ops/k8s/ingress.yaml` + `ops/k8s/ingress-auth.yaml`. Static invariants are enforced by `node scripts/ops-config-check.mjs` and `scripts/lib/ops-config.test.mjs`.
 - Run locally:
   ```powershell
-  docker compose --profile observability up -d prometheus grafana
-  # Prometheus http://localhost:9090 · Grafana http://localhost:3001 (admin/admin by default)
+  docker compose --profile observability up -d prometheus grafana alertmanager alert-webhook
+  # Prometheus http://localhost:9090 · Alertmanager http://localhost:9093
+  # Webhook sink health http://localhost:9095/healthz
+  # Grafana http://localhost:3001 (password from GRAFANA_PASSWORD)
   ```
+- Validate the operational configs:
+  ```powershell
+  node scripts/ops-config-check.mjs
+  node --test scripts/lib/ops-config.test.mjs scripts/lib/alert-webhook.test.mjs
+  ```
+  CI's `docker` job also runs the real binaries: `promtool check config` / `check rules`, `amtool check-config` and `nginx -t`.
 
 ## Reliability
 - **Graceful shutdown**: `enableShutdownHooks()` → `PrismaService.$disconnect()` and the SLA/retention timers are cleared (unit-tested in `common/shutdown.spec.ts`).
 - **Redis outage/recovery**: `RedisState` degrades to in-process memory on connection errors and returns to Redis when it recovers; state written during the outage stays process-local (documented trade-off, tested in `common/shared-state.spec.ts`).
 
 ## Verified vs. not
-Verified here: metrics tests, trace correlation + DB child spans with an in-memory exporter, the live console trace above, alert-rule/config validation, dashboard JSON, shutdown and Redis outage/recovery tests. Not executed: an end-to-end alert firing in a live Prometheus/Grafana stack (the assets and compose profile are provided; that demo needs the observability stack running for the alert `for:` durations).
+Verified locally (2026-12-22): metrics tests, trace correlation + DB child spans with an in-memory exporter, the live console trace above, alert-rule/config validation, dashboard JSON, shutdown and Redis outage/recovery tests, plus `node scripts/ops-config-check.mjs` (edge zones, 7 SLO recording rules / 3 burn-rate alerts, Alertmanager routing) and the ops-config/alert-webhook unit tests (webhook sink accepts valid v4 deliveries and rejects malformed payloads). CI runs the real `promtool`, `amtool` and `nginx -t` checks.
+
+Not executed locally: live Alertmanager delivery to an external on-call channel, a 30-day SLO measurement history, and an end-to-end SLO alert firing in a running Prometheus stack (the rules have `for:` durations and require traffic). Those stay tracked in `docs/quality/VERIFICATION_REGISTER.md` until real staging evidence exists.

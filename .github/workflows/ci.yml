@@ -21,8 +21,11 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       # Secret scan (tracked + non-ignored files; high-confidence token shapes, no extra dependency).
-      - name: Secret scan
+      - name: Secret scan (working tree)
         run: node scripts/secret-scan.mjs
+      # Also scan every commit's added lines so removed/rewritten secrets stay caught.
+      - name: Secret scan (git history)
+        run: node scripts/secret-scan.mjs --history
       # Fail the build on any high or critical advisory (moderates are tracked separately).
       - name: Dependency audit
         run: pnpm audit --audit-level=high
@@ -47,7 +50,20 @@ jobs:
       - run: pnpm --filter @apps/web build
       # Unit tests for the dependency-free contract/governance scripts used by CI.
       - name: Contract and governance script unit tests
-        run: node --test scripts/lib/schema-validate.test.mjs scripts/lib/api-compat.test.mjs scripts/lib/secret-scan.test.mjs
+        run: >-
+          node --test
+          scripts/lib/schema-validate.test.mjs
+          scripts/lib/api-compat.test.mjs
+          scripts/lib/secret-scan.test.mjs
+          scripts/lib/ops-config.test.mjs
+          scripts/lib/sbom.test.mjs
+          scripts/lib/alert-webhook.test.mjs
+      # Static checks for edge rate limits, SLO rules and Alertmanager routing.
+      - name: Operational config static checks
+        run: node scripts/ops-config-check.mjs
+      # SBOM is deterministic from pnpm-lock.yaml (timestamp ignored); fail on drift.
+      - name: SBOM drift check
+        run: node scripts/sbom.mjs --check
       # OpenAPI contract: regenerate from dist and fail on drift vs the committed artifact.
       - name: OpenAPI contract (regenerate + drift check)
         run: |
@@ -79,13 +95,15 @@ jobs:
         run: node scripts/docs-check.mjs
       # Compose must stay valid; the required secrets are supplied here (fail-fast is by design).
       - name: Validate compose configuration
-        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml config > /dev/null
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile observability --profile edge config > /dev/null
         env:
           POSTGRES_PASSWORD: ci-postgres-password
           JWT_SECRET: ci-test-secret-at-least-32-characters-long
           GRAFANA_PASSWORD: ci-grafana-password
       - uses: actions/upload-artifact@v4
         with: { name: openapi, path: docs/openapi.json }
+      - uses: actions/upload-artifact@v4
+        with: { name: sbom, path: docs/quality/sbom.cdx.json }
 
   # Production images are built and scanned on every run (previously only built by hand).
   docker:
@@ -98,6 +116,15 @@ jobs:
         run: docker build -f apps/api/Dockerfile -t resolveiq-api:ci .
       - name: Build web image
         run: docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1 -t resolveiq-web:ci .
+      # Real tool validation for the operational configs (not only static regex checks).
+      - name: Validate Prometheus config and rules
+        run: |
+          docker run --rm --entrypoint /bin/promtool -v "$PWD/ops/prometheus:/etc/prometheus:ro" prom/prometheus:latest check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint /bin/promtool -v "$PWD/ops/prometheus:/etc/prometheus:ro" prom/prometheus:latest check rules /etc/prometheus/alerts.yml /etc/prometheus/slo-rules.yml
+      - name: Validate Alertmanager config
+        run: docker run --rm --entrypoint /bin/amtool -v "$PWD/ops/alertmanager:/etc/alertmanager:ro" prom/alertmanager:v0.27.0 check-config /etc/alertmanager/alertmanager.yml
+      - name: Validate edge nginx config
+        run: docker run --rm --add-host api:127.0.0.1 --add-host web:127.0.0.1 -v "$PWD/ops/edge/nginx.conf:/etc/nginx/nginx.conf:ro" nginx:1.27-alpine nginx -t
       - name: Trivy scan (API)
         uses: aquasecurity/trivy-action@v0.36.0
         with: { image-ref: "resolveiq-api:ci", format: table, exit-code: "1", severity: "HIGH,CRITICAL", ignore-unfixed: true }

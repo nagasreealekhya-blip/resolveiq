@@ -60,6 +60,52 @@ export function redactSecret(value) {
  * @param {string} text
  * @returns {{rule: string, line: number, column: number, description: string, preview: string}[]}
  */
+/**
+ * Scan a unified git patch stream (`git log -p --unified=0`) for secrets added
+ * in any commit. Only `+` lines (not `+++` file headers) are checked, and
+ * findings carry the commit, file and new-file line number. This covers full
+ * history even when the current working tree is clean.
+ */
+export function scanPatch(patchText) {
+  const findings = [];
+  let commit = null;
+  let file = null;
+  let line = 0;
+  for (const raw of patchText.split(/\r?\n/)) {
+    if (raw.startsWith("commit ")) {
+      const m = /^commit ([0-9a-f]{7,40})\b/.exec(raw);
+      if (m) commit = m[1];
+      file = null;
+      continue;
+    }
+    if (raw.startsWith("+++ ")) {
+      const target = raw.slice(4).trim();
+      file = target === "/dev/null" ? null : target.replace(/^b\//, "");
+      continue;
+    }
+    if (raw.startsWith("--- ")) continue;
+    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw);
+    if (hunk) {
+      line = Number(hunk[1]);
+      continue;
+    }
+    if (raw.startsWith("+++ ")) continue;
+    if (raw.startsWith("-")) continue; // deleted old line: no new-file line
+    if (!raw.startsWith("+") || raw.startsWith("+++")) {
+      line++; // context line occupies a line in the new file
+      continue;
+    }
+    const added = raw.slice(1);
+    if (commit && file) {
+      for (const finding of scanText(added)) {
+        findings.push({ commit, file, line: line + finding.line - 1, column: finding.column, rule: finding.rule, description: finding.description, preview: finding.preview });
+      }
+    }
+    line++;
+  }
+  return findings;
+}
+
 export function scanText(text) {
   const findings = [];
   const lines = text.split(/\r?\n/);

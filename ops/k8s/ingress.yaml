@@ -5,6 +5,12 @@ metadata:
   namespace: resolveiq
   annotations:
     nginx.ingress.kubernetes.io/proxy-body-size: 10m   # attachment uploads
+    # Edge-level per-client abuse limits (nginx ingress controller). Stricter
+    # limits for /api/v1/auth are applied by ingress-auth.yaml (longer prefix).
+    nginx.ingress.kubernetes.io/limit-rps: "30"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "2"
+    nginx.ingress.kubernetes.io/limit-connections: "25"
+    nginx.ingress.kubernetes.io/limit-whitelist: "10.0.0.0/8"
 spec:
   ingressClassName: nginx
   rules:

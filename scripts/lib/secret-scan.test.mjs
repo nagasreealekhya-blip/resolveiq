@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SECRET_PATTERNS, redactSecret, scanText } from "./secret-scan.mjs";
+import { SECRET_PATTERNS, redactSecret, scanPatch, scanText } from "./secret-scan.mjs";
 
 // Fixtures are assembled at runtime so this file never contains a literal
 // token that a tracked-file secret scan would flag.
@@ -81,6 +81,48 @@ test("previews are redacted and expose only length and the edges", () => {
   assert.equal(redactSecret("short"), "***** (len 5)");
   const [finding] = scanText(token);
   assert.equal(finding.preview.includes(token), false);
+});
+
+test("history patch scan reports added lines with commit, file and line, ignoring removals/context", () => {
+  const token = "ghp_" + "d".repeat(36);
+  const patch = [
+    "commit 1111111111111111111111111111111111111111",
+    "diff --git a/config.txt b/config.txt",
+    "--- a/config.txt",
+    "+++ b/config.txt",
+    "@@ -1,2 +1,4 @@",
+    " context line",
+    `+TOKEN=${token}`,
+    `+second ${token}`,
+    " unchanged",
+    "commit 2222222222222222222222222222222222222222",
+    "diff --git a/old.txt b/old.txt",
+    "--- a/old.txt",
+    "+++ /dev/null",
+    "@@ -1 +0,0 @@",
+    `-REMOVED=${token}`,
+  ].join("\n");
+  const findings = scanPatch(patch);
+  assert.equal(findings.length, 2);
+  assert.equal(findings[0].commit, "1111111111111111111111111111111111111111");
+  assert.equal(findings[0].file, "config.txt");
+  assert.equal(findings[0].line, 2);
+  assert.equal(findings[0].rule, "github-token");
+  assert.equal(findings[1].line, 3);
+  assert.equal(findings[1].preview.includes(token), false);
+});
+
+test("history patch scan ignores non-secret commits and line allow markers", () => {
+  const token = "AIza" + "E".repeat(35);
+  const patch = [
+    "commit 3333333333333333333333333333333333333333",
+    "diff --git a/docs.md b/docs.md",
+    "+++ b/docs.md",
+    "@@ -10,0 +11,2 @@",
+    " clean context",
+    `+EXAMPLE=${token} secret-scan:allow`,
+  ].join("\n");
+  assert.deepEqual(scanPatch(patch), []);
 });
 
 test("scanning is stateless across repeated calls (global regex reuse is safe)", () => {

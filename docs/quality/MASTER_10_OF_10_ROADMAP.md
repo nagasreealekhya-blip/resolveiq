@@ -1,6 +1,6 @@
 # ResolveIQ - Master 10/10 roadmap
 
-Status: **planning document** (2026-12-21). Nothing here is a claim that a target has been reached.
+Status: **planning document** (2026-12-21; Phase 0 reconciled 2026-12-22). Nothing here is a claim that a target has been reached.
 Companion documents: `MASTER_GAP_AUDIT.md` (what exists vs what is missing), `ACCEPTANCE_CRITERIA.md`
 (the measurable bar per area), `VERIFICATION_REGISTER.md` (claim-by-claim status).
 
@@ -81,16 +81,16 @@ Scores are self-assessments unless a document in the register says otherwise. Ex
 |---|---|---|---|
 | 1 | Module-specific frontend architecture + second-consumer extension proof | 1 | TODO |
 | 2 | Transactional audit coverage for all workflow mutations | 1 | DONE (2026-12-21: audit in the mutation tx; unit + real-PG rollback/race tests) |
-| 3 | Runtime response-contract tests for all OpenAPI paths | 1 | PARTIAL (2026-12-21: auth + GET runtime contract in CI; response schemas still absent) |
+| 3 | Runtime response-contract tests for all OpenAPI paths | 1 | PARTIAL (2026-12-22: 148/148 response schemas + 56 request DTO schemas; live contract 138/138 auth, 60/60 GETs with 0 skips and temp fixtures, 70/70 response validations, 5/5 request validations; every non-GET success path is not exhaustively executed) |
 | 4 | Connection-pool, Redis failure and recovery testing | 1 | PARTIAL (2026-12-21: pool exhaustion measured + 503 mapping; Redis outage/recovery unit-tested; Redis failover needs a second host) |
 | 5 | Remove conflicting reports, automate evidence generation | 1 | TODO |
 | 6 | WCAG 2.2 AA + manual NVDA audit | 2 | TODO |
 | 7 | Expand mutation coverage, stabilize repeated E2E runs | 2 | PARTIAL (2026-12-21: totp 88.78% added; auth.ts infeasible under findRelatedTests; E2E flake tracking not yet done) |
 | 8 | Improve held-out classification, priority and calibration | 2 | TODO |
 | 9 | Optimize analytics, realistic load and soak testing | 3 | TODO |
-| 10 | Edge rate limiting, security hardening, pen-test prep | 3 | TODO |
+| 10 | Edge rate limiting, security hardening, pen-test prep | 3 | PARTIAL (2026-12-22: edge nginx + K8s ingress limits statically checked, `nginx -t` wired in CI; SBOM generated + drift gate/artifact; secret scan working tree + full history; pen-test pack updated; live edge enforcement and independent pen test pending) |
 | 11 | Provision staging, execute deployment, rollback and restore | 3 | BLOCKED BY EXTERNAL RESOURCE (host/secrets) |
-| 12 | Alertmanager, delivery tests, SLOs and runbooks | 3 | TODO |
+| 12 | Alertmanager, delivery tests, SLOs and runbooks | 3 | PARTIAL (2026-12-22: Alertmanager routing/inhibition + validated local webhook sink, 7 recording rules + 3 burn-rate alerts, SLO doc + runbook; live delivery to a real channel, 30-day SLO history and incident drill pending) |
 | 13 | Independent penetration test and remediation | 4 | BLOCKED BY EXTERNAL RESOURCE |
 | 14 | Close accessibility findings and independently retest | 4 | BLOCKED BY EXTERNAL RESOURCE (auditor) |
 | 15 | Verify staging recovery, alert delivery, deployment evidence | 4 | BLOCKED BY EXTERNAL RESOURCE |

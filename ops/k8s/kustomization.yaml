@@ -9,6 +9,7 @@ resources:
   - web-deployment.yaml
   - services.yaml
   - ingress.yaml
+  - ingress-auth.yaml
   - scaling.yaml
 # secret.example.yaml is intentionally NOT included: create the real Secret
 # out-of-band (see its header) and never commit real credentials.

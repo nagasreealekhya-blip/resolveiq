@@ -1,5 +1,7 @@
 # ResolveIQ → 10/10 milestone tracker
 
+> **Historical snapshot (2026-12-19).** This tracker is superseded by the authoritative `docs/quality/` register (`VERIFICATION_REGISTER.md`, `ACCEPTANCE_CRITERIA.md`, `MASTER_10_OF_10_ROADMAP.md`); Phase 0 updates (2026-12-22) are reflected in those documents.
+
 Baseline: **8.8/10** (see the area scorecard in `docs/IMPLEMENTATION_STATUS.md` and the 13-area rubric in `docs/ROADMAP_TO_10.md`).
 Rule: a milestone is marked complete **only** when its acceptance tests and evidence exist. External-only criteria (independent pen test, recorded demo, second host) stay `BLOCKED: external` until real evidence exists.
 
@@ -12,9 +14,9 @@ Status values: `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED: external`.
 | 1 | Testing and QA | 9–9.5 | **DONE (2026-12-19)** | 3-browser matrix **107 passed / 1 skipped / 0 failed** (6.4 min serial); details below |
 | 2 | Docker and DevOps | 9.5–10 | IN PROGRESS | CI `docker` job green (images + Trivy); fresh local compose stack with current images re-verified 2026-12-20 (db→migrate→seed→api/web healthy, login 201); production-mode run on this host verified 2026-12-20 (API `dist` + `next start`: smoke PASS, security-checks ALL PASS); staging deploy execution still needs secrets |
 | 3 | Performance and scalability | 9.5–10 | IN PROGRESS | SLA-compliance 14x benchmark, pool comparison and backup/RPO evidence added; Redis failover still needs a second host |
-| 4 | Observability and reliability | 10 | IN PROGRESS | Metrics/OTel/alert rules exist; `ResolveIQApiDown` fired live 2026-12-20 (`docs/verification/alert-firing-2026-12-20.md`); Grafana dashboard not re-checked |
+| 4 | Observability and reliability | 10 | IN PROGRESS | Metrics/OTel/alert rules exist; `ResolveIQApiDown` fired live 2026-12-20 (`docs/verification/alert-firing-2026-12-20.md`); Grafana dashboard not re-checked; 2026-12-22 Phase 0 added Alertmanager routing + validated local webhook sink, 7 SLO recording rules + 3 burn-rate alerts, SLO/runbook doc (`docs/operations/SLO.md`); live channel delivery and measured SLO window pending |
 | 5 | Frontend and accessibility | 10 | IN PROGRESS | ARIA/table/dialog fixes, bespoke role+user forms and 375/768/1280 screenshots; manual SR review still pending |
-| 6 | Advanced security | 10 | BLOCKED: external | ZAP baseline done, secret scanning on; independent pen test outstanding |
+| 6 | Advanced security | 10 | BLOCKED: external | ZAP baseline done; 2026-12-22 Phase 0 added edge rate-limit configs (static check + CI `nginx -t`), CycloneDX SBOM with drift gate, secret scan working tree + history; independent pen test outstanding |
 | 7 | AI engineering | 10 | IN PROGRESS | Eval improved (CRITICAL recall 100%, priority 67.4%, category 82.2% overall / 73.7% held-out test); live Ollama comparison needs capable hardware |
 | 8 | Architecture completion | 10 | **DONE (2026-12-19)** | `architecture.spec.ts` ratchet: no controller may call `this.db`; the allowlist is empty after the auth-flow extraction |
 | 9 | Documentation | 10 | IN PROGRESS | Living docs synced; fresh-machine walkthrough pending |

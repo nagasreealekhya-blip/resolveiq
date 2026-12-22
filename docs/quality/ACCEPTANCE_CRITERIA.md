@@ -1,6 +1,6 @@
 # ResolveIQ - Acceptance criteria for the 13 areas
 
-Date: 2026-12-21. These are the measurable bars for scoring an area 10. Current status uses the same
+Date: 2026-12-21 (Phase 0 reconciled 2026-12-22). These are the measurable bars for scoring an area 10. Current status uses the same
 classification as `MASTER_GAP_AUDIT.md`: VERIFIED / PARTIALLY VERIFIED / NOT IMPLEMENTED /
 NOT TESTED / BLOCKED BY EXTERNAL RESOURCE. **No target below is claimed as met.**
 
@@ -79,10 +79,10 @@ NOT TESTED / BLOCKED BY EXTERNAL RESOURCE. **No target below is claimed as met.*
 | Critical/high findings open | 0 | Report | NOT TESTED |
 | Dependency audit | 0 high/critical | `pnpm audit` in CI | VERIFIED (1 dev-only moderate) |
 | Container scan | 0 fixable high/critical | Trivy in CI | VERIFIED |
-| SBOM generated | yes | CI artifact | NOT IMPLEMENTED |
-| Dependency provenance | yes | CI artifact | NOT IMPLEMENTED |
-| Secret scanning | yes | CI | NOT IMPLEMENTED (tracked-files scan done once) |
-| Edge rate limiting | configured | Edge config | NOT IMPLEMENTED |
+| SBOM generated | yes | CI artifact | VERIFIED (CycloneDX 1.5, 1,006 components, drift gate + CI artifact) |
+| Dependency provenance | yes | CI artifact | NOT IMPLEMENTED (no signing/attestation) |
+| Secret scanning | yes | CI | VERIFIED (working tree + full history in CI; 0 findings 2026-12-22) |
+| Edge rate limiting | configured | Edge config | PARTIALLY VERIFIED (nginx + K8s configs statically checked; `nginx -t` in CI; live enforcement not load-tested) |
 | MFA / rotation / CSRF / IDOR probes | pass | `security-checks.mjs` | VERIFIED |
 
 > ZAP baseline is not a penetration test and is not counted as one.
@@ -91,11 +91,11 @@ NOT TESTED / BLOCKED BY EXTERNAL RESOURCE. **No target below is claimed as met.*
 
 | Criterion | Target | Verification | Status |
 |---|---|---|---|
-| Runtime contract per OpenAPI path | 100% | New contract script | NOT IMPLEMENTED |
-| Response schema validation | 100% | Contract script | NOT IMPLEMENTED |
-| Auth/authz contract | 100% | Permission matrix | PARTIALLY VERIFIED (GETs) |
-| Backward-compatibility check | automated | Schema diff | NOT IMPLEMENTED |
-| Deprecation policy + test | documented + tested | Review + test | PARTIALLY VERIFIED (policy documented) |
+| Runtime contract per OpenAPI path | 100% | New contract script | PARTIALLY VERIFIED (138/138 auth, 60/60 GETs 0 skips with temp fixtures, request schemas on 56 DTOs; remaining write success paths not all exercised) |
+| Response schema validation | 100% | Contract script | VERIFIED (148/148 operations declare success schemas; 70/70 live responses validated) |
+| Auth/authz contract | 100% | Permission matrix | PARTIALLY VERIFIED (GETs + 138/138 unauthenticated 401) |
+| Backward-compatibility check | automated | Schema diff | VERIFIED (`api-compat.mjs` gate + 15 tests; pre-commit 388 compatible / 0 breaking) |
+| Deprecation policy + test | documented + tested | Review + test | VERIFIED (policy documented; compat tests cover deprecation) |
 | Web consumer paths documented | 0 undocumented | `web-contract.mjs` | VERIFIED |
 | OpenAPI drift | 0 | CI | VERIFIED |
 | CHANGELOG | maintained | Review | PARTIALLY VERIFIED (release notes) |
@@ -169,27 +169,27 @@ No capacity claim beyond what was measured on this host.
 | Grafana dashboard | provisioned | Local stack | PARTIALLY VERIFIED |
 | Alert rules lint | pass | `promtool` | VERIFIED |
 | Alert fires | verified | Recorded 2026-12-20 | VERIFIED |
-| Alert delivery to a channel | verified | Staging | NOT IMPLEMENTED |
-| SLIs defined | yes | Config | NOT IMPLEMENTED |
-| SLOs + error budget | measured | Reporting window | NOT IMPLEMENTED |
+| Alert delivery to a channel | verified | Staging | PARTIALLY VERIFIED (Alertmanager routes critical/warning to validated local webhook sink; real channel + live delivery in staging pending) |
+| SLIs defined | yes | Config | VERIFIED (`ops/prometheus/slo-rules.yml`, `docs/operations/SLO.md`) |
+| SLOs + error budget | measured | Reporting window | PARTIALLY VERIFIED (99.5% availability / 95% <3 s over 30 days defined with burn-rate alerts; no measured 30-day window yet) |
 | Weekly reports | produced | Artifact | NOT IMPLEMENTED |
-| DB/Redis/queue alerts | configured | Rules | PARTIALLY VERIFIED |
-| Incident runbooks + drill | done | Record | PARTIALLY VERIFIED |
+| DB/Redis/queue alerts | configured | Rules | PARTIALLY VERIFIED (DB alerts exist; Redis/queue gaps) |
+| Incident runbooks + drill | done | Record | PARTIALLY VERIFIED (alert runbook in `docs/operations/SLO.md`; drill not run) |
 
-Proposed SLOs: availability 99.9%, ordinary API p95 500 ms, critical-incident creation success 99.9% - measured over an agreed window, not inferred from one test.
+Proposed SLOs: availability 99.9%, ordinary API p95 500 ms, critical-incident creation success 99.9% - measured over an agreed window, not inferred from one test. The currently configured SLOs are conservative starting targets (99.5% availability, 95% of requests under 3 s, 30-day rolling window) in `docs/operations/SLO.md`; measured history is still required before claiming either target.
 
 ## 12. Documentation
 
 | Criterion | Target | Verification | Status |
 |---|---|---|---|
 | Single authoritative guide | yes | `PROJECT_GUIDE.md` | VERIFIED |
-| Test counts correct | 100% | Automated generation | NOT IMPLEMENTED (README/testing.md stale) |
+| Test counts correct | 100% | Automated generation | PARTIALLY VERIFIED (current docs reconciled to 612 passed / 7 skipped, 67 suites; automation not implemented) |
 | Duplicate/obsolete reports removed | 0 | Review | PARTIALLY VERIFIED |
-| Historical snapshots marked | 100% | Review | PARTIALLY VERIFIED |
-| Link validation | automated | CI | NOT IMPLEMENTED |
+| Historical snapshots marked | 100% | Review | PARTIALLY VERIFIED (`MILESTONES_10_10.md` banner + superseded note) |
+| Link validation | automated | CI | VERIFIED (`docs-check.mjs` in CI: 39 links across 59 files) |
 | Env vars documented | 100% | `.env.example` review | PARTIALLY VERIFIED |
 | Threat model | present | Doc | VERIFIED |
-| Runbooks | complete | Doc | PARTIALLY VERIFIED |
+| Runbooks | complete | Doc | PARTIALLY VERIFIED (SLO/alert runbook added; incident drill not run) |
 | Release notes versioned | maintained | Doc | VERIFIED |
 
 ## 13. Portfolio

@@ -1,0 +1,39 @@
+# Alertmanager routing for ResolveIQ alerts.
+# Validate: amtool check-config ops/alertmanager/alertmanager.yml
+# Local delivery verification uses the webhook sink in scripts/alert-webhook-sink.mjs
+# (compose service `alert-webhook`). For production, mount/point this config at a
+# real on-call webhook/chat/email receiver instead of the local sink.
+global:
+  resolve_timeout: 5m
+
+route:
+  group_by: ["alertname", "severity"]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+  receiver: "resolveiq-webhook"
+  routes:
+    - matchers:
+        - severity = "critical"
+      receiver: "resolveiq-webhook"
+      group_wait: 0s
+      repeat_interval: 1h
+      continue: false
+    - matchers:
+        - severity = "warning"
+      receiver: "resolveiq-webhook"
+      repeat_interval: 4h
+
+inhibit_rules:
+  - source_matchers:
+      - alertname = "ResolveIQApiDown"
+    target_matchers:
+      - severity =~ "warning|critical"
+    equal: ["instance"]
+
+receivers:
+  - name: "resolveiq-webhook"
+    webhook_configs:
+      - url: "http://alert-webhook:9095/alerts"
+        send_resolved: true
+        max_alerts: 20

@@ -1,0 +1,87 @@
+# SLO recording + error-budget burn-rate rules for ResolveIQ.
+# Validate: promtool check rules ops/prometheus/alerts.yml ops/prometheus/slo-rules.yml
+#
+# SLOs (30-day rolling window, defined in docs/operations/SLO.md):
+#   Availability: 99.5% of HTTP requests are non-5xx (error budget 0.5%).
+#   Latency:      95% of HTTP requests finish within 3000 ms.
+#
+# Burn rate = (observed error ratio) / (error budget ratio 0.005).
+# 1h window is paired with 5m for fast burn (14.4x => ~2% budget in 1h);
+# 6h paired with 30m for slow burn (6x => ~5% budget in 6h). Requiring both
+# windows to agree reduces false pages from short spikes.
+
+groups:
+  - name: resolveiq-slo-recording
+    interval: 30s
+    rules:
+      - record: sli:http_availability:ratio_rate5m
+        expr: |
+          sum(rate(http_requests_total{status!~"5.."}[5m]))
+            /
+          clamp_min(sum(rate(http_requests_total[5m])), 0.001)
+      - record: sli:http_availability:ratio_rate30m
+        expr: |
+          sum(rate(http_requests_total{status!~"5.."}[30m]))
+            /
+          clamp_min(sum(rate(http_requests_total[30m])), 0.001)
+      - record: sli:http_availability:ratio_rate1h
+        expr: |
+          sum(rate(http_requests_total{status!~"5.."}[1h]))
+            /
+          clamp_min(sum(rate(http_requests_total[1h])), 0.001)
+      - record: sli:http_availability:ratio_rate6h
+        expr: |
+          sum(rate(http_requests_total{status!~"5.."}[6h]))
+            /
+          clamp_min(sum(rate(http_requests_total[6h])), 0.001)
+      - record: sli:http_latency:ratio_under_3000ms_rate5m
+        expr: |
+          sum(rate(http_request_duration_ms_bucket{le="3000"}[5m]))
+            /
+          clamp_min(sum(rate(http_request_duration_ms_count[5m])), 0.001)
+      - record: slo:http_availability:error_budget_ratio
+        expr: "0.005"
+      - record: slo:http_latency:error_budget_ratio
+        expr: "0.05"
+
+  - name: resolveiq-slo-burn
+    rules:
+      - alert: ResolveIQAvailabilityFastBurn
+        expr: |
+          (1 - sli:http_availability:ratio_rate5m) > (14.4 * 0.005)
+            and
+          (1 - sli:http_availability:ratio_rate1h) > (14.4 * 0.005)
+          and
+          sum(rate(http_requests_total[5m])) > 0.1
+        for: 2m
+        labels: { severity: critical, slo: availability }
+        annotations:
+          summary: "ResolveIQ availability fast burn (14.4x error budget)"
+          description: "5m and 1h availability burn rates exceed 14.4x the 0.5% error budget (99.5% SLO). Page the on-call engineer."
+          runbook: "docs/operations/SLO.md#alert-runbook"
+
+      - alert: ResolveIQAvailabilitySlowBurn
+        expr: |
+          (1 - sli:http_availability:ratio_rate30m) > (6 * 0.005)
+            and
+          (1 - sli:http_availability:ratio_rate6h) > (6 * 0.005)
+          and
+          sum(rate(http_requests_total[30m])) > 0.05
+        for: 15m
+        labels: { severity: warning, slo: availability }
+        annotations:
+          summary: "ResolveIQ availability slow burn (6x error budget)"
+          description: "30m and 6h availability burn rates exceed 6x the error budget. Triage before the monthly budget is exhausted."
+          runbook: "docs/operations/SLO.md#alert-runbook"
+
+      - alert: ResolveIQLatencyFastBurn
+        expr: |
+          (1 - sli:http_latency:ratio_under_3000ms_rate5m) > (14.4 * 0.05)
+            and
+          sum(rate(http_request_duration_ms_count[5m])) > 0.1
+        for: 5m
+        labels: { severity: warning, slo: latency }
+        annotations:
+          summary: "ResolveIQ latency SLO burn (p95 proxy > 3s budget)"
+          description: "More than 14.4x the 5% latency error budget of requests took over 3000 ms in the last 5m."
+          runbook: "docs/operations/SLO.md#alert-runbook"

@@ -8,7 +8,7 @@ the project's security evidence is self-assessment only (`docs/audit/SECURITY_VA
 
 **In scope**
 - The API (`apps/api`, NestJS) and its HTTP surface, documented in `docs/openapi.json`
-  (98 paths) and served at `/api/docs`.
+  (104 paths / 148 operations with request and response schemas) and served at `/api/docs`.
 - The web app (`apps/web`, Next.js 15) including authentication pages and the CSP.
 - Authentication and session handling: httpOnly cookies, refresh rotation/reuse, TOTP MFA,
   step-up, recovery codes, account throttling.
@@ -64,7 +64,12 @@ the project's security evidence is self-assessment only (`docs/audit/SECURITY_VA
 - `docs/audit/SECURITY_VALIDATION.md` - permission matrix, live checks, ZAP baseline
   (0 failures / 64 pass / 4 reviewed warnings on the web app).
 - `scripts/security-checks.mjs` (22 checks) and `scripts/permission-matrix.mjs` - re-runnable.
-- `pnpm audit` - 0 critical/high, 3 moderate (dev-only transitive paths, documented in `docs/security.md`).
+- `pnpm audit` - 0 critical/high, 1 dev-only moderate (documented in `docs/security.md`).
+- `docs/quality/sbom.cdx.json` - CycloneDX 1.5 SBOM generated from `pnpm-lock.yaml` and
+  drift-checked in CI; `node scripts/secret-scan.mjs [--history]` scans the working tree and
+  full history (0 findings at preparation time).
+- `ops/edge/nginx.conf`, `ops/k8s/ingress.yaml`, `ops/k8s/ingress-auth.yaml` - edge rate limits
+  (auth 10 r/m, API 30 r/s; K8s 5 rps auth / 30 rps API) with `nginx -t` in CI.
 - `docs/adr/0003`, `0004`, `0008` - auth, authorization and concurrency decisions.
 
 ## 6. Severity rubric and remediation targets

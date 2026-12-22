@@ -1,0 +1,31 @@
+// Validate edge/SLO/Alertmanager operational configs statically.
+// Usage: node scripts/ops-config-check.mjs
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { checkAlertmanager, checkEdge, checkSloRules } from "./lib/ops-config.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = rel => readFileSync(path.join(root, rel), "utf8");
+
+const edge = checkEdge(read("ops/edge/nginx.conf"));
+const slo = checkSloRules(read("ops/prometheus/slo-rules.yml"));
+const am = checkAlertmanager(read("ops/alertmanager/alertmanager.yml"));
+
+const results = [
+  ["edge:ops/edge/nginx.conf", edge.errors, edge.summary],
+  ["slo:ops/prometheus/slo-rules.yml", slo.errors, `${slo.recording.length} recording rules, ${slo.alerts.length} alerts`],
+  ["alertmanager:ops/alertmanager/alertmanager.yml", am.errors, `receiver=${am.receiver} webhook=${am.webhookUrl}`],
+];
+let failed = false;
+for (const [label, errors, info] of results) {
+  if (errors.length) {
+    failed = true;
+    console.log(`FAIL ${label}`);
+    for (const error of errors) console.log(`  - ${error}`);
+  } else {
+    console.log(`OK   ${label} (${info})`);
+  }
+}
+console.log(failed ? "OPS CONFIG CHECK FAIL" : "OPS CONFIG CHECK PASS");
+process.exitCode = failed ? 1 : 0;

@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: resolveiq-auth
+  namespace: resolveiq
+  annotations:
+    # Stricter edge bucket for credential endpoints (/api/v1/auth/*). nginx
+    # matches the longest path prefix first, so these requests use 5 rps / burst
+    # 2 instead of the general API 30 rps. The API also enforces app-level limits
+    # (per-IP + per-account) as defense in depth.
+    nginx.ingress.kubernetes.io/proxy-body-size: 1m
+    nginx.ingress.kubernetes.io/limit-rps: "5"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "2"
+    nginx.ingress.kubernetes.io/limit-connections: "10"
+    nginx.ingress.kubernetes.io/limit-whitelist: "10.0.0.0/8"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: resolveiq.example.com
+      http:
+        paths:
+          - path: /api/v1/auth
+            pathType: Prefix
+            backend: { service: { name: resolveiq-api, port: { name: http } } }

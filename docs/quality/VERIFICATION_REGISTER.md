@@ -17,15 +17,15 @@ code. External reviews are recorded as pending until actually completed.
 | B3 | Web lints clean | VERIFIED | `next lint`, 2026-12-21 | 2026-12-21 |
 | B4 | Shared package builds | VERIFIED | `@resolveiq/shared` build | 2026-12-21 |
 | B5 | Docker images build | VERIFIED | CI `docker` job + local compose | 2026-12-20 |
-| B6 | K8s manifests render | VERIFIED | `kubectl kustomize` -> 12 resources (not applied) | 2026-12-20 |
+| B6 | K8s manifests render | VERIFIED | `kubectl kustomize` -> 13 resources incl. `ingress-auth.yaml` (not applied) | 2026-12-22 |
 | B7 | Production-mode run on this host | VERIFIED | `docs/verification/production-mode-local-2026-12-20.md` | 2026-12-20 |
 
 ## Testing and quality
 
 | ID | Claim | Status | Evidence | Checked |
 |---|---|---|---|---|
-| T1 | Unit/integration suite passes | VERIFIED | 609 passed / 7 opt-in skipped, 67 suites (66 passed + 1 skipped), exit 0 | 2026-12-21 |
-| T2 | Coverage thresholds met | VERIFIED | `test:coverage` exit 0 (91.82/79.03/85.91/94.52 vs 86/69/70/91) | 2026-12-21 |
+| T1 | Unit/integration suite passes | VERIFIED | 612 passed / 7 opt-in skipped, 67 suites (66 passed + 1 skipped), exit 0 | 2026-12-22 |
+| T2 | Coverage thresholds met | VERIFIED | `test:coverage` exit 0 (91.87/78.78/86.07/94.58 vs 86/69/70/91; 612 passed / 7 skipped) | 2026-12-22 |
 | T3 | Playwright 3-browser matrix | VERIFIED | Final regression 146 passed / 37 skipped / 0 failed | 2026-12-20 |
 | T4 | E2E is stable under parallel load | PARTIALLY VERIFIED | Documented timeout flakes; serial reruns pass | 2026-12-20 |
 | T5 | Real-Postgres concurrency + rollback tests | VERIFIED | `integration-db.spec.ts` 4/4 on `resolveiq_integration` | 2026-12-20 |
@@ -34,14 +34,14 @@ code. External reviews are recorded as pending until actually completed.
 | T8 | Automated accessibility scan | VERIFIED | axe specs on ~26 routes | 2026-12-20 |
 | T9 | Manual NVDA / WCAG 2.2 AA audit | NOT TESTED | - | - |
 | T10 | Independent accessibility retest | BLOCKED BY EXTERNAL RESOURCE | Needs an auditor | - |
-| T11 | Security regression checks | VERIFIED | `security-checks.mjs` 22/22 | 2026-12-20 |
+| T11 | Security regression checks | VERIFIED | `security-checks.mjs` 22/22; `smoke.mjs` PASS against scratch API | 2026-12-22 |
 | T12 | Permission matrix (32 GETs x 4 roles) | VERIFIED | `permission-matrix.mjs` PASS | 2026-12-20 |
 | T13 | Version-conflict probe | VERIFIED | stale replay -> 409, row unchanged | 2026-12-20 |
 | T14 | Idempotency probe | VERIFIED | replay same id, different payload 409 | 2026-12-20 |
 | T15 | Web consumer contract (paths) | VERIFIED | 74 paths used, 104 documented, 0 undocumented | 2026-12-21 |
-| T16 | Runtime response contracts for all OpenAPI paths | VERIFIED | `docs/openapi.json`: 148/148 operations declare success schemas (145 JSON, 3 non-JSON); `scripts/api-contract.mjs`: 138/138 auth, 58/58 GETs (2 fixture skips), 59/59 runtime schema validations passed | 2026-12-21 |
+| T16 | Runtime response contracts for all OpenAPI paths | VERIFIED | `docs/openapi.json`: 148/148 operations declare success schemas (145 JSON, 3 non-JSON); 104 paths / 61 request bodies across 56 request DTOs. Live `scripts/api-contract.mjs` on scratch DB: 138/138 auth, 60/60 GETs (0 skips), 4/4 temporary fixtures created+deleted, request schema validation 5/5 (login + write fixtures), response schema validation 70/70 (incl. fixture write/delete); PASS | 2026-12-22 |
 | T17 | Cross-instance SSE fan-out via Redis pub/sub | PARTIALLY VERIFIED | `RedisNotificationPubSub` unit tests (origin dedupe, malformed reject, fallback/close); local SSE intact; no live two-instance Redis run yet | 2026-12-21 |
-| T18 | Response schema mapping cannot silently drift | VERIFIED | `apps/api/src/openapi.spec.ts` 8/8: unmapped operation, stale mapping and component collision all throw; local `$ref`s resolve | 2026-12-21 |
+| T18 | Response/request schema mapping cannot silently drift | VERIFIED | `apps/api/src/openapi.spec.ts` 11/11: unmapped operation, stale mapping and component collision throw; request DTO bodies documented; local `$ref`s resolve | 2026-12-22 |
 | T19 | Runtime schema validator itself is tested | VERIFIED | `node --test scripts/lib/schema-validate.test.mjs`: 8/8; wired into CI | 2026-12-21 |
 | T20 | No sensitive fields (passwordHash, MFA secret, token hashes) in API responses | VERIFIED | Safe `publicUserSelect` projections + global `SanitizeResponseInterceptor`; `sanitize.spec.ts` 4/4; live probe on 6 responses = 0 leaks; targeted suites 109/109 + full suite pass | 2026-12-21 |
 
@@ -90,9 +90,9 @@ code. External reviews are recorded as pending until actually completed.
 | S3 | Container image scanning | VERIFIED | Trivy gate in CI | 2026-12-20 |
 | S4 | MFA end-to-end | VERIFIED | E2E + unit + bypass probes | 2026-12-17 |
 | S5 | Independent penetration test | BLOCKED BY EXTERNAL RESOURCE | Pack prepared, not performed | - |
-| S6 | SBOM / provenance | NOT IMPLEMENTED | - | - |
-| S7 | Secret scanning in CI | VERIFIED | `scripts/secret-scan.mjs` wired into CI build job: 8 high-confidence rules, 401 text files scanned from 433 candidates, 32 binary skipped, 0 findings; 6 unit tests. Scope: tracked + non-ignored untracked working-tree files (ignored files and full git history out of scope) | 2026-12-21 |
-| S8 | Edge-level rate limiting | NOT IMPLEMENTED | App-level only | - |
+| S6 | SBOM / provenance | PARTIALLY VERIFIED | CycloneDX 1.5 SBOM `docs/quality/sbom.cdx.json` from `pnpm-lock.yaml` (1,006 unique components, purls + SHA-512 hashes + workspace importers); `sbom.mjs --check` drift-clean (timestamp ignored), unit tests 7/7, CI uploads artifact; signed provenance/attestation NOT IMPLEMENTED | 2026-12-22 |
+| S7 | Secret scanning in CI | VERIFIED | `scripts/secret-scan.mjs` wired into CI in two modes, 8 high-confidence rules, 8 unit tests. Working tree 2026-12-22: 416 text files (3,008,513 bytes) from 448 candidates, 32 binary skipped, 0 findings. History `--history`: 151 commits / 4,185,025 patch bytes, 0 findings. Limits: ignored files excluded; pattern-based, not entropy | 2026-12-22 |
+| S8 | Edge-level rate limiting | PARTIALLY VERIFIED | `ops/edge/nginx.conf` is a full nginx config (auth 10 r/m burst 5, API 30 r/s burst 60, conn cap 25, 10m body, 429) validated by `ops-config-check.mjs` + unit tests; K8s `ingress.yaml` (30 rps/25 conns) + `ingress-auth.yaml` (5 rps/10 conns) render via kustomize; real `nginx -t` wired into CI docker job, not run locally (Docker daemon unavailable); live edge enforcement not load-tested | 2026-12-22 |
 | S9 | ZAP baseline | VERIFIED | `docs/audit/SECURITY_VALIDATION.md` | 2026-12-17 |
 
 > ZAP baseline is not a penetration test and is not counted as independent verification.
@@ -118,13 +118,13 @@ code. External reviews are recorded as pending until actually completed.
 
 | ID | Claim | Status | Evidence | Checked |
 |---|---|---|---|---|
-| P1 | OpenAPI artifact is current | VERIFIED | Regenerated, 104 paths / 148 operations with response schemas, drift-clean | 2026-12-21 |
+| P1 | OpenAPI artifact is current | VERIFIED | Regenerated, drift-clean: 104 paths / 148 operations with response + request schemas (56 request DTOs) | 2026-12-22 |
 | P2 | Deprecation policy documented | VERIFIED | `docs/api-documentation.md` | 2026-12-21 |
-| P3 | Deprecation/versioning tests | VERIFIED | `scripts/lib/api-compat.test.mjs` 14/14: deprecated operation removal still breaking in same major, allowed on major bump; version regression flagged; deprecation warning emitted | 2026-12-21 |
-| P4 | Backward-compatibility automation | VERIFIED | `scripts/api-compat.mjs` + CI step; HEAD diff: 148 -> 148 ops, 297 compatible, 0 breaking; classifier covers params/request/response schemas including recursive `$ref`s | 2026-12-21 |
+| P3 | Deprecation/versioning tests | VERIFIED | `scripts/lib/api-compat.test.mjs` 15/15: deprecated operation removal still breaking in same major, allowed on major bump; version regression flagged; deprecation warning emitted; documenting a previously empty request DTO is compatible enrichment while later narrowing is breaking | 2026-12-22 |
+| P4 | Backward-compatibility automation | VERIFIED | `scripts/api-compat.mjs` + CI step; pre-commit HEAD diff: 148 -> 148 ops, 388 compatible, 0 breaking, 0 warnings (278 request properties added, 56 request schemas documented, 54 request required properties documented); classifier covers params/request/response schemas including recursive `$ref`s | 2026-12-22 |
 | P5 | PROJECT_GUIDE is the entry point | VERIFIED | README links it | 2026-12-18 |
-| P6 | Documentation link validation | VERIFIED | `scripts/docs-check.mjs` in CI: 39 relative links across 58 files PASS | 2026-12-21 |
-| P7 | Test counts in current docs match reality | VERIFIED | README / PROJECT_GUIDE / testing.md reconciled to 609 passed / 7 skipped, 67 suites; historical dated reports remain historical | 2026-12-21 |
+| P6 | Documentation link validation | VERIFIED | `scripts/docs-check.mjs` in CI: 39 relative links across 59 Markdown files PASS | 2026-12-22 |
+| P7 | Test counts in current docs match reality | VERIFIED | README / PROJECT_GUIDE / testing.md reconciled to 612 passed / 7 skipped, 67 suites; historical dated reports remain historical | 2026-12-22 |
 | P8 | Duplicate reports consolidated | PARTIALLY VERIFIED | Snapshots banner-marked, still present | 2026-12-21 |
 
 ## Deployment and observability
@@ -134,10 +134,10 @@ code. External reviews are recorded as pending until actually completed.
 | O1 | Metrics endpoint | VERIFIED | Live `/metrics` | 2026-12-18 |
 | O2 | OTel tracing with DB spans | VERIFIED | Observed trace | 2026-12-18 |
 | O3 | Grafana dashboard provisioned | PARTIALLY VERIFIED | JSON + provisioning, not re-checked live | 2026-12-20 |
-| O4 | Alert rules valid | VERIFIED | `promtool check rules` | 2026-12-20 |
+| O4 | Alert rules valid | VERIFIED | Existing `alerts.yml` validated by `promtool check rules` (5 rules, 2026-12-20); SLO rules (`7 recording + 3 alerts`) statically checked by `ops-config-check.mjs`; CI runs `promtool check config` + `check rules` on both files | 2026-12-22 |
 | O5 | Alert fires | VERIFIED | `ResolveIQApiDown` firing recorded | 2026-12-20 |
-| O6 | Alert delivery to a channel | NOT IMPLEMENTED | No Alertmanager | - |
-| O7 | SLIs/SLOs/error budget | NOT IMPLEMENTED | - | - |
+| O6 | Alert delivery to a channel | PARTIALLY VERIFIED | `ops/alertmanager/alertmanager.yml` routes critical+warning to `resolveiq-webhook` with inhibition; `scripts/alert-webhook-sink.mjs` validates v4 payloads (3/3 unit tests + `ops-config-check.mjs`); Prometheus targets `alertmanager:9093`; `amtool check-config` + live delivery to the local sink wired for CI/Docker, NOT executed locally (Docker daemon unavailable); delivery to a real external on-call channel NOT IMPLEMENTED | 2026-12-22 |
+| O7 | SLIs/SLOs/error budget | PARTIALLY VERIFIED | SLIs/SLOs defined in `ops/prometheus/slo-rules.yml` + `docs/operations/SLO.md` (availability 99.5%, latency 95% <3s over 30-day window; multi-window burn-rate alerts); static check PASS; no measured 30-day reporting window yet, weekly reports and incident drill NOT IMPLEMENTED | 2026-12-22 |
 | O8 | Real staging deployment | BLOCKED BY EXTERNAL RESOURCE | `deploy.yml` never executed | - |
 | O9 | Real-host rollback | BLOCKED BY EXTERNAL RESOURCE | - | - |
 | O10 | Restart/reboot recovery | NOT TESTED | - | - |

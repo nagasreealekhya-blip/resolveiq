@@ -62,33 +62,33 @@ Classification: **VERIFIED** / **PARTIALLY VERIFIED** / **NOT IMPLEMENTED** / **
 - **Acceptance criteria:** measured recovery from DB, cache and connection failures with no unexplained data loss.
 - **Classification:** backup/restore/indexes **VERIFIED**; pool tuning, PITR, failover **NOT TESTED**; Redis failover **BLOCKED BY EXTERNAL RESOURCE**.
 
-## 5. Security (8.5)
+## 5. Security (8.5) — reconciled 2026-12-22
 
-- **Existing implementation:** helmet, enforced CSP, cookie auth with rotating hashed refresh tokens, MFA + replay guard + step-up, account/IP throttling, RBAC, DTO validation, upload validation, audit trail, ZAP baseline, dependency audit, Dependabot, `SECURITY.md`, pen-test pack.
-- **Verified evidence:** security-checks 22/22, ZAP baseline (recorded in `docs/audit/SECURITY_VALIDATION.md`), `pnpm audit` 1 dev-only moderate, MFA bypass probes, IDOR/CSRF/SQLi probes.
-- **Missing functionality:** independent penetration test; edge/WAF rate limiting; SBOM; dependency provenance; secret scanning in CI; container image scanning exists (Trivy) but no signed images.
-- **Known defects and risks:** no independent review has ever been performed; ZAP baseline is not a pen test; production rate limiting is app-level only.
-- **Files requiring changes:** `.github/workflows/ci.yml`, `ops/` (edge config), `package.json`, `SECURITY.md`, `docs/security/PEN_TEST_PACK.md`.
+- **Existing implementation:** helmet, enforced CSP, cookie auth with rotating hashed refresh tokens, MFA + replay guard + step-up, account/IP throttling, RBAC, DTO validation, upload validation, audit trail, ZAP baseline, dependency audit, Dependabot, `SECURITY.md`, pen-test pack, edge rate limits (`ops/edge/nginx.conf`, `ops/k8s/ingress*.yaml`), CycloneDX SBOM (`docs/quality/sbom.cdx.json`), secret scanning in CI (working tree + history).
+- **Verified evidence:** security-checks 22/22 + smoke PASS (2026-12-22), ZAP baseline (recorded in `docs/audit/SECURITY_VALIDATION.md`), `pnpm audit` 1 dev-only moderate, MFA bypass probes, IDOR/CSRF/SQLi probes; `ops-config-check.mjs` PASS + 7 edge tests + 3 webhook tests; SBOM drift check PASS (1,006 components) + 7 tests; secret scan 0 findings (416 working-tree files; 151 commits / 4,185,025 history patch bytes). CI runs real `nginx -t`, `promtool` and `amtool` (not executed locally: Docker daemon unavailable).
+- **Missing functionality:** independent penetration test; signed image/SBOM provenance and attestations; live edge enforcement validation in staging; secret scanning excludes ignored files and is pattern-based rather than entropy-based.
+- **Known defects and risks:** no independent review has ever been performed; ZAP baseline is not a pen test; edge limits are statically validated and wired for real `nginx -t` in CI, but live throttling under abuse traffic has not been measured on this host.
+- **Files requiring changes:** `ops/`, `scripts/`, `.github/workflows/ci.yml`, `docs/security/PEN_TEST_PACK.md`.
 - **Dependencies:** external tester (S4.1), staging (S3.3).
-- **Recommended implementation:** add SBOM (e.g. `syft`/`pnpm licenses`), secret scanning, edge rate limit config; commission the test.
+- **Recommended implementation:** commission the pen test; add signed image/SBOM attestations; exercise the edge limits under load in staging.
 - **Automated tests required:** security regression suite extended per finding; dependency/SBOM gates.
 - **Manual verification required:** independent pen test and retest.
 - **Acceptance criteria:** independent report with no unresolved critical/high findings.
-- **Classification:** implemented controls **VERIFIED**; independent verification **BLOCKED BY EXTERNAL RESOURCE**; edge limiting/SBOM **NOT IMPLEMENTED**.
+- **Classification:** implemented controls, SBOM generation and secret scanning **VERIFIED**; edge config **PARTIALLY VERIFIED** (live enforcement pending); independent verification **BLOCKED BY EXTERNAL RESOURCE**; provenance signing **NOT IMPLEMENTED**.
 
-## 6. API & documentation (9.0)
+## 6. API & documentation (9.0) — reconciled 2026-12-22
 
-- **Existing implementation:** versioned `/api/v1`, OpenAPI artifact drift-checked in CI (104 paths), Swagger, consistent `{data,meta}` envelope and error shape, web consumer contract check, deprecation policy.
-- **Verified evidence:** `docs/openapi.json` regenerated cleanly, `scripts/web-contract.mjs` PASS (69 paths used, 0 undocumented), DTO specs.
-- **Missing functionality:** runtime response-schema contract tests for every path (the new `scripts/api-contract.mjs` now verifies auth on all operations and live GET payloads, but the artifact declares no response schemas, so schema validation is still impossible); backward-compatibility automation; versioning/deprecation *tests*; a CHANGELOG distinct from release notes; consumer-driven contracts with examples.
-- **Known defects and risks:** the existing contract check only matches paths, so a removed response field would not be caught; `web-contract` uses dynamic segments as wildcards. Fixed 2026-12-21: three GETs returned bare arrays (history, fulltext, AI similar) and an empty list produced `totalPages: null`.
-- **Files requiring changes:** `scripts/web-contract.mjs`, new `scripts/api-contract.mjs`, `apps/api/src/openapi.ts`, `docs/api-documentation.md`, `docs/CHANGELOG.md`.
+- **Existing implementation:** versioned `/api/v1`, OpenAPI artifact drift-checked in CI (104 paths / 148 operations with success response schemas on all 148 and request schemas for 56 DTOs), Swagger, consistent `{data,meta}` envelope and error shape, runtime contract script with temporary fixtures, backward-compatibility gate, web consumer contract check, deprecation policy.
+- **Verified evidence (2026-12-22):** `docs/openapi.json` regenerated cleanly; `scripts/web-contract.mjs` PASS (74 paths used, 0 undocumented); live `scripts/api-contract.mjs` on scratch DB PASS: 138/138 protected ops return 401 unauthenticated, 60/60 GETs pass with 0 skips, 4/4 temporary fixtures created+deleted, request schema validation 5/5, response schema validation 70/70; `scripts/api-compat.mjs --base HEAD`: 148 -> 148 operations, 388 compatible additions, 0 breaking, 0 warnings; compat unit tests 15/15; `openapi.spec.ts` 11/11.
+- **Missing functionality:** every mutating operation's success path is not executed against a live API (only login + 4 fixture writes are); a CHANGELOG distinct from release notes; consumer-driven contracts with examples.
+- **Known defects and risks:** `web-contract` matches paths with dynamic segments as wildcards; runtime validation covers all GET success responses and selected writes, not all POST/PATCH/DELETE success responses. Fixed 2026-12-21: three GETs returned bare arrays (history, fulltext, AI similar) and an empty list produced `totalPages: null`.
+- **Files requiring changes:** `scripts/api-contract.mjs`, `apps/api/src/openapi*.ts`, `docs/api-documentation.md`, `docs/CHANGELOG.md`.
 - **Dependencies:** a running API + seeded DB (available).
-- **Recommended implementation:** generate requests for each path, validate responses against the OpenAPI schemas, run in CI; snapshot the schema and diff for backward compatibility.
+- **Recommended implementation:** extend temporary fixtures to cover remaining write success paths; add a changelog.
 - **Automated tests required:** per-path runtime contract, auth/authz matrix, deprecation window test.
 - **Manual verification required:** review of breaking-change policy against a real change.
 - **Acceptance criteria:** every documented endpoint has a verified runtime contract; API changes cannot silently break consumers.
-- **Classification:** documentation/drift **VERIFIED**; runtime contract **NOT IMPLEMENTED**.
+- **Classification:** documentation/drift, schema declarations, backward-compatibility and live GET/auth contracts **VERIFIED**; exhaustive live write-path contract **PARTIALLY VERIFIED**.
 
 ## 7. AI (8.0)
 
@@ -146,33 +146,33 @@ Classification: **VERIFIED** / **PARTIALLY VERIFIED** / **NOT IMPLEMENTED** / **
 - **Acceptance criteria:** a real, repeatable deployment with verified rollback and restore.
 - **Classification:** **BLOCKED BY EXTERNAL RESOURCE** for the real-host verification; local Docker **VERIFIED**.
 
-## 11. Observability (8.5)
+## 11. Observability (8.5) — reconciled 2026-12-22
 
-- **Existing implementation:** Prometheus metrics, OTel tracing with DB spans, Grafana dashboard + provisioning, 5 alert rules, live alert-firing evidence, structured logs with correlation/trace ids, probes, graceful shutdown.
-- **Verified evidence:** `ResolveIQApiDown` fired live (recorded), `promtool` checks pass, trace spans observed.
-- **Missing functionality:** Alertmanager and delivery channel; formal SLIs/SLOs and error budgets; weekly reports; DB/Redis/queue alerts; Grafana deployment annotations; runbooks; simulated incident.
-- **Known defects and risks:** alerts fire but nobody is notified outside the UI; no SLO measurement history.
-- **Files requiring changes:** `ops/prometheus/alerts.yml`, `ops/grafana/*`, new `ops/alertmanager/*`, `docs/observability.md`.
-- **Dependencies:** a notification channel (email/Slack) and staging.
-- **Recommended implementation:** add Alertmanager, wire a channel, define SLIs/SLOs, annotate deployments, run a tabletop incident.
+- **Existing implementation:** Prometheus metrics, OTel tracing with DB spans, Grafana dashboard + provisioning, 5 existing alert rules + 7 SLO recording rules/3 burn-rate alerts, Alertmanager routing/inhibition + local webhook sink, SLO definitions and on-call runbook (`docs/operations/SLO.md`), live alert-firing evidence, structured logs with correlation/trace ids, probes, graceful shutdown.
+- **Verified evidence:** `ResolveIQApiDown` fired live (recorded), existing `promtool` checks pass, trace spans observed; 2026-12-22: `ops-config-check.mjs` PASS (edge zones, 7 SLO recording rules/3 alerts, Alertmanager receiver), `scripts/lib/ops-config.test.mjs` 7/7 and `alert-webhook.test.mjs` 3/3; compose `observability` profile includes Prometheus/Grafana/Alertmanager/webhook sink; CI runs `promtool check config`/`check rules` and `amtool check-config`.
+- **Missing functionality:** live alert delivery to an external on-call channel (repository routes to a validated local webhook sink); measured 30-day SLO history and weekly reports; Redis/queue alerts; Grafana deployment annotations; simulated incident/tabletop drill.
+- **Known defects and risks:** alerts are routed and the local sink validates payloads, but real delivery and SLO measurement history have not been demonstrated in staging (Docker daemon unavailable locally, so live compose validation was not executed here).
+- **Files requiring changes:** `ops/alertmanager/*`, `ops/prometheus/slo-rules.yml`, `ops/grafana/*`, `scripts/alert-webhook-sink.mjs`, `docs/operations/SLO.md`, `docs/observability.md`.
+- **Dependencies:** a real notification channel (email/Slack/paging) and staging.
+- **Recommended implementation:** point Alertmanager at a real channel, run a tabletop incident drill and record it in `docs/operations/SLO.md`, collect SLO reports over a real window.
 - **Automated tests required:** alert rule lint; an end-to-end alert delivery test in staging.
 - **Manual verification required:** delivery to the channel; incident drill.
 - **Acceptance criteria:** alerts delivered end to end and SLOs measured over a reporting window.
-- **Classification:** metrics/alerts **VERIFIED**; delivery and SLOs **NOT IMPLEMENTED**.
+- **Classification:** metrics/alerts/SLO definitions and routing config **VERIFIED** (static + unit); local live delivery and measured SLOs **NOT TESTED** (wired in CI/staging).
 
-## 12. Documentation (8.8)
+## 12. Documentation (8.8) — reconciled 2026-12-22
 
-- **Existing implementation:** `PROJECT_GUIDE.md` entry point, ADRs, API/DB/security/testing/deployment/observability/retention docs, OpenAPI artifact, eval and benchmark reports, release notes, historical reports banner-marked.
-- **Verified evidence:** local Markdown link check; OpenAPI generated from code; reproducible reports.
-- **Missing functionality:** automated link validation in CI; counts generated from CI artifacts; deletion/archival of superseded reports; full env-var reference; operational runbooks.
-- **Known defects and risks:** **count drift is real** - README and `docs/testing.md` still say 548 unit tests (current: 582), and E2E is quoted as 186/149 in several docs while the final regression recorded 146 passed; `MILESTONES_10_10.md` still says 2/10.
-- **Files requiring changes:** `README.md`, `docs/testing.md`, `docs/MILESTONES_10_10.md`, `docs/PROJECT_GUIDE.md`, `docs/RELEASE_NOTES.md`, historical reports.
+- **Existing implementation:** `PROJECT_GUIDE.md` entry point, ADRs, API/DB/security/testing/deployment/observability/retention docs, `docs/operations/SLO.md` (SLOs + alert runbook), OpenAPI artifact, eval and benchmark reports, release notes, historical reports banner-marked.
+- **Verified evidence (2026-12-22):** `scripts/docs-check.mjs` wired into CI: 39 relative links across 59 Markdown files PASS; OpenAPI generated from code and drift-checked; `docs/quality/` is the single evidence tracker; current-state unit count in README/PROJECT_GUIDE/testing.md reconciled to 612 passed / 7 skipped / 67 suites.
+- **Missing functionality:** counts generated automatically from CI artifacts (currently updated manually per pass); deletion/archival of superseded reports; full env-var reference; automated count drift check.
+- **Known defects and risks:** historical report files still quote older counts (banner-marked); `docs/MILESTONES_10_10.md` is a historical snapshot superseded by `docs/quality/VERIFICATION_REGISTER.md`.
+- **Files requiring changes:** `README.md`, `docs/testing.md`, `docs/MILESTONES_10_10.md`, `docs/PROJECT_GUIDE.md`, historical reports.
 - **Dependencies:** CI artifacts for automatic counts.
-- **Recommended implementation:** one generator script that writes counts into docs from a CI run; link-check in CI; archive dated reports under `docs/history/`.
-- **Automated tests required:** link check, count drift check.
+- **Recommended implementation:** one generator script that writes counts into docs from a CI run; archive dated reports under `docs/history/`.
+- **Automated tests required:** link check (exists), count drift check.
 - **Manual verification required:** read-through by someone unfamiliar with the project.
 - **Acceptance criteria:** documentation claims are checked against implementation/CI evidence.
-- **Classification:** **PARTIALLY VERIFIED** (content exists, counts drift, no automation).
+- **Classification:** **PARTIALLY VERIFIED** (link check and manual reconciliation exist; counts not generated automatically).
 
 ## 13. Portfolio (7.5)
 

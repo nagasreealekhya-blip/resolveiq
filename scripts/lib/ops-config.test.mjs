@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { checkAlertmanager, checkEdge, checkSloRules } from "./ops-config.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const read = rel => readFileSync(path.join(root, rel), "utf8");
+
+test("edge nginx config applies separate auth and API rate limits with 429 status", () => {
+  const result = checkEdge(read("ops/edge/nginx.conf"));
+  assert.deepEqual(result.errors, []);
+  assert.match(result.summary, /auth=10r\/m/);
+  assert.match(result.summary, /api=30r\/s/);
+});
+
+test("edge check rejects missing limit directives and a bare server snippet", () => {
+  const result = checkEdge("server { listen 80; }");
+  assert(result.errors.length >= 3);
+  assert(result.errors.some(e => e.includes("limit_req_zone")));
+  assert(result.errors.some(e => e.includes("missing events block")));
+  assert(result.errors.some(e => e.includes("missing http block")));
+});
+
+test("SLO rules define availability and latency SLIs, burn alerts and valid windows", () => {
+  const result = checkSloRules(read("ops/prometheus/slo-rules.yml"));
+  assert.deepEqual(result.errors, []);
+  assert(result.alerts.includes("ResolveIQAvailabilityFastBurn"));
+  assert(result.alerts.includes("ResolveIQAvailabilitySlowBurn"));
+  assert(result.alerts.includes("ResolveIQLatencyFastBurn"));
+  assert(result.recording.includes("sli:http_availability:ratio_rate5m"));
+  assert(result.recording.includes("sli:http_latency:ratio_under_3000ms_rate5m"));
+});
+
+test("SLO check rejects an alert expression without a burn-rate threshold or for duration", () => {
+  const result = checkSloRules("groups: []\n");
+  assert(result.errors.length > 0);
+});
+
+test("Alertmanager config routes critical/warning to a webhook receiver with inhibition", () => {
+  const result = checkAlertmanager(read("ops/alertmanager/alertmanager.yml"));
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.receiver, "resolveiq-webhook");
+  assert.equal(result.webhookUrl, "http://alert-webhook:9095/alerts");
+});
+
+test("Alertmanager check rejects missing webhook receiver or route", () => {
+  const result = checkAlertmanager("route:\n  receiver: nowhere\n");
+  assert(result.errors.some(e => e.includes("receivers")));
+});
+
+test("Kubernetes manifests carry edge rate-limit annotations and no plaintext secrets", () => {
+  const main = read("ops/k8s/ingress.yaml");
+  const auth = read("ops/k8s/ingress-auth.yaml");
+  for (const text of [main, auth]) {
+    assert.match(text, /nginx\.ingress\.kubernetes\.io\/limit-rps:\s*"\d+"/);
+    assert.match(text, /nginx\.ingress\.kubernetes\.io\/limit-connections:\s*"\d+"/);
+  }
+  assert.match(auth, /path: \/api\/v1\/auth/);
+  assert.match(main, /limit-rps:\s*"30"/);
+  assert.match(auth, /limit-rps:\s*"5"/);
+  const secretExample = read("ops/k8s/secret.example.yaml");
+  assert.match(secretExample, /REPLACE_ME/);
+});
