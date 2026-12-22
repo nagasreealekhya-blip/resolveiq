@@ -294,6 +294,30 @@ test("security requirement changes and response schema removal are classified", 
   assert(allowed.compatible.some(c => c.message === "security requirement removed"));
 });
 
+test("documenting a previously empty Nest DTO schema is compatible, later narrowing is breaking", () => {
+  const base = makeDoc();
+  base.components.schemas.DocumentedDto = { type: "object", properties: {} };
+  const cur = makeDoc();
+  cur.components.schemas.DocumentedDto = {
+    type: "object",
+    required: ["name"],
+    additionalProperties: false,
+    properties: { name: { type: "string", minLength: 1 }, note: { type: "string" } },
+  };
+  const documented = diffContracts(base, cur);
+  assert.equal(documented.ok, true);
+  assert.equal(documented.breaking.length, 0);
+  assert(documented.compatible.some(c => c.message === "request required property documented: name"));
+  assert(documented.compatible.some(c => c.message === "request schema documented (additionalProperties closed)"));
+  assert(documented.compatible.some(c => c.message === "request property added: note"));
+
+  const narrowed = clone(cur);
+  narrowed.components.schemas.DocumentedDto.required.push("note");
+  const report = diffContracts(cur, narrowed);
+  assert.equal(report.ok, false);
+  assert(report.breaking.some(c => c.message === "required request property added: note"));
+});
+
 test("changing an inline response schema where the base response had no content is additive", () => {
   const base = addHealth(makeDoc());
   const cur = addHealth(makeDoc());

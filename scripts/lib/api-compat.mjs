@@ -169,10 +169,21 @@ function compareSchema(baseSchema, curSchema, baseDoc, curDoc, dir, path, ctx) {
   const curRequired = Array.isArray(cur.required) ? cur.required : [];
   const baseReqSet = new Set(baseRequired);
   const curReqSet = new Set(curRequired);
+  const baseProps = isObject(base.properties) ? base.properties : {};
+  const curProps = isObject(cur.properties) ? cur.properties : {};
+  // Nest emits `{type: "object", properties: {}}` for DTOs without @ApiProperty.
+  // Filling in that previously empty schema is documentation enrichment, not a
+  // contract narrowing: clients could not have relied on an undocumented shape.
+  const baseUndocumentedObject =
+    dir === "request" && base.type === "object" &&
+    Object.keys(baseProps).length === 0 && base.required === undefined &&
+    base.additionalProperties === undefined && !base.enum && !base.allOf && !base.oneOf && !base.anyOf;
   for (const name of curRequired) {
     if (baseReqSet.has(name)) continue;
-    if (dir === "request") emit(ctx, "breaking", `${path}.required`, `required request property added: ${name}`);
-    else emit(ctx, "compatible", `${path}.required`, `required response property added: ${name}`);
+    if (dir === "request") {
+      if (baseUndocumentedObject) emit(ctx, "compatible", `${path}.required`, `request required property documented: ${name}`);
+      else emit(ctx, "breaking", `${path}.required`, `required request property added: ${name}`);
+    } else emit(ctx, "compatible", `${path}.required`, `required response property added: ${name}`);
   }
   for (const name of baseRequired) {
     if (curReqSet.has(name)) continue;
@@ -181,8 +192,6 @@ function compareSchema(baseSchema, curSchema, baseDoc, curDoc, dir, path, ctx) {
   }
 
   // properties
-  const baseProps = isObject(base.properties) ? base.properties : {};
-  const curProps = isObject(cur.properties) ? cur.properties : {};
   for (const name of Object.keys(baseProps)) {
     if (!(name in curProps)) {
       emit(ctx, "breaking", `${path}.${name}`, `${dir} property removed: ${name}`);
@@ -201,8 +210,10 @@ function compareSchema(baseSchema, curSchema, baseDoc, curDoc, dir, path, ctx) {
     const baseOpen = baseAP === undefined || baseAP === true || isObject(baseAP);
     const curOpen = curAP === undefined || curAP === true || isObject(curAP);
     if (baseOpen && !curOpen) {
-      if (dir === "request") emit(ctx, "breaking", path, "additionalProperties closed");
-      else emit(ctx, "compatible", path, "response additionalProperties closed");
+      if (dir === "request") {
+        if (baseUndocumentedObject) emit(ctx, "compatible", path, "request schema documented (additionalProperties closed)");
+        else emit(ctx, "breaking", path, "additionalProperties closed");
+      } else emit(ctx, "compatible", path, "response additionalProperties closed");
     } else if (!baseOpen && curOpen) {
       emit(ctx, "compatible", path, "additionalProperties opened");
     } else if (isObject(baseAP) && isObject(curAP)) {

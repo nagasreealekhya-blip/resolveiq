@@ -1,6 +1,7 @@
 import { readFileSync } from "fs";
 import * as path from "path";
 import { applyResponseSchemas, COMPONENT_SCHEMAS, RESPONSE_SCHEMAS } from "./openapi-schemas";
+import { applyRequestSchemas, REQUEST_SCHEMAS } from "./openapi-requests";
 
 const committed: any = JSON.parse(readFileSync(path.resolve(__dirname, "../../../docs/openapi.json"), "utf8"));
 const METHODS = ["get", "post", "put", "patch", "delete"];
@@ -108,5 +109,69 @@ describe("OpenAPI response schemas", () => {
     const notifications = COMPONENT_SCHEMAS.NotificationList as any;
     expect(notifications.required).toEqual(["data", "meta", "unread"]);
     expect(notifications.properties.unread).toEqual({ type: "integer" });
+  });
+});
+
+/** Route metadata retaining only requestBody refs, with empty placeholder components. */
+function requestDoc(): any {
+  const paths: any = {};
+  const schemas: any = {};
+  for (const [p, item] of Object.entries<any>(committed.paths)) {
+    paths[p] = {};
+    for (const method of METHODS) {
+      const op = item[method];
+      if (!op) continue;
+      paths[p][method] = { operationId: op.operationId, ...(op.requestBody ? { requestBody: JSON.parse(JSON.stringify(op.requestBody)) } : {}) };
+      const ref = op.requestBody?.content?.["application/json"]?.schema?.$ref;
+      if (ref) schemas[ref.split("/").pop()] = { type: "object", properties: {} };
+    }
+  }
+  return { openapi: "3.0.0", info: { title: "test", version: "1" }, paths, components: { schemas } };
+}
+
+describe("OpenAPI request schemas", () => {
+  it("documents every requestBody DTO consumed by an operation and no stale mapping", () => {
+    const doc = requestDoc();
+    const out: any = applyRequestSchemas(doc);
+    const used = new Set<string>();
+    for (const item of Object.values<any>(out.paths)) {
+      for (const method of METHODS) {
+        const ref = item[method]?.requestBody?.content?.["application/json"]?.schema?.$ref;
+        if (!ref) continue;
+        const name = ref.split("/").pop();
+        used.add(name);
+        const schema = out.components.schemas[name];
+        expect(Object.keys(schema.properties).length).toBeGreaterThan(0);
+        expect(schema.additionalProperties).toBe(false);
+      }
+    }
+    expect([...used].sort()).toEqual(Object.keys(REQUEST_SCHEMAS).sort());
+    expect(used.size).toBe(56);
+  });
+
+  it("committed request DTOs declare required fields and validation constraints", () => {
+    const dto = committed.components.schemas.CreateIncidentDto;
+    expect(dto.required).toEqual(["title", "description"]);
+    expect(dto.properties.title.minLength).toBe(1);
+    expect(dto.properties.priority.enum).toEqual(["CRITICAL", "HIGH", "MEDIUM", "LOW"]);
+    expect(committed.components.schemas.CreateSlaPolicyDto.required).toEqual(["name", "responseMinutes", "resolutionMinutes"]);
+    expect(committed.components.schemas.VerifyMfaDto.required).toEqual(["challengeToken"]);
+    expect(committed.components.schemas.MfaCodeDto.properties.code).toMatchObject({ minLength: 6, maxLength: 6 });
+  });
+
+  it("fails on an undocumented requestBody DTO, a schema-less body or a stale mapping", () => {
+    const unknown = requestDoc();
+    unknown.paths["/api/v1/health/live"].get.requestBody = {
+      content: { "application/json": { schema: { $ref: "#/components/schemas/GhostDto" } } },
+    };
+    expect(() => applyRequestSchemas(unknown)).toThrow(/No OpenAPI request schema declared for requestBody DTO GhostDto/);
+
+    const empty = requestDoc();
+    empty.paths["/api/v1/health/live"].get.requestBody = { content: { "application/json": {} } };
+    expect(() => applyRequestSchemas(empty)).toThrow(/requestBody without schema/);
+
+    const stale = requestDoc();
+    delete stale.paths["/api/v1/auth/login"];
+    expect(() => applyRequestSchemas(stale)).toThrow(/Stale OpenAPI request schema mapping/);
   });
 });

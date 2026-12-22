@@ -1,5 +1,6 @@
 import { DocumentBuilder, SwaggerModule, OpenAPIObject } from "@nestjs/swagger";
 import { applyResponseSchemas } from "./openapi-schemas";
+import { applyRequestSchemas } from "./openapi-requests";
 
 /**
  * Single source for the OpenAPI document: used by the live /api/docs UI
@@ -15,6 +16,7 @@ export function openApiDocument(app: any): OpenAPIObject {
       .addCookieAuth("access_token")
       .build(),
   );
-  // Declares a response schema for every operation (throws if a route is unmapped).
-  return applyResponseSchemas(doc);
+  // Declares a response schema for every operation and request DTO shapes
+  // (throws if a route/DTO is unmapped or a mapping is stale).
+  return applyRequestSchemas(applyResponseSchemas(doc));
 }

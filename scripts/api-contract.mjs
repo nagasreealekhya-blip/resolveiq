@@ -2,10 +2,13 @@
 //   - every documented operation exists and enforces authentication (401 unauthenticated),
 //   - every documented GET answers 2xx for an admin with a JSON payload,
 //   - list responses follow the {data, meta} envelope policy (never a bare array),
-//   - every successful login + GET response is validated at runtime against the
-//     response schema declared for its operation in docs/openapi.json.
-// It also reports how many operations declare a success response schema in OpenAPI
-// (all 148 today; non-JSON endpoints use text/plain, text/event-stream or */*).
+//   - every successful login, fixture write and GET response is validated at runtime
+//     against the response schema declared for its operation in docs/openapi.json,
+//   - request payloads used for login + write fixtures are checked against the
+//     declared request schema; temporary fixtures cover every path id the GET pass
+//     needs and are deleted afterwards (zero skips are allowed).
+// It also reports how many operations declare response/request schemas in OpenAPI
+// (all 148 operations declare a success response schema).
 //
 // Usage: node scripts/api-contract.mjs   (API must be running and seeded)
 import { readFileSync } from "fs";
@@ -46,6 +49,7 @@ let failures = 0;
 const results = [];
 const check = (ok, name, detail = "") => { if (!ok) failures++; results.push({ ok, name, detail }); };
 let runtimeSchemaPass = 0, runtimeSchemaFail = 0;
+let requestSchemaPass = 0, requestSchemaFail = 0;
 const validateAgainstDeclared = (op, body, label) => {
   const contract = successMedia(op);
   if (!contract) {
@@ -62,12 +66,36 @@ const validateAgainstDeclared = (op, body, label) => {
     runtimeSchemaPass++;
   }
 };
+const requestSchemaFor = op => {
+  const media = op?.requestBody?.content || {};
+  for (const [mediaType, entry] of Object.entries(media)) {
+    if (entry?.schema && contentMatches(mediaType, "application/json")) return { mediaType, schema: entry.schema };
+  }
+  return null;
+};
+const validateRequestAgainstDeclared = (op, body, label) => {
+  const contract = requestSchemaFor(op);
+  if (!contract) {
+    requestSchemaFail++;
+    check(false, `request schema ${label}`, "no JSON request schema declared");
+    return;
+  }
+  const errors = validateSchema(contract.schema, body, spec);
+  if (errors.length) {
+    requestSchemaFail++;
+    const shown = errors.slice(0, 4).join("; ") + (errors.length > 4 ? ` (+${errors.length - 4} more)` : "");
+    check(false, `request schema ${label}`, shown);
+  } else {
+    requestSchemaPass++;
+  }
+};
 
-async function req(method, path, { cookie, body, stream } = {}) {
+async function req(method, path, { cookie, body, stream, form } = {}) {
+  const headers = { ...(body ? { "Content-Type": "application/json" } : {}), ...(cookie ? { Cookie: cookie } : {}) };
   const r = await fetch(B + path, {
     method: method.toUpperCase(),
-    headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(cookie ? { Cookie: cookie } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
+    headers,
+    body: form || (body ? JSON.stringify(body) : undefined),
     signal: AbortSignal.timeout(20000),
   });
   // A long-lived SSE response never ends: check its headers and release the body.
@@ -88,13 +116,16 @@ for (const { method, path } of operations) {
 }
 
 // ---------- 2. authenticated GET contract ----------
+const loginOp = spec.paths["/api/v1/auth/login"]?.post;
+validateRequestAgainstDeclared(loginOp, ADMIN, "POST /auth/login");
 const login = await req("POST", "/auth/login", { body: ADMIN });
 const cookie = cookieOf(login);
 check(login.status === 201 && !!cookie, "admin login", `status ${login.status}${cookie ? "" : " (no cookie)"}`);
-const loginOp = spec.paths["/api/v1/auth/login"]?.post;
 if (login.status >= 200 && login.status < 300 && login.json !== undefined) validateAgainstDeclared(loginOp, login.json, "POST /auth/login");
 
 const ids = {};
+const cleanup = [];
+const stamp = `${Date.now()}-${process.pid}`;
 if (cookie) {
   const lists = {
     incidents: "/incidents", users: "/users", teams: "/teams", "knowledge-base": "/knowledge-base",
@@ -102,15 +133,65 @@ if (cookie) {
     problems: "/problems", changes: "/changes", assets: "/assets", risks: "/risks",
     roles: "/roles", categories: "/categories", priorities: "/priorities",
   };
+  const createFixture = async (label, path, body, idKey) => {
+    const op = spec.paths["/api/v1" + path]?.post;
+    if (!op) { check(false, `fixture ${label}`, `no documented POST ${path}`); return undefined; }
+    validateRequestAgainstDeclared(op, body, `POST ${path}`);
+    const r = await req("POST", path, { cookie, body });
+    const ok = r.status >= 200 && r.status < 300 && typeof r.json?.id === "string";
+    check(ok, `fixture ${label}`, `status ${r.status}${ok ? "" : " " + (r.text || "").slice(0, 200)}`);
+    if (!ok) return undefined;
+    validateAgainstDeclared(op, r.json, `POST ${path}`);
+    if (idKey) ids[idKey] = r.json.id;
+    return r.json;
+  };
+
   for (const [name, path] of Object.entries(lists)) {
     const r = await req("GET", path + "?limit=1", { cookie });
     const first = r.json?.data?.[0];
     if (first?.id) ids[name] = first.id;
   }
-  // An attachment id only exists if a seeded incident actually has one.
   if (ids.incidents) {
     const detail = await req("GET", `/incidents/${ids.incidents}`, { cookie });
     ids.attachments = detail.json?.attachments?.[0]?.id;
+  }
+  // Temporary fixtures cover every path id the GET pass needs (workflow, asset,
+  // risk, incident attachment). They are created through the public API, validated
+  // against the declared request/response schemas, and deleted in the cleanup pass.
+  if (!ids.workflows) {
+    const wf = await createFixture("workflow", "/workflows", {
+      name: `contract-fixture-${stamp}`, trigger: "incident.created",
+      actions: [{ type: "audit_event", params: { message: "contract fixture" } }], enabled: false,
+    }, "workflows");
+    if (wf?.id) cleanup.push(["DELETE", `/workflows/${wf.id}`]);
+  }
+  if (!ids.assets) {
+    const asset = await createFixture("asset", "/assets", { name: `contract-fixture-asset-${stamp}` }, "assets");
+    if (asset?.id) cleanup.push(["DELETE", `/assets/${asset.id}`]);
+  }
+  if (!ids.risks) {
+    const risk = await createFixture("risk", "/risks", { title: `contract-fixture-risk-${stamp}` }, "risks");
+    if (risk?.id) cleanup.push(["DELETE", `/risks/${risk.id}`]);
+  }
+  if (!ids.attachments) {
+    const inc = await createFixture("incident+attachment", "/incidents", {
+      title: `contract-fixture-${stamp}`, description: "Temporary runtime-contract fixture",
+    });
+    if (inc?.id) {
+      ids.contractIncident = inc.id;
+      cleanup.push(["DELETE", `/incidents/${inc.id}`]);
+      const uploadOp = spec.paths["/api/v1/incidents/{id}/attachments"]?.post;
+      const form = new FormData();
+      form.append("file", new Blob(["contract fixture\n"], { type: "text/plain" }), "contract-fixture.txt");
+      const up = await req("POST", `/incidents/${inc.id}/attachments`, { cookie, form });
+      const uploaded = up.status >= 200 && up.status < 300 && typeof up.json?.id === "string";
+      check(uploaded, "fixture attachment", `status ${up.status}${uploaded ? "" : " " + (up.text || "").slice(0, 200)}`);
+      if (uploaded) {
+        validateAgainstDeclared(uploadOp, up.json, "POST /incidents/{id}/attachments");
+        ids.attachments = up.json.id;
+        ids.incidents = inc.id; // the download path pairs this incident with its attachment
+      }
+    }
   }
 }
 
@@ -197,6 +278,23 @@ for (const { method, path, params, op } of operations.filter(o => o.method === "
   if (issues.length) { getFail++; check(false, `GET ${path}`, issues.join("; ")); }
   else getPass++;
 }
+// A skipped operation means the contract did not actually validate that path.
+if (getSkip > 0) check(false, "GET contract fixtures", `${getSkip} operation(s) skipped: ${skips.join("; ")}`);
+
+// ---------- 3. delete temporary fixtures (and validate cleanup responses) ----------
+let cleanupPass = 0, cleanupFail = 0;
+for (const [method, path] of cleanup.reverse()) {
+  const template = method === "DELETE" ? path.replace(/[0-9a-f-]{36}$/i, "{id}") : path;
+  const op = spec.paths["/api/v1" + template]?.[method.toLowerCase()];
+  const r = await req(method, path, { cookie });
+  if (r.status < 200 || r.status >= 300) {
+    cleanupFail++;
+    check(false, `cleanup ${method} ${template}`, `status ${r.status}`);
+    continue;
+  }
+  cleanupPass++;
+  if (op && r.json !== undefined) validateAgainstDeclared(op, r.json, `${method} ${template}`);
+}
 
 // ---------- summary ----------
 const authChecks = results.filter(r => r.name.startsWith("auth "));
@@ -205,7 +303,9 @@ for (const r of results.filter(r => !r.ok)) console.log(`FAIL ${r.name} ${r.deta
 if (skips.length) for (const s of skips) console.log(`SKIP ${s}`);
 console.log(`\nAuth enforcement: ${authChecks.length - authFailed.length}/${authChecks.length} documented protected operations answered 401 unauthenticated`);
 console.log(`GET contract: ${getPass} passed, ${getFail} failed, ${getSkip} skipped`);
+console.log(`Fixture cleanup: ${cleanupPass} passed, ${cleanupFail} failed`);
 console.log(`Response schemas declared in OpenAPI: ${schemaCount}/${operations.length} operations (${jsonSchemaCount} JSON, ${schemaCount - jsonSchemaCount} text/event-stream/plain/binary)`);
-console.log(`Response schema runtime validation: ${runtimeSchemaPass} passed, ${runtimeSchemaFail} failed (login + successful GET responses)`);
+console.log(`Request schema runtime validation: ${requestSchemaPass} passed, ${requestSchemaFail} failed (login + write fixtures)`);
+console.log(`Response schema runtime validation: ${runtimeSchemaPass} passed, ${runtimeSchemaFail} failed (login + fixture write/delete + GET responses)`);
 console.log(failures ? `API CONTRACT FAIL (${failures} failure${failures === 1 ? "" : "s"})` : "API CONTRACT PASS");
 process.exitCode = failures ? 1 : 0;
