@@ -132,3 +132,34 @@ apps/api/src/<domain>/
 ```
 
 Ownership: the module owner is the team that owns its service. Cross-domain reads go through an exported service (never a controller or another module's Prisma access), and shared infrastructure is provided by the global `CommonModule`. Tests that need a controller's permission metadata stay in a small controller spec; everything behavioural lives in the service spec.
+
+## Frontend module template (applied to pilot screens)
+
+Feature UI lives under `apps/web/modules/<domain>/`; Next.js route files in `apps/web/app/` stay
+thin wrappers so routing and domain implementation do not mix.
+
+```
+apps/web/modules/<domain>/
+  index.ts                 # public entry: default screen component + exported types only
+  <Domain>Admin.tsx        # screen composition: queries, forms, accessible dialogs, errors
+  types.ts                 # module view types; cross-app contracts come from @resolveiq/shared
+```
+
+Rules enforced by `scripts/boundary-check.mjs`:
+- Route files and other modules import a module only through `modules/<domain>` (its
+  `index.ts`), never through a private file. A cross-module import that bypasses the public
+  index fails with a file path and reason.
+- The relative-import graph of `apps/web` must stay acyclic (the API graph is checked by
+  `architecture.spec.ts`; the web graph uses `scripts/lib/import-graph.mjs`).
+- Modules may import shared UI primitives (`components/ui`), the HTTP client (`lib/api`) and
+  cross-app contracts from `@resolveiq/shared`. They must not import API source or another
+  module's private files.
+
+Shared contracts (`packages/shared`) rule: cross-app enumerations, envelopes and vocabulary
+(such as workflow triggers/conditions/actions) live there and must be consumed by at least two
+workspace apps. `scripts/shared-consumers.mjs` fails CI if any export has fewer than two app
+consumers; the API and web app both import the workflow vocabulary so admin options and server
+validation cannot drift apart.
+
+Pilots and migration order: `docs/plans/ADMIN_FORMS.md` (categories and workflows migrated
+2026-12-22; remaining admin screens listed there). Decision record: `docs/adr/0011-frontend-modules.md`.

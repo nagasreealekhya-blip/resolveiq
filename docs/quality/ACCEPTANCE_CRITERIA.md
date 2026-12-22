@@ -1,6 +1,6 @@
 # ResolveIQ - Acceptance criteria for the 13 areas
 
-Date: 2026-12-21 (Phase 0 reconciled 2026-12-22). These are the measurable bars for scoring an area 10. Current status uses the same
+Date: 2026-12-21 (Phase 0 reconciled 2026-12-22; architecture pilots/fitness evidence 2026-12-22). These are the measurable bars for scoring an area 10. Current status uses the same
 classification as `MASTER_GAP_AUDIT.md`: VERIFIED / PARTIALLY VERIFIED / NOT IMPLEMENTED /
 NOT TESTED / BLOCKED BY EXTERNAL RESOURCE. **No target below is claimed as met.**
 
@@ -26,12 +26,12 @@ NOT TESTED / BLOCKED BY EXTERNAL RESOURCE. **No target below is claimed as met.*
 
 | Criterion | Target | Verification | Status |
 |---|---|---|---|
-| One module template per domain | 100% of domains | Review + lint rule | NOT IMPLEMENTED |
+| One module template per domain | 100% of domains | Review + lint rule | PARTIALLY VERIFIED (API template documented; frontend template applied to `modules/categories` and `modules/workflows` pilots; remaining admin forms tracked in `docs/plans/ADMIN_FORMS.md`) |
 | No controller touches Prisma | 0 controllers | `architecture.spec.ts` | VERIFIED |
-| No circular dependencies | 0 cycles | Fitness test | NOT IMPLEMENTED |
-| Cross-zone imports | 0 violations | `boundary-check.mjs` | VERIFIED |
-| Shared contracts have >=2 consumers | all | Build graph check | NOT IMPLEMENTED |
-| ADR for every major decision | complete | ADR index review | PARTIALLY VERIFIED |
+| No circular dependencies | 0 cycles | Fitness test | VERIFIED (API cycle scan + web relative-import cycle scan in `boundary-check.mjs`; detector unit tests 6/6) |
+| Cross-zone imports | 0 violations | `boundary-check.mjs` | VERIFIED (87 zone files; web graph 73 files, 0 cycles, 0 module-boundary violations; 2026-12-22) |
+| Shared contracts have >=2 consumers | all | Import graph check | VERIFIED (`scripts/shared-consumers.mjs`: 14/14 exports consumed by api + web; unit tests 6/6; API + web builds pass; static import check, not runtime proof) |
+| ADR for every major decision | complete | ADR index review | PARTIALLY VERIFIED (ADR 0011 added for frontend modules; some decisions remain in `DECISIONS.md` only) |
 
 ## 2. Backend
 
@@ -54,7 +54,7 @@ NOT TESTED / BLOCKED BY EXTERNAL RESOURCE. **No target below is claimed as met.*
 | Keyboard-only operation of core flows | 100% | E2E keyboard specs | VERIFIED (Chromium/Firefox; WebKit platform skip) |
 | Responsive 375/768/1280 | no overflow | E2E assertions | VERIFIED |
 | Reduced motion / 200% zoom / high contrast | pass | Manual checks | NOT TESTED |
-| Bespoke forms for workflow-heavy admin pages | 100% | Review | PARTIALLY VERIFIED |
+| Bespoke forms for workflow-heavy admin pages | 100% | Review | PARTIALLY VERIFIED (categories + workflows migrated to `apps/web/modules/*` 2026-12-22; users, teams, service catalog, priorities, permissions remain `CrudPage` per `docs/plans/ADMIN_FORMS.md`) |
 
 ## 4. Database
 

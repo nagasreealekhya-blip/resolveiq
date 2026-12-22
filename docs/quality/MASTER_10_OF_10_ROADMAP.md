@@ -1,6 +1,6 @@
 # ResolveIQ - Master 10/10 roadmap
 
-Status: **planning document** (2026-12-21; Phase 0 reconciled 2026-12-22). Nothing here is a claim that a target has been reached.
+Status: **planning document** (2026-12-21; Phase 0 reconciled 2026-12-22; Task 1 pilot evidence recorded 2026-12-22). Nothing here is a claim that a target has been reached.
 Companion documents: `MASTER_GAP_AUDIT.md` (what exists vs what is missing), `ACCEPTANCE_CRITERIA.md`
 (the measurable bar per area), `VERIFICATION_REGISTER.md` (claim-by-claim status).
 
@@ -79,7 +79,7 @@ Scores are self-assessments unless a document in the register says otherwise. Ex
 
 | # | Task | Stage | Status |
 |---|---|---|---|
-| 1 | Module-specific frontend architecture + second-consumer extension proof | 1 | TODO |
+| 1 | Module-specific frontend architecture + second-consumer extension proof | 1 | PARTIAL (2026-12-22: ADR 0011 + frontend module template applied to `modules/categories` and `modules/workflows` pilots; `docs/plans/ADMIN_FORMS.md` records remaining admin migrations; workflow vocabulary moved to `@resolveiq/shared` and consumed by API + web; `scripts/shared-consumers.mjs` PASS 14/14 exports have both app consumers; web relative-import graph cycle + module-boundary checks added to `boundary-check.mjs`; 60/60 script unit tests, API suite 612 passed / 7 skipped, targeted Playwright Chromium 23/23 passed. Not done: every domain on the module template; full 3-browser E2E matrix not rerun) |
 | 2 | Transactional audit coverage for all workflow mutations | 1 | DONE (2026-12-21: audit in the mutation tx; unit + real-PG rollback/race tests) |
 | 3 | Runtime response-contract tests for all OpenAPI paths | 1 | PARTIAL (2026-12-22: 148/148 response schemas + 56 request DTO schemas; live contract 138/138 auth, 60/60 GETs with 0 skips and temp fixtures, 70/70 response validations, 5/5 request validations, 94/94 negative request-validation rejections (61 ops unknown-field + 33 ops missing-required -> 400); every non-GET success path is not exhaustively executed) |
 | 4 | Connection-pool, Redis failure and recovery testing | 1 | PARTIAL (2026-12-21: pool exhaustion measured + 503 mapping; Redis outage/recovery unit-tested; Redis failover needs a second host) |

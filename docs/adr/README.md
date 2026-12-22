@@ -15,5 +15,6 @@ Format: context → decision → consequences, including the costs.
 | [0008](0008-concurrency-idempotency.md) | Optimistic version guards and idempotency keys |
 | [0009](0009-observability.md) | Prometheus metrics plus opt-in OpenTelemetry tracing |
 | [0010](0010-multi-tenancy.md) | Multi-tenancy design spike (accepted: not implemented for the single-org product) |
+| [0011](0011-frontend-modules.md) | Web feature modules, shared contracts with two consumers, import-cycle and boundary fitness checks |
 
 Related detail: `docs/DECISIONS.md` (running list), `docs/audit/TRANSACTION_BOUNDARIES.md`, `docs/observability.md`, `docs/SAAS_ASSESSMENT.md`.

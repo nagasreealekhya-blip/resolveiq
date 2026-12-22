@@ -12,10 +12,10 @@ code. External reviews are recorded as pending until actually completed.
 
 | ID | Claim | Status | Evidence | Checked |
 |---|---|---|---|---|
-| B1 | API compiles (tsc) | VERIFIED | `apps/api` build, 2026-12-21 | 2026-12-21 |
-| B2 | Web builds (Next 15) | VERIFIED | `apps/web` build, 2026-12-21 | 2026-12-21 |
-| B3 | Web lints clean | VERIFIED | `next lint`, 2026-12-21 | 2026-12-21 |
-| B4 | Shared package builds | VERIFIED | `@resolveiq/shared` build | 2026-12-21 |
+| B1 | API compiles (tsc) | VERIFIED | `apps/api` build + `tsc --noEmit`, 2026-12-22 | 2026-12-22 |
+| B2 | Web builds (Next 15) | VERIFIED | `apps/web` production build (after shared + module work), 2026-12-22 | 2026-12-22 |
+| B3 | Web lints clean | VERIFIED | `next lint`: No ESLint warnings or errors, exit 0, 2026-12-22 | 2026-12-22 |
+| B4 | Shared package builds | VERIFIED | `@resolveiq/shared` build (14 exports), 2026-12-22 | 2026-12-22 |
 | B5 | Docker images build | VERIFIED | CI `docker` job + local compose | 2026-12-20 |
 | B6 | K8s manifests render | VERIFIED | `kubectl kustomize` -> 13 resources incl. `ingress-auth.yaml` (not applied) | 2026-12-22 |
 | B7 | Production-mode run on this host | VERIFIED | `docs/verification/production-mode-local-2026-12-20.md` | 2026-12-20 |
@@ -44,6 +44,7 @@ code. External reviews are recorded as pending until actually completed.
 | T18 | Response/request schema mapping cannot silently drift | VERIFIED | `apps/api/src/openapi.spec.ts` 11/11: unmapped operation, stale mapping and component collision throw; request DTO bodies documented; local `$ref`s resolve | 2026-12-22 |
 | T19 | Runtime schema validator itself is tested | VERIFIED | `node --test scripts/lib/schema-validate.test.mjs`: 8/8; wired into CI | 2026-12-21 |
 | T20 | No sensitive fields (passwordHash, MFA secret, token hashes) in API responses | VERIFIED | Safe `publicUserSelect` projections + global `SanitizeResponseInterceptor`; `sanitize.spec.ts` 4/4; live probe on 6 responses = 0 leaks; targeted suites 109/109 + full suite pass | 2026-12-21 |
+| T21 | Dependency-free script fitness checks unit-tested | VERIFIED | `node --test scripts/lib/*.test.mjs`: 60/60 across 8 files (new shared-consumer 6/6 + import-graph 6/6 wired into CI) | 2026-12-22 |
 
 ## Architecture and backend
 
@@ -51,10 +52,10 @@ code. External reviews are recorded as pending until actually completed.
 |---|---|---|---|---|
 | A1 | No controller calls Prisma directly | VERIFIED | `architecture.spec.ts`, empty ledger | 2026-12-19 |
 | A2 | Services never import controllers | VERIFIED | `architecture.spec.ts` | 2026-12-19 |
-| A3 | Cross-zone imports are clean | VERIFIED | `boundary-check.mjs` (516 files) | 2026-12-20 |
-| A4 | No circular dependencies | VERIFIED | `architecture.spec.ts` cycle scan + detector self-test | 2026-12-21 |
-| A5 | Module template + ownership documented | PARTIALLY VERIFIED | `docs/architecture.md` template/ownership section | 2026-12-21 |
-| A6 | Second consumer of shared contracts | NOT IMPLEMENTED | - | - |
+| A3 | Cross-zone imports are clean | VERIFIED | `boundary-check.mjs`: 87 zone files, plus web graph 73 files / 0 cycles / 0 module-boundary violations | 2026-12-22 |
+| A4 | No circular dependencies | VERIFIED | API `architecture.spec.ts` cycle scan + detector self-test; web relative-import cycle scan in `boundary-check.mjs` + `import-graph.test.mjs` 6/6 | 2026-12-22 |
+| A5 | Module template + ownership documented | PARTIALLY VERIFIED | `docs/architecture.md` API + frontend module templates; ADR 0011; `docs/plans/ADMIN_FORMS.md`; pilots `modules/categories` + `modules/workflows` (remaining admin screens not migrated) | 2026-12-22 |
+| A6 | Second consumer of shared contracts | VERIFIED | `scripts/shared-consumers.mjs`: 14/14 shared exports imported by both `apps/api` and `apps/web`; `shared-consumers.test.mjs` 6/6; API + web builds pass. Scope: static import check, not runtime proof | 2026-12-22 |
 | A7 | Incident update + history are atomic | VERIFIED | `incidents.service` tx tests | 2026-12-19 |
 | A8 | Lost updates prevented on core paths | VERIFIED | Version guard + probes | 2026-12-18 |
 | A9 | Workflow actions are version-guarded + historical | VERIFIED | `workflows.service.spec.ts` 19/19 | 2026-12-21 |

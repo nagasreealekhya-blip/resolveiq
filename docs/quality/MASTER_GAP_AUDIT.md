@@ -8,17 +8,17 @@ Classification: **VERIFIED** / **PARTIALLY VERIFIED** / **NOT IMPLEMENTED** / **
 
 ## 1. Architecture (self-score 9.0)
 
-- **Existing implementation:** pnpm monorepo (`apps/web`, `apps/api`, `packages/shared`); controller -> service in every module; global `CommonModule` for Prisma/audit/notifications; 10 ADRs in `docs/adr/`; shared contract package.
-- **Verified evidence:** `architecture.spec.ts` (services never import controllers, `common/` never imports a feature module, controller `this.db` ledger empty), `scripts/boundary-check.mjs` in CI (no web->API source, shared->app, E2E->API internals), ADR index, `docs/architecture.md`.
-- **Missing functionality:** standard module template; circular-dependency detection; a second real consumer of `packages/shared`; frontend module boundaries (pages/components are flat); documented module ownership.
-- **Known defects and risks:** frontend modularity is ad-hoc (many admin pages go through one generic `CrudPage`); extension points are documented but never exercised.
-- **Files requiring changes:** `apps/api/src/architecture.spec.ts`, `packages/shared/*`, `apps/web/components/*`, `apps/web/app/(app)/*`, `docs/architecture.md`, `docs/adr/`.
+- **Existing implementation (updated 2026-12-22):** pnpm monorepo (`apps/web`, `apps/api`, `packages/shared`); controller -> service in every module; global `CommonModule` for Prisma/audit/notifications; 11 ADRs in `docs/adr/` incl. ADR 0011 (frontend modules); documented API and frontend module templates in `docs/architecture.md`; shared contract package with workflow vocabulary consumed by both apps; frontend pilot modules `apps/web/modules/categories` and `apps/web/modules/workflows` with thin Next route wrappers; `docs/plans/ADMIN_FORMS.md` migration plan.
+- **Verified evidence:** `architecture.spec.ts` (services never import controllers, `common/` never imports a feature module, controller `this.db` ledger empty, API cycle scan + detector self-test), `scripts/boundary-check.mjs` in CI (no web->API source, shared->app, E2E->API internals; 87 zone files, web graph 73 files / 0 cycles / 0 module-boundary violations), `scripts/shared-consumers.mjs` (14/14 shared exports imported by API + web; unit tests 6/6), `scripts/lib/import-graph.test.mjs` 6/6, script lib tests 60/60, API + web builds pass, ADR index, `docs/architecture.md`.
+- **Missing functionality:** not every admin screen has migrated from the generic `CrudPage` to a domain module; API module template is documented/conventional rather than enforced by a generator/lint rule; per-module owner names beyond the template are not assigned in the document.
+- **Known defects and risks:** remaining admin screens (users, teams, service catalog, priorities, permissions) hide domain rules in page configs; the shared-consumer check is static import analysis, so it proves consumption in source and successful builds, not runtime equality.
+- **Files requiring changes:** `apps/web/app/(app)/admin/*`, `apps/web/components/Crud.tsx`, `docs/plans/ADMIN_FORMS.md`.
 - **Dependencies:** none (local).
-- **Recommended implementation:** publish the module template; add a cycle-detection fitness test; add a second consumer (e.g. the E2E/scripts layer importing shared types instead of duplicating shapes); document ownership in `architecture.md`.
-- **Automated tests required:** cycle detection, isolation matrix, second-consumer build.
+- **Recommended implementation:** migrate remaining domain-heavy admin pages per `docs/plans/ADMIN_FORMS.md`; add explicit module ownership in `docs/architecture.md` when teams are known; keep new cross-app vocabulary in `packages/shared` behind the two-consumer gate.
+- **Automated tests required:** continued cycle/boundary/shared-consumer checks in CI; Playwright + a11y specs for each migrated admin page.
 - **Manual verification required:** module-boundary review against the template.
 - **Acceptance criteria:** every domain follows one documented template; an injected cycle fails CI; every shared contract has more than one consumer.
-- **Classification:** core layering **VERIFIED**; extension/frontend modularity **PARTIALLY VERIFIED**; cycle detection **NOT IMPLEMENTED**.
+- **Classification:** core layering **VERIFIED**; cycle detection **VERIFIED** (API + web); shared-contract second consumer **VERIFIED** (static check + builds); per-domain frontend module migration **PARTIALLY VERIFIED**.
 
 ## 2. Backend (9.2)
 
@@ -38,7 +38,7 @@ Classification: **VERIFIED** / **PARTIALLY VERIFIED** / **NOT IMPLEMENTED** / **
 
 - **Existing implementation:** 45 pages, design-system primitives (`ui.tsx`), command palette, dark mode, skeletons/empty/error+retry, focus-trapped dialogs, responsive layouts, SSE notifications with polling fallback.
 - **Verified evidence:** axe-clean scans on ~26 routes (3 browsers for the original set), keyboard-only specs, dialog focus tests, 375/768/1280 overflow checks, visual baselines (opt-in), web build + lint clean.
-- **Missing functionality:** full WCAG 2.2 AA audit; manual NVDA review; reduced-motion, zoom, high-contrast testing; bespoke forms for workflows still served by `CrudPage`.
+- **Missing functionality:** full WCAG 2.2 AA audit; manual NVDA review; reduced-motion, zoom, high-contrast testing; remaining bespoke admin forms (users, teams, service catalog, priorities, permissions still use `CrudPage`; categories and workflows migrated to `apps/web/modules/*` on 2026-12-22).
 - **Known defects and risks:** axe cannot judge focus order or announcement quality; a11y regressions are possible in new pages; SSE is in-process only (multi-instance needs pub/sub).
 - **Files requiring changes:** `apps/web/components/ui.tsx`, `CrudPage.tsx`, `apps/web/app/(app)/admin/*`, `tests/e2e/a11y.spec.ts`, `docs/ACCESSIBILITY.md`.
 - **Dependencies:** design decisions from milestone S1.1.
@@ -162,8 +162,8 @@ Classification: **VERIFIED** / **PARTIALLY VERIFIED** / **NOT IMPLEMENTED** / **
 
 ## 12. Documentation (8.8) — reconciled 2026-12-22
 
-- **Existing implementation:** `PROJECT_GUIDE.md` entry point, ADRs, API/DB/security/testing/deployment/observability/retention docs, `docs/operations/SLO.md` (SLOs + alert runbook), OpenAPI artifact, eval and benchmark reports, release notes, historical reports banner-marked.
-- **Verified evidence (2026-12-22):** `scripts/docs-check.mjs` wired into CI: 39 relative links across 59 Markdown files PASS; OpenAPI generated from code and drift-checked; `docs/quality/` is the single evidence tracker; current-state unit count in README/PROJECT_GUIDE/testing.md reconciled to 612 passed / 7 skipped / 67 suites.
+- **Existing implementation:** `PROJECT_GUIDE.md` entry point, ADRs (incl. 0011 frontend modules), API/DB/security/testing/deployment/observability/retention docs, `docs/operations/SLO.md` (SLOs + alert runbook), `docs/plans/ADMIN_FORMS.md`, OpenAPI artifact, eval and benchmark reports, release notes, historical reports banner-marked.
+- **Verified evidence (2026-12-22):** `scripts/docs-check.mjs` wired into CI: 40 relative links across 61 Markdown files PASS (after ADR 0011, `docs/plans/ADMIN_FORMS.md` and `apps/web/modules/README.md`); OpenAPI generated from code and drift-checked; `docs/quality/` is the single evidence tracker; current-state unit count in README/PROJECT_GUIDE/testing.md reconciled to 612 passed / 7 skipped / 67 suites.
 - **Missing functionality:** counts generated automatically from CI artifacts (currently updated manually per pass); deletion/archival of superseded reports; full env-var reference; automated count drift check.
 - **Known defects and risks:** historical report files still quote older counts (banner-marked); `docs/MILESTONES_10_10.md` is a historical snapshot superseded by `docs/quality/VERIFICATION_REGISTER.md`.
 - **Files requiring changes:** `README.md`, `docs/testing.md`, `docs/MILESTONES_10_10.md`, `docs/PROJECT_GUIDE.md`, historical reports.
