@@ -22,17 +22,17 @@ Classification: **VERIFIED** / **PARTIALLY VERIFIED** / **NOT IMPLEMENTED** / **
 
 ## 2. Backend (9.2)
 
-- **Existing implementation:** DTO validation (`forbidNonWhitelisted`), RBAC guard, optimistic concurrency (`version` + 409), idempotency keys, transactional incident writes + history, workflow executor with retries/dead-letter, retention sweeps, SLA advisory lock.
-- **Verified evidence:** 582 unit tests / 4 skipped (2026-12-21, coverage thresholds met), real-Postgres concurrency/rollback tests, version/idempotency probes, security checks 22/22, permission matrix, workflow suite 19/19.
-- **Missing functionality:** audit entry for workflow-driven incident mutations (history is written; `AuditService` is not); automated transactional-consistency assertions across all services; tests for partial failure across external boundaries beyond email.
-- **Known defects and risks:** workflow actions rely on history, not audit, for traceability; retry semantics of a version conflict are tested at unit level only (not against real Postgres).
-- **Files requiring changes:** `apps/api/src/workflows/workflows.service.ts`, `workflows.service.spec.ts`, `common/integration-db.spec.ts`, other `*.service.ts` with side effects.
+- **Existing implementation:** DTO validation (`forbidNonWhitelisted`), RBAC guard, optimistic concurrency (`version` + 409), idempotency keys, transactional incident writes + history + audit, workflow executor with retries/dead-letter/idempotent replay, retention sweeps, SLA advisory lock.
+- **Verified evidence (updated 2026-12-22):** 612 unit tests / 7 opt-in skipped (67 suites, coverage thresholds met), real-Postgres suite **10/10** on a migrated scratch DB (4 concurrency/rollback + 6 workflow atomicity/replay/retry: commit, rollback, concurrent dispatches, idempotent replay, `DEAD_LETTER` after 3 transient attempts, `FAILED` after one permanent attempt), version/idempotency probes, security checks 22/22, permission matrix, workflow unit suite 20/20.
+- **Missing functionality:** automated transactional-consistency assertions across all remaining services; tests for partial failure across external boundaries beyond email; endpoint-by-endpoint audit matrix.
+- **Known defects and risks:** workflow mutations now write audit + history atomically and are proven under real Postgres; audit coverage of other mutating endpoints is still verified by review/spot checks rather than an exhaustive matrix, and multi-external-boundary failures remain untested.
+- **Files requiring changes:** other `*.service.ts` with side effects, `docs/audit/TRANSACTION_BOUNDARIES.md`.
 - **Dependencies:** none.
-- **Recommended implementation:** write an audit row inside the same transaction as the guarded workflow mutation; add real-Postgres workflow race tests; add an audit-coverage assertion per mutating endpoint.
-- **Automated tests required:** concurrent workflow actions, retry exhaustion, dead-letter replay, audit/history atomicity, rollback leaves no rows.
+- **Recommended implementation:** add an audit-coverage assertion per mutating endpoint; add transactional/fault-injection tests for other services with multi-step side effects.
+- **Automated tests required:** full endpoint audit matrix; fault injection beyond email.
 - **Manual verification required:** review of every mutating endpoint for authorization + audit.
 - **Acceptance criteria:** no untracked business mutation, no inconsistent history after a transaction failure, every sensitive operation audited.
-- **Classification:** **PARTIALLY VERIFIED** (workflow audit coverage).
+- **Classification:** workflow atomicity/audit/replay/retry **VERIFIED** (unit + real Postgres); broader backend **PARTIALLY VERIFIED** (remaining endpoint audit matrix and multi-boundary failure tests).
 
 ## 3. Frontend & UX (8.0)
 

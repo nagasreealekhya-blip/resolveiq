@@ -97,13 +97,18 @@ d("Postgres integration: workflow mutation atomicity (real DB)", () => {
   let incidentId = "";
   let ruleId = "";
   let disabledRuleIds: string[] = [];
+  let extraRuleIds: string[] = [];
+  let emailResult: any = {};
 
   let id = 0;
   const eventKey = (tag: string) => `${tag}-${Date.now()}-${id++}`;
+  const createProbeRule = (trigger: string, actions: any[]) => db.workflowRule.create({
+    data: { name: `probe-${trigger}-${Date.now()}-${id++}`, trigger, conditions: [], actions, enabled: true, createdById: userId },
+  }).then(rule => { extraRuleIds.push(rule.id); return rule; });
 
   beforeAll(async () => {
     db = new PrismaClient({ datasources: { db: { url: url as string } } });
-    svc = new WorkflowsService(db as any, { log: async () => {} } as any, { create: async () => {} } as any, { send: async () => ({}) } as any);
+    svc = new WorkflowsService(db as any, { log: async () => {} } as any, { create: async () => {} } as any, { send: async () => emailResult } as any);
     const user = await db.user.findFirst({ select: { id: true } });
     if (user) userId = user.id;
     else {
@@ -123,6 +128,7 @@ d("Postgres integration: workflow mutation atomicity (real DB)", () => {
   afterAll(async () => {
     if (disabledRuleIds.length) await db.workflowRule.updateMany({ where: { id: { in: disabledRuleIds } }, data: { enabled: true } });
     if (incidentId) { await db.auditLog.deleteMany({ where: { resourceId: incidentId } }); await db.incident.deleteMany({ where: { id: incidentId } }); }
+    if (extraRuleIds.length) await db.workflowRule.deleteMany({ where: { id: { in: extraRuleIds } } });
     if (ruleId) await db.workflowRule.deleteMany({ where: { id: ruleId } });
     if (createdUserId) await db.user.deleteMany({ where: { id: createdUserId } });
     await db.$disconnect();
@@ -166,5 +172,53 @@ d("Postgres integration: workflow mutation atomicity (real DB)", () => {
     expect(after.version - before.version).toBe(succeeded);
     expect(await db.incidentHistory.count({ where: { incidentId } })).toBe(historyBefore + succeeded);
     expect(await db.auditLog.count({ where: { resourceId: incidentId, action: "WORKFLOW_INCIDENT_UPDATED" } })).toBe(historyBefore + succeeded);
+  });
+
+  it("skips a replayed event idempotently: one run, one mutation", async () => {
+    const before = await db.incident.findUniqueOrThrow({ where: { id: incidentId } });
+    const historyBefore = await db.incidentHistory.count({ where: { incidentId } });
+    const auditBefore = await db.auditLog.count({ where: { resourceId: incidentId, action: "WORKFLOW_INCIDENT_UPDATED" } });
+    const runsBefore = await db.workflowRun.count({ where: { ruleId } });
+    const key = eventKey("idem");
+    const event = { entityType: "Incident", entityId: incidentId, eventKey: key, actorId: userId, context: {} };
+    const first = await svc.dispatch("incident.created", event);
+    const replay = await svc.dispatch("incident.created", event);
+    expect(first.succeeded).toBe(1);
+    expect(replay.succeeded).toBe(0);
+    expect(replay.skipped).toBe(1);
+    const after = await db.incident.findUniqueOrThrow({ where: { id: incidentId } });
+    expect(after.version).toBe(before.version + 1);
+    expect(await db.workflowRun.count({ where: { ruleId } })).toBe(runsBefore + 1);
+    expect(await db.incidentHistory.count({ where: { incidentId } })).toBe(historyBefore + 1);
+    expect(await db.auditLog.count({ where: { resourceId: incidentId, action: "WORKFLOW_INCIDENT_UPDATED" } })).toBe(auditBefore + 1);
+  });
+
+  it("retries a transient action failure to exhaustion and persists DEAD_LETTER", async () => {
+    const rule = await createProbeRule("service_request.created", [{ type: "send_email", params: { to: "probe@example.invalid", subject: "probe" } }]);
+    emailResult = { error: "smtp offline" };
+    try {
+      const out = await svc.dispatch("service_request.created", { entityType: "ServiceRequest", entityId: "probe-sr", eventKey: eventKey("email-fail"), actorId: userId, context: {} });
+      expect(out.failed).toBe(1);
+      const runs = await db.workflowRun.findMany({ where: { ruleId: rule.id } });
+      expect(runs).toHaveLength(1);
+      expect(runs[0]).toMatchObject({ status: "DEAD_LETTER", attempts: 3 });
+      expect(runs[0].error).toContain("smtp offline");
+      const log = runs[0].log as any[];
+      expect(log).toHaveLength(3);
+      expect(log.map(entry => entry.attempt)).toEqual([1, 2, 3]);
+      expect(log.every(entry => entry.ok === false && entry.action === "send_email")).toBe(true);
+    } finally {
+      emailResult = {};
+    }
+  });
+
+  it("records FAILED after one attempt for a permanent configuration error", async () => {
+    const rule = await createProbeRule("service_request.created", [{ type: "assign_team", params: { teamId: "00000000-0000-0000-0000-000000000000" } }]);
+    const out = await svc.dispatch("service_request.created", { entityType: "ServiceRequest", entityId: "probe-sr", eventKey: eventKey("permanent"), actorId: userId, context: {} });
+    expect(out.failed).toBe(1);
+    const run = await db.workflowRun.findFirstOrThrow({ where: { ruleId: rule.id } });
+    expect(run).toMatchObject({ status: "FAILED", attempts: 1 });
+    expect(run.error).toContain("assign_team needs an Incident event");
+    expect(run.log as any[]).toHaveLength(1);
   });
 });

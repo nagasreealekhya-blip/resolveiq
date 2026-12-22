@@ -38,11 +38,11 @@ NOT TESTED / BLOCKED BY EXTERNAL RESOURCE. **No target below is claimed as met.*
 | Criterion | Target | Verification | Status |
 |---|---|---|---|
 | Sensitive mutations audited | 100% | Endpoint audit matrix | PARTIALLY VERIFIED |
-| Workflow incident mutations audited + historical | 100% | Unit + integration tests | PARTIALLY VERIFIED (history yes, audit no) |
+| Workflow incident mutations audited + historical | 100% | Unit + integration tests | VERIFIED (audit + history written in the same transaction; unit 20/20 + real-Postgres suite 10/10, 2026-12-22) |
 | Lost updates under concurrency | 0 | Real-Postgres race tests | VERIFIED (core paths) |
 | Transaction rollback leaves no partial rows | 0 | `integration-db.spec.ts` | VERIFIED |
-| Retry exhaustion / dead-letter / replay | covered | Workflow tests | VERIFIED |
-| Version conflicts under workflow actions | covered | Tests | PARTIALLY VERIFIED (unit only) |
+| Retry exhaustion / dead-letter / replay | covered | Workflow tests | VERIFIED (unit + real-Postgres idempotent replay, 3-attempt `DEAD_LETTER`, one-attempt permanent `FAILED`, 2026-12-22) |
+| Version conflicts under workflow actions | covered | Tests | VERIFIED (unit lost-race retry + real-Postgres concurrent dispatch race, 2026-12-22) |
 
 ## 3. Frontend & UX
 

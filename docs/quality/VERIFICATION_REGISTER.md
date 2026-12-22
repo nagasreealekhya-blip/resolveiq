@@ -28,7 +28,7 @@ code. External reviews are recorded as pending until actually completed.
 | T2 | Coverage thresholds met | VERIFIED | `test:coverage` exit 0 (91.87/78.78/86.07/94.58 vs 86/69/70/91; 612 passed / 7 skipped) | 2026-12-22 |
 | T3 | Playwright 3-browser matrix | VERIFIED | Final regression 146 passed / 37 skipped / 0 failed | 2026-12-20 |
 | T4 | E2E is stable under parallel load | PARTIALLY VERIFIED | Documented timeout flakes; serial reruns pass | 2026-12-20 |
-| T5 | Real-Postgres concurrency + rollback tests | VERIFIED | `integration-db.spec.ts` 4/4 on `resolveiq_integration` | 2026-12-20 |
+| T5 | Real-Postgres concurrency, rollback + workflow atomicity tests | VERIFIED | `integration-db.spec.ts` 10/10 on migrated scratch `resolveiq_integration` (4 concurrency/rollback + 6 workflow atomicity/dispatch race/idempotent replay/retry-DEAD_LETTER/permanent-FAILED) | 2026-12-22 |
 | T6 | Mutation score on measured services | VERIFIED | 83.74% (`changes`, `sla`) | 2026-12-20 |
 | T7 | Mutation coverage across critical domains | PARTIALLY VERIFIED | sla 77.69%, changes 87.76%, totp 88.78%; auth.ts not feasible under findRelatedTests | 2026-12-21 |
 | T8 | Automated accessibility scan | VERIFIED | axe specs on ~26 routes | 2026-12-20 |
@@ -45,6 +45,7 @@ code. External reviews are recorded as pending until actually completed.
 | T19 | Runtime schema validator itself is tested | VERIFIED | `node --test scripts/lib/schema-validate.test.mjs`: 8/8; wired into CI | 2026-12-21 |
 | T20 | No sensitive fields (passwordHash, MFA secret, token hashes) in API responses | VERIFIED | Safe `publicUserSelect` projections + global `SanitizeResponseInterceptor`; `sanitize.spec.ts` 4/4; live probe on 6 responses = 0 leaks; targeted suites 109/109 + full suite pass | 2026-12-21 |
 | T21 | Dependency-free script fitness checks unit-tested | VERIFIED | `node --test scripts/lib/*.test.mjs`: 60/60 across 8 files (new shared-consumer 6/6 + import-graph 6/6 wired into CI) | 2026-12-22 |
+| T22 | Workflow idempotent replay, retry exhaustion and permanent failure on real Postgres | VERIFIED | `integration-db.spec.ts`: replayed event skipped with exactly one run/mutation; transient `send_email` failure -> 3 attempts persisted `DEAD_LETTER`; permanent `assign_team` error -> 1 attempt `FAILED` | 2026-12-22 |
 
 ## Architecture and backend
 
@@ -58,8 +59,8 @@ code. External reviews are recorded as pending until actually completed.
 | A6 | Second consumer of shared contracts | VERIFIED | `scripts/shared-consumers.mjs`: 14/14 shared exports imported by both `apps/api` and `apps/web`; `shared-consumers.test.mjs` 6/6; API + web builds pass. Scope: static import check, not runtime proof | 2026-12-22 |
 | A7 | Incident update + history are atomic | VERIFIED | `incidents.service` tx tests | 2026-12-19 |
 | A8 | Lost updates prevented on core paths | VERIFIED | Version guard + probes | 2026-12-18 |
-| A9 | Workflow actions are version-guarded + historical | VERIFIED | `workflows.service.spec.ts` 19/19 | 2026-12-21 |
-| A10 | Workflow actions write audit entries | VERIFIED | Audit inside the mutation transaction; unit + real-PG rollback tests | 2026-12-21 |
+| A9 | Workflow actions are version-guarded + historical | VERIFIED | `workflows.service.spec.ts` 20/20 + real-PG `integration-db.spec.ts` 10/10 | 2026-12-22 |
+| A10 | Workflow actions write audit entries | VERIFIED | Audit inside the mutation transaction; unit + real-PG atomicity/rollback tests (`integration-db.spec.ts` 10/10) | 2026-12-22 |
 | A13 | Concurrent workflow dispatches lose no write | VERIFIED | Real-Postgres race test (version delta = succeeded runs) | 2026-12-21 |
 | A11 | SLA sweep is single-instance safe | VERIFIED | `pg_try_advisory_xact_lock` + tests | 2026-12-18 |
 | A12 | Password reset / refresh rotation / TOTP replay races | VERIFIED | Concurrency unit tests | 2026-12-19 |
