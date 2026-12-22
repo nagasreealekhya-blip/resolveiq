@@ -125,9 +125,11 @@ code. External reviews are recorded as pending until actually completed.
 | P3 | Deprecation/versioning tests | VERIFIED | `scripts/lib/api-compat.test.mjs` 15/15: deprecated operation removal still breaking in same major, allowed on major bump; version regression flagged; deprecation warning emitted; documenting a previously empty request DTO is compatible enrichment while later narrowing is breaking | 2026-12-22 |
 | P4 | Backward-compatibility automation | VERIFIED | `scripts/api-compat.mjs` + CI step; pre-commit HEAD diff: 148 -> 148 ops, 388 compatible, 0 breaking, 0 warnings (278 request properties added, 56 request schemas documented, 54 request required properties documented); classifier covers params/request/response schemas including recursive `$ref`s | 2026-12-22 |
 | P5 | PROJECT_GUIDE is the entry point | VERIFIED | README links it | 2026-12-18 |
-| P6 | Documentation link validation | VERIFIED | `scripts/docs-check.mjs` in CI: 39 relative links across 59 Markdown files PASS | 2026-12-22 |
-| P7 | Test counts in current docs match reality | VERIFIED | README / PROJECT_GUIDE / testing.md reconciled to 612 passed / 7 skipped, 67 suites; historical dated reports remain historical | 2026-12-22 |
-| P8 | Duplicate reports consolidated | PARTIALLY VERIFIED | Snapshots banner-marked, still present | 2026-12-21 |
+| P6 | Documentation link validation | VERIFIED | `scripts/docs-check.mjs` in CI: 61 relative links across 64 Markdown files PASS (link logic unit-tested: `docs-links.test.mjs` 2/2) | 2026-12-22 |
+| P7 | Test counts in current docs match reality | VERIFIED | Counts generated from the real Jest + coverage artifacts into `docs/quality/EVIDENCE.md`/`EVIDENCE.json` (`scripts/evidence.mjs`); CI runs `--check` as a strict drift gate. Latest: 612 passed / 10 opt-in skipped / 622 total, 67 suites; coverage 91.87/78.78/85.47/94.58 | 2026-12-22 |
+| P8 | Duplicate reports consolidated | VERIFIED | 8 superseded historical reports archived under `docs/history/` with an index (`docs/history/README.md`) and archive banners; current state lives in `docs/quality/` + `PROJECT_GUIDE.md` | 2026-12-22 |
+| P9 | Generated evidence artifact is drift-gated | VERIFIED | `scripts/evidence.mjs --write` from real command output (Jest JSON + coverage summary + deterministic repository checks: OpenAPI stats, script tests, docs links, shared contracts, web import graph, SBOM); `--check` executed locally PASS and wired into CI after the coverage run; builder logic unit-tested (`evidence.test.mjs` 5/5) | 2026-12-22 |
+| P10 | Every `.env.example` variable documented | VERIFIED | `docs/configuration.md` covers all 45 variables incl. commented-out optional providers; `scripts/docs-check.mjs` fails CI on drift (`env-reference.test.mjs` 2/2) | 2026-12-22 |
 
 ## Deployment and observability
 

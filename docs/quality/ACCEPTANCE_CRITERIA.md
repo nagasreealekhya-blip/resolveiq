@@ -183,11 +183,11 @@ Proposed SLOs: availability 99.9%, ordinary API p95 500 ms, critical-incident cr
 | Criterion | Target | Verification | Status |
 |---|---|---|---|
 | Single authoritative guide | yes | `PROJECT_GUIDE.md` | VERIFIED |
-| Test counts correct | 100% | Automated generation | PARTIALLY VERIFIED (current docs reconciled to 612 passed / 7 skipped, 67 suites; automation not implemented) |
-| Duplicate/obsolete reports removed | 0 | Review | PARTIALLY VERIFIED |
-| Historical snapshots marked | 100% | Review | PARTIALLY VERIFIED (`MILESTONES_10_10.md` banner + superseded note) |
-| Link validation | automated | CI | VERIFIED (`docs-check.mjs` in CI: 39 links across 59 files) |
-| Env vars documented | 100% | `.env.example` review | PARTIALLY VERIFIED |
+| Test counts correct | 100% | Automated generation | VERIFIED (generated `docs/quality/EVIDENCE.md`/`EVIDENCE.json` from the real Jest + coverage artifacts; CI drift gate) |
+| Duplicate/obsolete reports removed | 0 | Review | VERIFIED (8 historical reports archived under `docs/history/` with index + banners) |
+| Historical snapshots marked | 100% | Review | VERIFIED (every archived file carries an archive banner pointing at `docs/quality/`) |
+| Link validation | automated | CI | VERIFIED (`docs-check.mjs`: 61 links across 64 files, 0 broken) |
+| Env vars documented | 100% | `.env.example` review | VERIFIED (`docs/configuration.md` covers 45/45 variables; CI-gated by `docs-check.mjs`) |
 | Threat model | present | Doc | VERIFIED |
 | Runbooks | complete | Doc | PARTIALLY VERIFIED (SLO/alert runbook added; incident drill not run) |
 | Release notes versioned | maintained | Doc | VERIFIED |

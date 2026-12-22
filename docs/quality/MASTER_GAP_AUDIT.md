@@ -162,17 +162,17 @@ Classification: **VERIFIED** / **PARTIALLY VERIFIED** / **NOT IMPLEMENTED** / **
 
 ## 12. Documentation (8.8) — reconciled 2026-12-22
 
-- **Existing implementation:** `PROJECT_GUIDE.md` entry point, ADRs (incl. 0011 frontend modules), API/DB/security/testing/deployment/observability/retention docs, `docs/operations/SLO.md` (SLOs + alert runbook), `docs/plans/ADMIN_FORMS.md`, OpenAPI artifact, eval and benchmark reports, release notes, historical reports banner-marked.
-- **Verified evidence (2026-12-22):** `scripts/docs-check.mjs` wired into CI: 40 relative links across 61 Markdown files PASS (after ADR 0011, `docs/plans/ADMIN_FORMS.md` and `apps/web/modules/README.md`); OpenAPI generated from code and drift-checked; `docs/quality/` is the single evidence tracker; current-state unit count in README/PROJECT_GUIDE/testing.md reconciled to 612 passed / 7 skipped / 67 suites.
-- **Missing functionality:** counts generated automatically from CI artifacts (currently updated manually per pass); deletion/archival of superseded reports; full env-var reference; automated count drift check.
-- **Known defects and risks:** historical report files still quote older counts (banner-marked); `docs/MILESTONES_10_10.md` is a historical snapshot superseded by `docs/quality/VERIFICATION_REGISTER.md`.
-- **Files requiring changes:** `README.md`, `docs/testing.md`, `docs/MILESTONES_10_10.md`, `docs/PROJECT_GUIDE.md`, historical reports.
-- **Dependencies:** CI artifacts for automatic counts.
-- **Recommended implementation:** one generator script that writes counts into docs from a CI run; archive dated reports under `docs/history/`.
-- **Automated tests required:** link check (exists), count drift check.
+- **Existing implementation:** `PROJECT_GUIDE.md` entry point, ADRs (incl. 0011 frontend modules), API/DB/security/testing/deployment/observability/retention docs, `docs/operations/SLO.md` (SLOs + alert runbook), `docs/plans/ADMIN_FORMS.md`, OpenAPI artifact, eval and benchmark reports, release notes, **generated evidence** (`docs/quality/EVIDENCE.md`/`EVIDENCE.json`), **full configuration reference** (`docs/configuration.md`), archived historical reports under `docs/history/` with index.
+- **Verified evidence (2026-12-22):** `scripts/evidence.mjs --write` generates the evidence artifact from the real Jest + coverage artifacts plus deterministic repository checks (OpenAPI stats, script tests, docs links, shared contracts, web import graph, SBOM); `--check` executed locally **PASS** (API 612 passed / 10 opt-in skipped / 622 total, coverage 91.87/78.78/85.47/94.58, script 69/69 across 11 files, docs 61 links / 64 files, OpenAPI 148 operations, SBOM 1,006 components) and wired into CI after the coverage run as a strict drift gate; builder logic unit-tested (`evidence.test.mjs` 5/5). `scripts/docs-check.mjs` validates 61 relative links across 64 Markdown files and 45/45 `.env.example` variables against `docs/configuration.md` (link logic `docs-links.test.mjs` 2/2, env gate `env-reference.test.mjs` 2/2). All 8 superseded historical reports are archived under `docs/history/` (index + archive banners), resolving the four recorded documentation contradictions. OpenAPI is generated from code and drift-checked.
+- **Missing functionality:** execution of the new CI evidence gate on a real runner; read-through by someone unfamiliar with the project; live-environment numbers (E2E matrix, staging) intentionally stay in the verification register and are not part of the generated artifact.
+- **Known defects and risks:** the generated artifact covers deterministic repository checks plus the API suite only - quoting it as proof of live/external claims would be wrong (those remain per-claim rows in `VERIFICATION_REGISTER.md`).
+- **Files requiring changes:** none for the current scope.
+- **Dependencies:** none (local); a runner for the CI gate.
+- **Recommended implementation:** keep regenerating EVIDENCE.md with the same command after each pass; let CI catch drift.
+- **Automated tests required:** link check (exists), env-reference gate (exists), evidence drift check (exists).
 - **Manual verification required:** read-through by someone unfamiliar with the project.
 - **Acceptance criteria:** documentation claims are checked against implementation/CI evidence.
-- **Classification:** **PARTIALLY VERIFIED** (link check and manual reconciliation exist; counts not generated automatically).
+- **Classification:** generated evidence + drift gates + archive **VERIFIED** (locally executed; CI runner execution pending); unfamiliar-reader review **NOT TESTED**.
 
 ## 13. Portfolio (7.5)
 
@@ -191,6 +191,8 @@ Classification: **VERIFIED** / **PARTIALLY VERIFIED** / **NOT IMPLEMENTED** / **
 ---
 
 ## Documentation contradictions found (to reconcile)
+
+> **Resolution (2026-12-22):** all four rows below are resolved. Counts are now generated from real command output into `docs/quality/EVIDENCE.md` (CI drift gate), dated runs are quoted with their date and scope, the AI headline carries its held-out caveat in README/testing.md, and the stale trackers are archived under `docs/history/`. The table is kept for the record.)
 
 | # | Contradiction | Where | Truth |
 |---|---|---|---|
