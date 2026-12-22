@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | D1 | ~~`dto:any` handlers~~ **RESOLVED 2026-12-17** (all write endpoints use class-validator DTOs in `common/dtos.ts`; live 400-probes pass) | — | — | — |
 | D2 | Business logic inside controllers, monolith module files | `*.module.ts` each | Medium: testability; unit tests today cover pure helpers only | **Pattern established 2026-12-18**: `misc/changes` extracted to `ChangesService` (thin controller, 10 service tests). Continue one module per touch; don't big-bang refactor |
-| D3 | ~~Migration baseline~~ **RESOLVED 2026-12-18**: baseline + assets migrations exist; CI now runs `migrate deploy` (not db push); push-created DB convergence documented in RELEASE_READINESS | prisma/ | — | — |
+| D3 | ~~Migration baseline~~ **RESOLVED 2026-12-18**: baseline + assets migrations exist; CI now runs `migrate deploy` (not db push); push-created DB convergence documented in `docs/history/RELEASE_READINESS.md` | prisma/ | — | — |
 | D4 | Analytics overview loads full ranged set into memory | analytics.module.ts | Low at ~100 users; grows linearly | SQL aggregates (`groupBy`/avg) when incident counts make it visible in load tests |
 | D5 | Team workload endpoint N+1 counts | users.module.ts workload | Low (small teams) | Two groupBy queries like analytics workload |
 | D6 | Scorecards computed per-agent with a query each | analytics.module.ts scorecards | Low (≤ agents count) | Single groupBy if agent count grows |

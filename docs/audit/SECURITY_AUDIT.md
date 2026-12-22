@@ -1,6 +1,6 @@
 # ResolveIQ — Security Audit (OWASP-oriented, 2026-12-17)
 
-Scope: auth/session, authorization (RBAC + object-level/IDOR), input validation, injection, uploads, headers/CORS/CSRF, secrets, audit. Method: full code read of auth/guard/controller surface + live probes (`scripts/security-checks.mjs` 11/11 PASS after fixes; bespoke 21-check probe for new fixes, all PASS; see FINAL_PROJECT_REPORT).
+Scope: auth/session, authorization (RBAC + object-level/IDOR), input validation, injection, uploads, headers/CORS/CSRF, secrets, audit. Method: full code read of auth/guard/controller surface + live probes (`scripts/security-checks.mjs` 11/11 PASS after fixes; bespoke 21-check probe for new fixes, all PASS; see `docs/history/FINAL_PROJECT_REPORT.md`).
 
 ## Verified controls (working as intended)
 - Passwords bcrypt(10); refresh tokens SHA-256 hashed at rest, rotated, httpOnly + SameSite=Lax cookies, Secure in production; login history + generic invalid-credentials error (no user enumeration on login).

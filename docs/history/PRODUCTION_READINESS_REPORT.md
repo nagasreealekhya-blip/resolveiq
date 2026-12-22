@@ -1,6 +1,6 @@
 # ResolveIQ — Production Readiness Report (2026-12-17)
 
-> **Historical snapshot (2026-12-17).** Current state is in `docs/IMPLEMENTATION_STATUS.md`.
+> **Historical snapshot (2026-12-17, archived).** Current state: `docs/PROJECT_GUIDE.md`, `docs/IMPLEMENTATION_STATUS.md` and the generated `docs/quality/EVIDENCE.md`. Archived under `docs/history/`; see `docs/history/README.md`.
 
 Classifications: **VERIFIED** = executed and observed this pass · **PARTIALLY VERIFIED** = exercised with stated limits · **NOT VERIFIED** = not run · **BLOCKED** = attempted, external blocker. "Production-ready" is **not** claimed globally; see §10.
 

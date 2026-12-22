@@ -1,7 +1,7 @@
 # ResolveIQ — current-state project guide
 
 Authoritative entry point. Everything here was true at the last verified commit on
-`main` (2026-12-21). When a number conflicts with an older dated report, trust this guide and `docs/IMPLEMENTATION_STATUS.md`.
+`main` (2026-12-22). When a number conflicts with an older dated report, trust the generated `docs/quality/EVIDENCE.md`, this guide and `docs/IMPLEMENTATION_STATUS.md`.
 
 ## What it is
 A single-organization ITSM platform: incidents, service requests + catalog, SLA,
@@ -42,13 +42,17 @@ ops/          Prometheus alert rules + Grafana dashboard/provisioning
 | Transaction safety | `docs/audit/TRANSACTION_BOUNDARIES.md` |
 | Portfolio/demo | `docs/PORTFOLIO_CASE_STUDY.md`, `docs/DEMO_SCRIPT.md`, `docs/screenshots/` |
 | Phase history | `docs/IMPLEMENTATION_STATUS.md` |
+| Generated evidence (drift-gated) | `docs/quality/EVIDENCE.md`, `docs/quality/EVIDENCE.json` |
+| Configuration / env reference | `docs/configuration.md` |
+| Claim register / acceptance / roadmap | `docs/quality/VERIFICATION_REGISTER.md`, `docs/quality/ACCEPTANCE_CRITERIA.md`, `docs/quality/MASTER_10_OF_10_ROADMAP.md` |
+| Archived historical reports | `docs/history/README.md` |
 
 ## Verified state
-- Unit/AI/integration suites: **612 passed**, 7 opt-in DB tests skipped (`pnpm --filter @apps/api test`; 67 suites).
+- Unit/AI/integration suites: canonical counts are generated in `docs/quality/EVIDENCE.md` (drift-gated in CI); last recorded run 2026-12-22: 612 passed, 7 opt-in DB tests skipped, 67 suites.
 - Playwright E2E: **186 tests: 149 passed / 37 skipped** across Chromium, Firefox and WebKit (`pnpm --filter @apps/web exec playwright test --config ../../playwright.config.ts`, servers running; skips = opt-in pixel baselines + one WebKit platform case).
 - Builds: API `tsc` and web `next build` green; web `next lint` clean.
 - Security: permission matrix PASS, `security-checks.mjs` 22/22, ZAP baseline 0 failures, Trivy secret scan clean, `pnpm audit` 1 dev-only moderate.
-- Governance gates: API compatibility (`scripts/api-compat.mjs`, HEAD diff 297 compatible / 0 breaking) and secret scan (`scripts/secret-scan.mjs`, 401 files / 0 findings) are wired into CI; script unit tests 28/28.
+- Governance gates: API compatibility (`scripts/api-compat.mjs`), secret scan (`scripts/secret-scan.mjs`), docs link/env-reference check, generated evidence drift check and script unit tests (11 files) are wired into CI; current metrics are in `docs/quality/EVIDENCE.md`.
 - Multi-instance: shared Redis state, Redis outage/recovery, cross-instance sessions, S3 attachment storage and backup/restore verified (Phase 6 evidence).
 
 ## Run it in 6 commands

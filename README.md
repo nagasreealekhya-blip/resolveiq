@@ -42,7 +42,7 @@ AI quality is **measured, not claimed**: on the 304-case labeled set the heurist
 
 ## Testing
 ```powershell
-corepack pnpm --filter @apps/api test     # unit + AI evaluation: SLA, AI schema/fallback, email, risk, MFA, catalog, shared state, OpenAPI response schemas (612 passed, 7 opt-in DB tests skipped, 67 suites)
+corepack pnpm --filter @apps/api test     # unit + AI evaluation: SLA, AI schema/fallback, email, risk, MFA, catalog, shared state, OpenAPI response schemas (current counts are generated in docs/quality/EVIDENCE.md)
 corepack pnpm --filter @apps/api ai:eval  # reproducible AI report (304 labeled cases) → docs/performance/ai-eval-report.md
 corepack pnpm --filter @apps/api ai:bench # classifier benchmark: heuristic vs installed Ollama models → docs/performance/ai-benchmark-report.md
 corepack pnpm --filter @apps/api build    # tsc
@@ -65,6 +65,7 @@ Start at [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md) — the authoritative 
 - API: [`docs/api-documentation.md`](docs/api-documentation.md), [`docs/openapi.json`](docs/openapi.json) · AI quality: [`docs/performance/ai-eval-report.md`](docs/performance/ai-eval-report.md)
 - Security: [`docs/security.md`](docs/security.md), [`docs/audit/SECURITY_VALIDATION.md`](docs/audit/SECURITY_VALIDATION.md) · Performance: [`docs/performance/benchmark.md`](docs/performance/benchmark.md)
 - Demo script: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) · Phase history: [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) · Release notes: [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)
+- Configuration reference: [`docs/configuration.md`](docs/configuration.md) (CI-gated against `.env.example`) - Generated evidence: [`docs/quality/EVIDENCE.md`](docs/quality/EVIDENCE.md) (drift-gated in CI) - Claim register: [`docs/quality/VERIFICATION_REGISTER.md`](docs/quality/VERIFICATION_REGISTER.md) - Archived historical reports: [`docs/history/README.md`](docs/history/README.md)
 
 ## Screenshots
 Captured from the running app with Playwright (`node scripts/screenshots.mjs`):
@@ -101,7 +102,7 @@ Portfolio case study (problem, decisions, verification results, demo walkthrough
 - `.env` is gitignored — never commit real secrets, SMTP credentials, or database dumps. Verified: no tracked file contains the local DB password or dev JWT secret.
 - Load-test honesty: authenticated mixed-API test at 100 concurrency passed with **0 errors but p95 ≈ 2.26s** (analytics-heavy); see verification results below.
 
-## Release verification (executed 2026-12-17, this machine) — see `docs/RELEASE_READINESS.md`
+## Release verification (executed 2026-12-17, this machine) — historical snapshot in `docs/history/RELEASE_READINESS.md`
 - Audit+hardening: KB-draft/internal-note leaks, approval bypasses, AI IDOR, default-password, mass-assignment fixed; DTOs everywhere; DB-reloaded permissions (demotion→403, deactivation→401 probe-verified).
 - New modules verified by permission-matrix probe (33 checks): Assets, Risks, Infrastructure (`infrastructure:read`), AI Risk — incl. duplicate-serial → 400 fix.
 - Database: fresh DB `migrate deploy` + existing-DB copy (`migrate resolve` + deploy) converge to identical final schema (diff empty both ways); seed idempotent ×2; backup→restore into scratch DB verified.

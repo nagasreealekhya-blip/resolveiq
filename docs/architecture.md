@@ -97,7 +97,7 @@ flowchart TB
     BK["backup-db.mjs pg_dump"] -.-> DBc
 ```
 
-Schema setup is a deliberate, separate operator step — containers never auto-migrate at startup. Fresh installs: `migrate deploy` (baseline + incremental migrations in `prisma/migrations/`); existing push-created databases: `migrate resolve --applied` ×2 then `migrate deploy` (verified to converge to the identical schema — see `docs/RELEASE_READINESS.md`).
+Schema setup is a deliberate, separate operator step — containers never auto-migrate at startup. Fresh installs: `migrate deploy` (baseline + incremental migrations in `prisma/migrations/`); existing push-created databases: `migrate resolve --applied` ×2 then `migrate deploy` (verified to converge to the identical schema — see `docs/history/RELEASE_READINESS.md`).
 
 ## Workflows
 

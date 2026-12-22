@@ -1,6 +1,8 @@
 # ResolveIQ enterprise-grade program
 
-Living tracker for the unified upgrade program. Status values: `TODO`, `IN PROGRESS`,
+> **Historical snapshot (archived).** Superseded by the authoritative `docs/quality/` register (`MASTER_10_OF_10_ROADMAP.md`, `ACCEPTANCE_CRITERIA.md`, `VERIFICATION_REGISTER.md`) and the generated `docs/quality/EVIDENCE.md`. Counts below describe earlier passes. See `docs/history/README.md`.
+
+Former tracker for the unified upgrade program. Status values: `TODO`, `IN PROGRESS`,
 `DONE` (with evidence), `BLOCKED: external` (needs something this host cannot provide),
 `ACCEPTED` (limit documented and deliberately accepted).
 

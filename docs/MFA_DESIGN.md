@@ -5,7 +5,7 @@ frontend enrollment/recovery UI included.** Mandatory MFA for privileged account
 future policy, and `MFA_ENABLED` enforcement flag is not implemented (enrollment is opt-in). No account
 is locked out during rollout. Implementation notes: secrets are AES-256-GCM encrypted with a dedicated
 `MFA_ENCRYPTION_KEY`, recovery codes hang off `UserMfa` (cascade), and the challenge token is a
-purpose-scoped JWT rejected by `JwtAuthGuard`. See `docs/TRANSFORMATION_PLAN.md` Stages 7–9.
+purpose-scoped JWT rejected by `JwtAuthGuard`. See `docs/history/TRANSFORMATION_PLAN.md` Stages 7–9.
 
 ## Goals and non-goals
 

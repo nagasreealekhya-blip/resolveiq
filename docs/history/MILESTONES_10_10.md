@@ -1,8 +1,8 @@
 # ResolveIQ → 10/10 milestone tracker
 
-> **Historical snapshot (2026-12-19).** This tracker is superseded by the authoritative `docs/quality/` register (`VERIFICATION_REGISTER.md`, `ACCEPTANCE_CRITERIA.md`, `MASTER_10_OF_10_ROADMAP.md`); Phase 0 updates (2026-12-22) are reflected in those documents.
+> **Historical snapshot (2026-12-19, archived).** This tracker is superseded by the authoritative `docs/quality/` register (`VERIFICATION_REGISTER.md`, `ACCEPTANCE_CRITERIA.md`, `MASTER_10_OF_10_ROADMAP.md`); later updates are reflected in those documents and the generated `docs/quality/EVIDENCE.md`. Archived under `docs/history/`; see `docs/history/README.md`.
 
-Baseline: **8.8/10** (see the area scorecard in `docs/IMPLEMENTATION_STATUS.md` and the 13-area rubric in `docs/ROADMAP_TO_10.md`).
+Baseline: **8.8/10** (see the area scorecard in `docs/IMPLEMENTATION_STATUS.md` and the 13-area rubric in `docs/history/ROADMAP_TO_10.md`).
 Rule: a milestone is marked complete **only** when its acceptance tests and evidence exist. External-only criteria (independent pen test, recorded demo, second host) stay `BLOCKED: external` until real evidence exists.
 
 Status values: `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED: external`.

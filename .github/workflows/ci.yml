@@ -40,7 +40,10 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          pnpm --filter @apps/api test:coverage 2>&1 | tee "$RUNNER_TEMP/api-test.log"
+          pnpm --filter @apps/api exec jest --runInBand --coverage \
+            --json --outputFile="$RUNNER_TEMP/jest-results.json" \
+            --coverageReporters=json-summary --coverageReporters=text-summary \
+            2>&1 | tee "$RUNNER_TEMP/api-test.log"
       # The job log needs repository admin access; the artifact makes a failure diagnosable.
       - name: Upload API test log on failure
         if: failure()
@@ -60,6 +63,9 @@ jobs:
           scripts/lib/alert-webhook.test.mjs
           scripts/lib/shared-consumers.test.mjs
           scripts/lib/import-graph.test.mjs
+          scripts/lib/docs-links.test.mjs
+          scripts/lib/env-reference.test.mjs
+          scripts/lib/evidence.test.mjs
       # Static checks for edge rate limits, SLO rules and Alertmanager routing.
       - name: Operational config static checks
         run: node scripts/ops-config-check.mjs
@@ -96,9 +102,16 @@ jobs:
       # Every shared contract export must have at least two app consumers.
       - name: Shared-contract consumer check
         run: node scripts/shared-consumers.mjs
-      # Documentation stays navigable: every relative Markdown link must resolve.
-      - name: Documentation link check
+      # Documentation stays navigable: every relative Markdown link must resolve and
+      # every .env.example variable must be documented in docs/configuration.md.
+      - name: Documentation link and env reference check
         run: node scripts/docs-check.mjs
+      # Generated evidence must match the artifacts produced above (no manual drift).
+      - name: Documentation evidence drift check
+        run: >-
+          node scripts/evidence.mjs --check
+          --api-json "$RUNNER_TEMP/jest-results.json"
+          --coverage apps/api/coverage/coverage-summary.json
       # Compose must stay valid; the required secrets are supplied here (fail-fast is by design).
       - name: Validate compose configuration
         run: docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile observability --profile edge config > /dev/null

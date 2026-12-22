@@ -2,6 +2,8 @@
 
 Status: **active** · Branch: `main` (upgrade work merged 2026-12-19) · Started 2026-12-18
 
+> **Historical snapshot (archived).** Superseded by `docs/quality/MASTER_10_OF_10_ROADMAP.md`, `docs/quality/ACCEPTANCE_CRITERIA.md` and `docs/quality/VERIFICATION_REGISTER.md`; see `docs/history/README.md`.
+
 A 10/10 is not "more code": it is the acceptance criteria below, met with reproducible
 evidence. Status values: `DONE`, `IN PROGRESS`, `BLOCKED` (needs an external input),
 `ACCEPTED` (limit documented and deliberately accepted).

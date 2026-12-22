@@ -1,0 +1,53 @@
+{
+  "schema": "resolveiq-evidence@1",
+  "openapi": {
+    "paths": 104,
+    "operations": 148,
+    "requestBodies": 61,
+    "successResponses": 148,
+    "componentSchemas": 158
+  },
+  "apiTests": {
+    "suitesTotal": 67,
+    "suitesPassed": 66,
+    "suitesSkipped": 1,
+    "suitesFailed": 0,
+    "testsTotal": 622,
+    "passed": 612,
+    "skipped": 10,
+    "failed": 0,
+    "todo": 0,
+    "coverage": {
+      "statements": 91.87,
+      "branches": 78.78,
+      "functions": 85.47,
+      "lines": 94.58
+    }
+  },
+  "scriptTests": {
+    "files": 11,
+    "tests": 69,
+    "passed": 69,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0
+  },
+  "docs": {
+    "markdownFiles": 64,
+    "relativeLinks": 61,
+    "brokenLinks": 0
+  },
+  "sharedContracts": {
+    "exports": 14,
+    "withAtLeastTwoConsumers": 14
+  },
+  "web": {
+    "files": 73,
+    "cycles": 0,
+    "moduleViolations": 0,
+    "modules": 2
+  },
+  "sbom": {
+    "components": 1006
+  }
+}

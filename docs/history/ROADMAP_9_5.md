@@ -1,5 +1,7 @@
 # ResolveIQ 9.5 - Verified Quality & Portfolio Release
 
+> **Historical snapshot (archived).** Superseded by `docs/quality/MASTER_10_OF_10_ROADMAP.md`; see `docs/history/README.md`.
+
 > Milestone, not a rewrite. No new ITSM features: every item below closes an
 > existing evidence gap. A task is `DONE` only when its acceptance criteria were
 > actually executed and the result is recorded in `docs/IMPLEMENTATION_STATUS.md`.
@@ -7,7 +9,7 @@
 > Starting point: engineering 9.2/10, commercial product 7.5/10 (see the
 > scorecard in the project conversation / `docs/PORTFOLIO_CASE_STUDY.md`).
 
-Status: **active** - started 2026-12-20. Program roadmap: `docs/ROADMAP_TO_10.md`.
+Status: **active** - started 2026-12-20. Program roadmap: `docs/history/ROADMAP_TO_10.md`.
 
 ## Sprint overview
 
