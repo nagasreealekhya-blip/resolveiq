@@ -171,10 +171,10 @@ No capacity claim beyond what was measured on this host.
 | Alert fires | verified | Recorded 2026-12-20 | VERIFIED |
 | Alert delivery to a channel | verified | Staging | PARTIALLY VERIFIED (Alertmanager routes critical/warning to validated local webhook sink; real channel + live delivery in staging pending) |
 | SLIs defined | yes | Config | VERIFIED (`ops/prometheus/slo-rules.yml`, `docs/operations/SLO.md`) |
-| SLOs + error budget | measured | Reporting window | PARTIALLY VERIFIED (99.5% availability / 95% <3 s over 30 days defined with burn-rate alerts; no measured 30-day window yet) |
-| Weekly reports | produced | Artifact | NOT IMPLEMENTED |
-| DB/Redis/queue alerts | configured | Rules | PARTIALLY VERIFIED (DB alerts exist; Redis/queue gaps) |
-| Incident runbooks + drill | done | Record | PARTIALLY VERIFIED (alert runbook in `docs/operations/SLO.md`; drill not run) |
+| SLOs + error budget | measured | Reporting window | PARTIALLY VERIFIED (99.5% availability / 95% <3 s over 30 days defined with burn-rate alerts; `scripts/slo-report.mjs` report generator + synthetic drill executed 2026-12-23; no measured 30-day staging window yet) |
+| Weekly reports | produced | Artifact | PARTIALLY VERIFIED (scheduled `.github/workflows/slo-report.yml` + `scripts/slo-report.mjs` artifact upload; not executed against a live Prometheus host yet) |
+| DB/Redis/queue alerts | configured | Rules | VERIFIED (local config+unit: 8 alert rules incl. DB down, `resolveiq_redis_up == 0`, workflow dead-letter and permanent failure; `ops-config-check` + `ops-config.test` validate required fields/backing metrics; API emits `resolveiq_database_up`/`resolveiq_redis_up`/`workflow_runs_total` with unit tests. Real `promtool` on the new rules runs in CI; live cluster firing not run locally) |
+| Incident runbooks + drill | done | Record | PARTIALLY VERIFIED (alert runbook in `docs/operations/SLO.md` expanded for DB/Redis/workflow; local synthetic SLO-report drill executed 2026-12-23 in `docs/verification/slo-report-drill-2026-12-23.md`; real staging incident drill + external channel still pending) |
 
 Proposed SLOs: availability 99.9%, ordinary API p95 500 ms, critical-incident creation success 99.9% - measured over an agreed window, not inferred from one test. The currently configured SLOs are conservative starting targets (99.5% availability, 95% of requests under 3 s, 30-day rolling window) in `docs/operations/SLO.md`; measured history is still required before claiming either target.
 
@@ -189,7 +189,7 @@ Proposed SLOs: availability 99.9%, ordinary API p95 500 ms, critical-incident cr
 | Link validation | automated | CI | VERIFIED (`docs-check.mjs`: 61 links across 64 files, 0 broken) |
 | Env vars documented | 100% | `.env.example` review | VERIFIED (`docs/configuration.md` covers 45/45 variables; CI-gated by `docs-check.mjs`) |
 | Threat model | present | Doc | VERIFIED |
-| Runbooks | complete | Doc | PARTIALLY VERIFIED (SLO/alert runbook added; incident drill not run) |
+| Runbooks | complete | Doc | PARTIALLY VERIFIED (SLO/alert runbook expanded with DB/Redis/workflow alerts; local synthetic report drill done; real incident drill not run) |
 | Release notes versioned | maintained | Doc | VERIFIED |
 
 ## 13. Portfolio

@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import { WorkflowsService } from "./workflows.service";
 import { matchesConditions, validateWorkflowDefinition } from "./workflow.types";
+import { metrics } from "../common/metrics";
 
 /**
  * Workflow automation: the definition allowlist (no user code) and the executor's
@@ -190,6 +191,28 @@ describe("workflow execution", () => {
   it("never throws to the caller even when the database fails", async () => {
     const { svc } = setup({ workflowRule: { findMany: jest.fn(async () => { throw new Error("db down"); }) } });
     await expect(svc.dispatch("incident.created", event())).resolves.toMatchObject({ matched: 0 });
+  });
+
+  it("records terminal workflow run counters by status", async () => {
+    const count = (status: string) => metrics.value("workflow_runs_total", { status }) ?? 0;
+    const succeeded0 = count("SUCCEEDED");
+    const dead0 = count("DEAD_LETTER");
+    const failed0 = count("FAILED");
+
+    const ok = setup();
+    await ok.svc.dispatch("incident.created", event());
+
+    const dead = setup({ workflowRule: { findMany: jest.fn(async () => [rule({ conditions: [], actions: [{ type: "send_email", params: { to: "a@x", subject: "s" } }] })]) } });
+    dead.email.send.mockRejectedValue(new Error("smtp down"));
+    await dead.svc.dispatch("incident.created", event());
+
+    const failed = setup({ workflowRule: { findMany: jest.fn(async () => [rule({ conditions: [], actions: [{ type: "assign_team", params: { teamId: "t1" } }] })]) } });
+    await failed.svc.dispatch("incident.created", event({ entityType: "ServiceRequest", entityId: "sr1" }));
+
+    expect(count("SUCCEEDED")).toBe(succeeded0 + 1);
+    expect(count("DEAD_LETTER")).toBe(dead0 + 1);
+    expect(count("FAILED")).toBe(failed0 + 1);
+    expect(metrics.render()).toContain('workflow_runs_total{status="DEAD_LETTER"}');
   });
 
   it("records an audit event action", async () => {

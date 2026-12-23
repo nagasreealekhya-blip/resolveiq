@@ -1,4 +1,5 @@
 import { MemoryState, RedisState } from "./shared-state";
+import { metrics } from "./metrics";
 
 /**
  * Redis outage and recovery: RedisState must never fail a request. During an
@@ -53,6 +54,20 @@ describe("RedisState outage and recovery", () => {
     // The outage-era key is not in Redis; reads now go to Redis (documented trade-off).
     expect(await s.get("k")).toBeNull();
     expect(await s.incr("n", 1000)).toBe(1); // Redis counter starts fresh
+  });
+
+  it("exports resolveiq_redis_up while healthy, during an outage and after recovery", async () => {
+    const r = fakeRedis();
+    const s = new RedisState(r.client);
+    await s.set("k", "v", 1000);
+    expect(metrics.value("resolveiq_redis_up")).toBe(1);
+    expect(metrics.render()).toContain("resolveiq_redis_up 1");
+    r.down();
+    await s.get("k");
+    expect(metrics.value("resolveiq_redis_up")).toBe(0);
+    r.recover();
+    await s.set("k2", "v2", 1000);
+    expect(metrics.value("resolveiq_redis_up")).toBe(1);
   });
 
   it("MemoryState expires entries and caps its size", async () => {

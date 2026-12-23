@@ -90,7 +90,7 @@ Scores are self-assessments unless a document in the register says otherwise. Ex
 | 9 | Optimize analytics, realistic load and soak testing | 3 | TODO |
 | 10 | Edge rate limiting, security hardening, pen-test prep | 3 | PARTIAL (2026-12-22: edge nginx + K8s ingress limits statically checked, `nginx -t` wired in CI; SBOM generated + drift gate/artifact; secret scan working tree + full history; pen-test pack updated; live edge enforcement and independent pen test pending) |
 | 11 | Provision staging, execute deployment, rollback and restore | 3 | BLOCKED BY EXTERNAL RESOURCE (host/secrets) |
-| 12 | Alertmanager, delivery tests, SLOs and runbooks | 3 | PARTIAL (2026-12-22: Alertmanager routing/inhibition + validated local webhook sink, 7 recording rules + 3 burn-rate alerts, SLO doc + runbook; live delivery to a real channel, 30-day SLO history and incident drill pending) |
+| 12 | Alertmanager, delivery tests, SLOs and runbooks | 3 | PARTIAL (2026-12-23: Alertmanager routing/inhibition + validated local webhook sink, 7 recording rules + 3 burn-rate alerts, 8 operational alerts incl. Redis/workflow with runbooks, SLO report generator + synthetic local drill; live delivery to a real channel, 30-day staging SLO history and real incident drill pending) |
 | 13 | Independent penetration test and remediation | 4 | BLOCKED BY EXTERNAL RESOURCE |
 | 14 | Close accessibility findings and independently retest | 4 | BLOCKED BY EXTERNAL RESOURCE (auditor) |
 | 15 | Verify staging recovery, alert delivery, deployment evidence | 4 | BLOCKED BY EXTERNAL RESOURCE |

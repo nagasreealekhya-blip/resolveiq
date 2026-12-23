@@ -14,6 +14,8 @@ Three layers, all optional at runtime and zero-cost when disabled:
 | `db_query_duration_ms` | histogram | `model`, `operation` |
 | `sla_breaches_total` | counter | `type` |
 | `resolveiq_database_up` | gauge | — |
+| `resolveiq_redis_up` | gauge | — (1 healthy, 0 degraded to in-memory fallback) |
+| `workflow_runs_total` | counter | `status` (SUCCEEDED, FAILED, DEAD_LETTER) |
 | `process_uptime_seconds`, `process_resident_memory_bytes`, `nodejs_heap_used_bytes` | gauge | — |
 
 Access rule: with `METRICS_TOKEN` set, callers must send `Authorization: Bearer <token>` (or `?token=`); without a token the endpoint is open in development and **404 in production**.
@@ -50,7 +52,8 @@ corepack pnpm --filter @apps/api dev:server
 ```
 
 ## 3. Alerts, SLOs, Alertmanager and dashboards
-- Rules: `ops/prometheus/alerts.yml` (API down, database down, 5xx ratio > 5%, p95 > 2s, SLA breaches; validated with `promtool check rules`) and `ops/prometheus/slo-rules.yml` (7 recording rules + 3 error-budget burn-rate alerts). SLO definitions, thresholds and the on-call runbook: `docs/operations/SLO.md` (runbook anchor `docs/operations/SLO.md#alert-runbook`).
+- Rules: `ops/prometheus/alerts.yml` (8 alerts: API down, database down, 5xx ratio > 5%, p95 > 2s, SLA breaches, Redis down, workflow dead-letter and permanent failure; validated with `promtool check rules` in CI and statically by `ops-config-check.mjs`) and `ops/prometheus/slo-rules.yml` (7 recording rules + 3 error-budget burn-rate alerts). SLO definitions, thresholds and the on-call runbook: `docs/operations/SLO.md` (runbook anchor `docs/operations/SLO.md#alert-runbook`).
+- SLO report: `scripts/slo-report.mjs` (+ pure `scripts/lib/slo-report.mjs`, tests `slo-report.test.mjs` 7/7) renders availability/latency/burn-rate status from either `--input <fixture.json>` or live Prometheus (`--prometheus <url>`). Local synthetic drill output: `docs/verification/slo-report-drill-2026-12-23.md` (explicitly synthetic, not staging telemetry).
 - Alertmanager: `ops/alertmanager/alertmanager.yml` routes critical and warning alerts to the `resolveiq-webhook` receiver and inhibits warning/critical availability alerts while `ResolveIQApiDown` fires for the same instance. `ops/prometheus/prometheus.yml` points Prometheus at `alertmanager:9093`.
 - Local delivery sink: `scripts/alert-webhook-sink.mjs` validates Alertmanager webhook v4 payloads, logs one structured JSON line per delivery and exposes `/healthz`. The compose `observability` profile runs it as `alert-webhook` alongside `alertmanager`.
 - Scrape config: `ops/prometheus/prometheus.yml` (production adds a bearer `metrics_token` file).
@@ -72,9 +75,10 @@ corepack pnpm --filter @apps/api dev:server
 
 ## Reliability
 - **Graceful shutdown**: `enableShutdownHooks()` → `PrismaService.$disconnect()` and the SLA/retention timers are cleared (unit-tested in `common/shutdown.spec.ts`).
-- **Redis outage/recovery**: `RedisState` degrades to in-process memory on connection errors and returns to Redis when it recovers; state written during the outage stays process-local (documented trade-off, tested in `common/shared-state.spec.ts`).
+- **Redis outage/recovery**: `RedisState` degrades to in-process memory on connection errors and returns to Redis when it recovers; state written during the outage stays process-local (documented trade-off, tested in `common/shared-state.spec.ts`). The `resolveiq_redis_up` gauge flips to 0 during fallback and back to 1 on recovery (unit-tested).
+- **Workflow failures**: each terminal workflow run increments `workflow_runs_total{status="SUCCEEDED"|"FAILED"|"DEAD_LETTER"}` (unit-tested in `workflows.service.spec.ts`), backing the dead-letter and permanent-failure alerts.
 
 ## Verified vs. not
-Verified locally (2026-12-22): metrics tests, trace correlation + DB child spans with an in-memory exporter, the live console trace above, alert-rule/config validation, dashboard JSON, shutdown and Redis outage/recovery tests, plus `node scripts/ops-config-check.mjs` (edge zones, 7 SLO recording rules / 3 burn-rate alerts, Alertmanager routing) and the ops-config/alert-webhook unit tests (webhook sink accepts valid v4 deliveries and rejects malformed payloads). CI runs the real `promtool`, `amtool` and `nginx -t` checks.
+Verified locally (2026-12-23): metrics tests (including `resolveiq_redis_up` outage/recovery and `workflow_runs_total` terminal-status counters), trace correlation + DB child spans with an in-memory exporter, the live console trace above, alert-rule/config static validation (`node scripts/ops-config-check.mjs`: edge zones, 8 alerts with required metrics/runbooks, 7 SLO recording rules / 3 burn-rate alerts, Alertmanager routing), ops-config/alert-webhook/slo-report unit tests, and offline SLO report generation from the synthetic drill fixture. CI runs the real `promtool`, `amtool` and `nginx -t` checks.
 
-Not executed locally: live Alertmanager delivery to an external on-call channel, a 30-day SLO measurement history, and an end-to-end SLO alert firing in a running Prometheus stack (the rules have `for:` durations and require traffic). Those stay tracked in `docs/quality/VERIFICATION_REGISTER.md` until real staging evidence exists.
+Not executed locally: live Alertmanager delivery to an external on-call channel, a 30-day SLO measurement history, a real staging incident drill, and an end-to-end SLO alert firing in a running Prometheus stack (the rules have `for:` durations and require traffic). Those stay tracked in `docs/quality/VERIFICATION_REGISTER.md` until real staging evidence exists.

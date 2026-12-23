@@ -66,6 +66,47 @@ export function checkSloRules(text) {
   return { errors, recording, alerts };
 }
 
+export function checkAlerts(text) {
+  const errors = [];
+  if (!/^groups:/m.test(text)) errors.push("missing groups block");
+  const alerts = [...text.matchAll(/-\s+alert:\s+([A-Za-z0-9_]+)/g)].map(m => m[1]);
+  const required = [
+    "ResolveIQApiDown", "ResolveIQDatabaseDown", "ResolveIQHighErrorRate",
+    "ResolveIQSlowRequests", "ResolveIQSlaBreaches", "ResolveIQRedisDown",
+    "ResolveIQWorkflowDeadLetter", "ResolveIQWorkflowPermanentFailure",
+  ];
+  for (const name of required) if (!alerts.includes(name)) errors.push(`missing alert ${name}`);
+  for (const name of alerts) {
+    if (alerts.indexOf(name) !== alerts.lastIndexOf(name)) errors.push(`duplicate alert ${name}`);
+  }
+  const blocks = text.split(/-\s+alert:/).slice(1);
+  for (const block of blocks) {
+    const name = block.trim().split(/[:\s]/)[0];
+    if (!/expr:/.test(block)) errors.push(`alert ${name} missing expr`);
+    if (!/for:\s*\d+[smh]/.test(block)) errors.push(`alert ${name} missing for duration`);
+    if (!/severity:\s*(critical|warning)/.test(block)) errors.push(`alert ${name} missing severity label`);
+    if (!/summary:/.test(block)) errors.push(`alert ${name} missing summary annotation`);
+    if (!/description:/.test(block)) errors.push(`alert ${name} missing description annotation`);
+    if (!/runbook:/.test(block)) errors.push(`alert ${name} missing runbook annotation`);
+  }
+  const blockOf = name => blocks.find(block => block.trim().split(/\s/)[0] === name) || "";
+  const metricChecks = [
+    ["ResolveIQDatabaseDown", "resolveiq_database_up"],
+    ["ResolveIQRedisDown", "resolveiq_redis_up"],
+    ["ResolveIQWorkflowDeadLetter", "workflow_runs_total"],
+    ["ResolveIQWorkflowPermanentFailure", "workflow_runs_total"],
+  ];
+  for (const [name, metric] of metricChecks) {
+    if (alerts.includes(name) && !blockOf(name).includes(metric)) {
+      errors.push(`alert ${name} must reference ${metric}`);
+    }
+  }
+  const opens = (text.match(/\{/g) || []).length;
+  const closes = (text.match(/\}/g) || []).length;
+  if (opens !== closes) errors.push("unbalanced braces");
+  return { errors, alerts };
+}
+
 export function checkAlertmanager(text) {
   const errors = [];
   if (!/^route:/m.test(text)) errors.push("missing route block");

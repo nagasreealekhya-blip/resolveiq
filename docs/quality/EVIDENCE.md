@@ -18,12 +18,12 @@ Authoritative claim status: [Verification register](VERIFICATION_REGISTER.md),
 | OpenAPI | Operations with 2xx response | 148 |
 | OpenAPI | Component schemas | 158 |
 | API tests | Test suites (total / passed / skipped / failed) | 68 / 67 / 1 / 0 |
-| API tests | Tests (total / passed / skipped / failed) | 661 / 651 / 10 / 0 |
-| Coverage | Statements / branches / functions / lines (%) | 91.82 / 78.7 / 85.57 / 94.64 |
-| Script tests | Files | 13 |
-| Script tests | Tests (total / passed / failed / skipped) | 80 / 80 / 0 / 0 |
-| Documentation | Markdown files | 73 |
-| Documentation | Relative links checked / broken | 69 / 0 |
+| API tests | Tests (total / passed / skipped / failed) | 663 / 653 / 10 / 0 |
+| Coverage | Statements / branches / functions / lines (%) | 91.7 / 78.74 / 85.24 / 94.55 |
+| Script tests | Files | 14 |
+| Script tests | Tests (total / passed / failed / skipped) | 89 / 89 / 0 / 0 |
+| Documentation | Markdown files | 74 |
+| Documentation | Relative links checked / broken | 70 / 0 |
 | Shared contracts | Exports / with two app consumers | 14 / 14 |
 | Web graph | Source files / cycles / module-boundary violations | 97 / 0 / 0 |
 | Web graph | Feature modules under `apps/web/modules` | 11 |

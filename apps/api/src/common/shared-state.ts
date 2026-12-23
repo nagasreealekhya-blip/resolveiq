@@ -1,5 +1,6 @@
 import { Logger } from "@nestjs/common";
 import Redis from "ioredis";
+import { metrics } from "./metrics";
 
 /**
  * Small key/value abstraction for state that must be shared between API instances
@@ -51,9 +52,21 @@ export class MemoryState implements SharedState {
 export class RedisState implements SharedState {
   readonly kind = "redis" as const;
   private readonly fallback = new MemoryState();
-  constructor(private readonly client: Redis) {}
+  constructor(private readonly client: Redis) {
+    const c: any = client;
+    if (typeof c?.on === "function") {
+      c.on("ready", () => this.mark(true));
+      c.on("error", () => this.mark(false));
+      c.on("end", () => this.mark(false));
+    }
+  }
+  /** 1 = last Redis operation succeeded, 0 = degraded to in-memory fallback. */
+  private mark(up: boolean) {
+    metrics.gauge("resolveiq_redis_up", "1 when Redis shared-state is reachable, 0 when requests fell back to in-memory state", up ? 1 : 0);
+  }
   private async run<T>(op: () => Promise<T>, fb: () => Promise<T>): Promise<T> {
-    try { return await op(); } catch { return fb(); }
+    try { const result = await op(); this.mark(true); return result; }
+    catch { this.mark(false); return fb(); }
   }
   get(key: string) { return this.run(() => this.client.get(key).then(v => v), () => this.fallback.get(key)); }
   set(key: string, value: string, ttlMs: number) { return this.run(async () => { await this.client.set(key, value, "PX", ttlMs); }, () => this.fallback.set(key, value, ttlMs)); }

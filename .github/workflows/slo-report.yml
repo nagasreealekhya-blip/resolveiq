@@ -1,0 +1,27 @@
+name: Weekly SLO report
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+jobs:
+  slo-report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Generate 30-day SLO report from Prometheus
+        env:
+          PROMETHEUS_URL: ${{ secrets.PROMETHEUS_URL }}
+        run: |
+          if [ -z "$PROMETHEUS_URL" ]; then
+            echo "::notice::PROMETHEUS_URL secret is not configured; skipping live SLO report (generator covered by unit tests and synthetic fixture)."
+            exit 0
+          fi
+          node scripts/slo-report.mjs --prometheus "$PROMETHEUS_URL" --window 30d --out slo-report.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slo-report
+          path: slo-report.md
+          if-no-files-found: ignore
+          retention-days: 90

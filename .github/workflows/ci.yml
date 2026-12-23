@@ -74,9 +74,12 @@ jobs:
           scripts/lib/evidence.test.mjs
           scripts/lib/backup.test.mjs
           scripts/lib/audit-coverage.test.mjs
+          scripts/lib/slo-report.test.mjs
       # Static checks for edge rate limits, SLO rules and Alertmanager routing.
       - name: Operational config static checks
         run: node scripts/ops-config-check.mjs
+      - name: SLO report generator smoke (synthetic fixture)
+        run: node scripts/slo-report.mjs --input ops/prometheus/slo-report.fixture.json --out "$RUNNER_TEMP/slo-report-drill.md"
       # Every documented mutation operation must map to an audit action present in
       # production API source, or carry an explicit exemption reason.
       - name: Mutation audit-coverage matrix (static)

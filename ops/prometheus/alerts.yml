@@ -31,6 +31,7 @@ groups:
         annotations:
           summary: "ResolveIQ 5xx ratio above 5%"
           description: "More than 5% of requests have failed for 10 minutes. Inspect structured HTTP logs (requestId/traceId) for the failing route."
+          runbook: "docs/observability.md"
 
       - alert: ResolveIQSlowRequests
         expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_ms_bucket[5m]))) > 2000
@@ -39,10 +40,40 @@ groups:
         annotations:
           summary: "ResolveIQ p95 latency above 2s"
           description: "Sustained p95 over 2000ms. Check db_query_duration_ms by model and the analytics routes."
+          runbook: "docs/observability.md"
 
       - alert: ResolveIQSlaBreaches
         expr: increase(sla_breaches_total[1h]) > 0
+        for: 5m
         labels: { severity: warning }
         annotations:
           summary: "SLA breach events recorded"
           description: "The SLA scheduler recorded at least one resolution breach in the last hour."
+          runbook: "docs/operations/SLO.md"
+
+      - alert: ResolveIQRedisDown
+        expr: resolveiq_redis_up == 0
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "ResolveIQ Redis shared state unavailable"
+          description: "The API fell back to in-process memory for rate limits, claims cache and pub/sub. Limits are per-instance and SSE fan-out is local until Redis recovers."
+          runbook: "docs/observability.md#reliability"
+
+      - alert: ResolveIQWorkflowDeadLetter
+        expr: increase(workflow_runs_total{status="DEAD_LETTER"}[15m]) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Workflow runs dead-lettered after retries"
+          description: "At least one workflow run exhausted its retries in the last 15 minutes. Inspect /workflows/runs and the rule configuration."
+          runbook: "docs/observability.md"
+
+      - alert: ResolveIQWorkflowPermanentFailure
+        expr: increase(workflow_runs_total{status="FAILED"}[15m]) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Workflow runs failed permanently"
+          description: "At least one workflow run hit a permanent configuration/event error in the last 15 minutes. Fix the rule definition or triggering payload."
+          runbook: "docs/observability.md"

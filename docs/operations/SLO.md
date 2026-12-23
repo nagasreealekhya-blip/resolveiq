@@ -2,7 +2,9 @@
 
 This document defines ResolveIQ's service-level indicators (SLIs), service-level objectives
 (SLOs), error budgets, alert routing and the on-call runbook. The rules live in
-`ops/prometheus/slo-rules.yml`; alert routing lives in `ops/alertmanager/alertmanager.yml`.
+`ops/prometheus/slo-rules.yml`; operational alerts live in `ops/prometheus/alerts.yml`
+(API/DB availability, 5xx ratio, p95 latency, SLA breaches, Redis outage, workflow
+dead-letter/permanent failures); alert routing lives in `ops/alertmanager/alertmanager.yml`.
 
 ## Service-level objectives
 
@@ -34,7 +36,11 @@ a short and a long window to agree, reducing pages for brief spikes. Low-traffic
 | `ResolveIQAvailabilityFastBurn` | critical | 5m and 1h availability burn > 14.4x budget (7.2% error ratio) | 2m | ~2% of the 30-day budget consumed in 1h |
 | `ResolveIQAvailabilitySlowBurn` | warning | 30m and 6h availability burn > 6x budget (3% error ratio) | 15m | ~5% of budget consumed in 6h |
 | `ResolveIQLatencyFastBurn` | warning | 5m latency budget burn > 14.4x (>72% of requests over 3s) | 5m | Severe latency regression |
-| `ResolveIQApiDown` | critical (existing, `ops/prometheus/alerts.yml`) | API scrape/health failure | existing | Inhibits availability warnings/criticals for the same `instance` |
+| `ResolveIQApiDown` | critical (`ops/prometheus/alerts.yml`) | API scrape/health failure | 2m | Inhibits availability warnings/criticals for the same `instance` |
+| `ResolveIQDatabaseDown` | critical (`ops/prometheus/alerts.yml`) | `resolveiq_database_up == 0` | 1m | Database readiness failed; requests needing DB will fail |
+| `ResolveIQRedisDown` | warning (`ops/prometheus/alerts.yml`) | `resolveiq_redis_up == 0` | 1m | API fell back to per-instance memory for rate limits/claims cache; SSE fan-out local |
+| `ResolveIQWorkflowDeadLetter` | warning (`ops/prometheus/alerts.yml`) | `increase(workflow_runs_total{status="DEAD_LETTER"}[15m]) > 0` | 5m | Automation exhausted retries after transient failures |
+| `ResolveIQWorkflowPermanentFailure` | warning (`ops/prometheus/alerts.yml`) | `increase(workflow_runs_total{status="FAILED"}[15m]) > 0` | 5m | Automation hit a configuration/event error that retrying cannot fix |
 
 Alert annotations point at this file's `#alert-runbook` anchor.
 
@@ -64,7 +70,11 @@ a paging service.
 
 ```powershell
 node scripts/ops-config-check.mjs
-node --test scripts/lib/ops-config.test.mjs scripts/lib/alert-webhook.test.mjs
+node --test scripts/lib/ops-config.test.mjs scripts/lib/alert-webhook.test.mjs scripts/lib/slo-report.test.mjs
+# Offline report generation/drill fixture (no network, deterministic output):
+node scripts/slo-report.mjs --input ops/prometheus/slo-report.fixture.json
+# Live Prometheus query (30-day window by default):
+node scripts/slo-report.mjs --prometheus http://localhost:9090 --window 30d --out slo-report.md
 # Real binaries (Docker; also run in CI's docker job):
 docker run --rm --entrypoint /bin/promtool -v "$PWD/ops/prometheus:/etc/prometheus:ro" prom/prometheus:latest check config /etc/prometheus/prometheus.yml
 docker run --rm --entrypoint /bin/promtool -v "$PWD/ops/prometheus:/etc/prometheus:ro" prom/prometheus:latest check rules /etc/prometheus/alerts.yml /etc/prometheus/slo-rules.yml
@@ -75,6 +85,28 @@ Static checks and rule/config lint prove the files parse and satisfy project inv
 **not** prove a live delivery to an external paging channel or a 30-day SLO measurement; those
 require a running observability stack/staging environment and are tracked as external items in
 `docs/quality/VERIFICATION_REGISTER.md`.
+
+## SLO reporting and local drill
+
+`scripts/slo-report.mjs` generates a deterministic Markdown report from either an offline
+normalized snapshot (`--input`) or live Prometheus instant queries (`--prometheus` /
+`PROMETHEUS_URL`). It reports observed availability/latency, error-budget consumption and
+remaining budget, and projects the three burn-rate alerts (missing/zero traffic reports
+`NO_DATA`, never a false healthy result). Logic and rendering are pinned by
+`scripts/lib/slo-report.test.mjs`.
+
+A scheduled workflow (`.github/workflows/slo-report.yml`, Mondays 06:00 UTC plus manual dispatch)
+runs the live report against the `PROMETHEUS_URL` repository secret and uploads the artifact; if
+the secret is absent it records a notice and skips the live query (it does not fabricate a report).
+The workflow has not executed against a real Prometheus host yet.
+
+Local synthetic drill (2026-12-23): `ops/prometheus/slo-report.fixture.json` (explicitly labeled
+synthetic, not measured staging telemetry) produced
+[`docs/verification/slo-report-drill-2026-12-23.md`](../verification/slo-report-drill-2026-12-23.md):
+availability 99.300% / latency 94.000% -> `BREACHED`, 140%/120% of error budget consumed, and all
+three burn-rate alerts projected `FIRING`. This exercises the report path and runbook
+expectations locally; it is **not** a real incident drill or a 30-day production history. A real
+staging incident drill still needs the staging environment and real alert channel.
 
 ## Alert runbook
 
@@ -118,9 +150,44 @@ Follow the existing API-down procedure in `docs/observability.md` and `docs/depl
 check probes, container state, logs, database readiness, then restart or roll back. This alert
 inhibits availability warning/critical alerts for the same instance while firing.
 
+### ResolveIQDatabaseDown (critical)
+
+1. Check `GET /api/v1/health/ready` (503) and the API logs for Prisma connection errors
+   (`P1001`, `P2024` pool timeout).
+2. Verify PostgreSQL container/service state, disk space and `pg_isready`; check connection
+   saturation against `max_connections` and the documented pool sizing.
+3. Restart the database only after confirming disk/backup state; restore the latest verified
+   dump (`docs/operations/BACKUP_RESTORE.md`) if corruption is suspected.
+
+### ResolveIQRedisDown (warning)
+
+1. Confirm `resolveiq_redis_up == 0` and inspect API logs for Redis connection errors. Requests
+   continue via the in-process fallback, but rate limits and the permission-claims cache are
+   per-instance and SSE fan-out is local, so a multi-instance deployment may temporarily allow
+   more than the shared auth limit.
+2. Restart/repair Redis (`REDIS_URL` target), verify the gauge returns to `1`, and confirm a
+   second instance sees the same auth-rate-limit window.
+3. If Redis stays down, reduce to a single API instance or accept the documented degraded-mode
+   risk until Redis recovers.
+
+### ResolveIQWorkflowDeadLetter (warning)
+
+1. Inspect `GET /api/v1/workflows/runs?status=DEAD_LETTER` and the run `log`/`error` fields to
+   identify the failing action (typically SMTP/email or a missing referenced entity).
+2. Fix the downstream dependency or rule configuration, then trigger/replay the event if needed.
+3. Review retry limits and the rule's conditions before re-enabling noisy automations.
+
+### ResolveIQWorkflowPermanentFailure (warning)
+
+1. Inspect `GET /api/v1/workflows/runs?status=FAILED`; a permanent failure is a configuration
+   or event-shape error that retrying cannot fix.
+2. Correct the rule definition (action allowlist/params/conditions) or the triggering payload.
+3. Confirm the next dispatch succeeds; failures are counted per terminal run and never block
+   the caller mutation.
+
 ### After any alert
 
 - Add a timeline (detection, mitigation, resolution) and link the dashboard/query evidence.
 - Record any follow-up items with owners; update this runbook if a step was wrong or missing.
-- A simulated incident/tabletop drill and weekly SLO report are **not yet automated**; record
-  their date and output here when performed.
+- Run `node scripts/slo-report.mjs --prometheus <url>` against the live Prometheus endpoint for
+  the SLO report; record the date/output here or attach it to the incident record.

@@ -30,6 +30,12 @@ live in [`RELEASE_NOTES.md`](RELEASE_NOTES.md); this file is the concise version
   `BACKUP_KEEP`, CI restore verification and the nightly `backup-verify` workflow.
 - **Modules completion**: `sla`, `roles`, `audit` and `settings` admin screens now live under
   `apps/web/modules/*` with thin Next.js route wrappers.
+- **Observability depth**: `resolveiq_redis_up` gauge (outage/recovery) and
+  `workflow_runs_total{status}` counter (SUCCEEDED/FAILED/DEAD_LETTER); `ResolveIQRedisDown`,
+  `ResolveIQWorkflowDeadLetter` and `ResolveIQWorkflowPermanentFailure` alerts with runbooks;
+  deterministic `scripts/slo-report.mjs` (offline fixture or live Prometheus) with synthetic drill
+  output, unit tests and a weekly scheduled report workflow; static alert-rule validation in
+  `ops-config-check.mjs`.
 
 ### Changed
 - AI evaluation now reports calibration (ECE) and uses a deterministic train/validation/test split with

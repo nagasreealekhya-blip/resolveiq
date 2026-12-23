@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkAlertmanager, checkEdge, checkSloRules } from "./ops-config.mjs";
+import { checkAlertmanager, checkAlerts, checkEdge, checkSloRules } from "./ops-config.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = rel => readFileSync(path.join(root, rel), "utf8");
@@ -21,6 +21,23 @@ test("edge check rejects missing limit directives and a bare server snippet", ()
   assert(result.errors.some(e => e.includes("limit_req_zone")));
   assert(result.errors.some(e => e.includes("missing events block")));
   assert(result.errors.some(e => e.includes("missing http block")));
+});
+
+test("alert rules cover API, DB, Redis, workflow dead-letter/permanent failures and carry runbooks", () => {
+  const result = checkAlerts(read("ops/prometheus/alerts.yml"));
+  assert.deepEqual(result.errors, []);
+  for (const name of [
+    "ResolveIQApiDown", "ResolveIQDatabaseDown", "ResolveIQRedisDown",
+    "ResolveIQWorkflowDeadLetter", "ResolveIQWorkflowPermanentFailure",
+  ]) assert(result.alerts.includes(name), `missing ${name}`);
+});
+
+test("alert check rejects a rule without expr/for/runbook or with the wrong backing metric", () => {
+  const result = checkAlerts("groups:\n- name: bad\n  rules:\n  - alert: ResolveIQRedisDown\n    expr: up == 0\n    labels: { severity: warning }\n");
+  assert(result.errors.some(e => e.includes("missing alert")));
+  assert(result.errors.some(e => e.includes("ResolveIQRedisDown missing for duration")));
+  assert(result.errors.some(e => e.includes("ResolveIQRedisDown missing runbook")));
+  assert(result.errors.some(e => e.includes("ResolveIQRedisDown must reference resolveiq_redis_up")));
 });
 
 test("SLO rules define availability and latency SLIs, burn alerts and valid windows", () => {

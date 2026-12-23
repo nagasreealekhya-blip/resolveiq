@@ -4,6 +4,7 @@ import { PrismaService } from "../prisma.service";
 import { AuditService, NotificationService } from "../common/helpers";
 import { EmailService } from "../common/email.service";
 import { JwtUser } from "../common/auth";
+import { metrics } from "../common/metrics";
 import { pagination, paged, versionWhere } from "../common/helpers";
 import {
   MAX_ATTEMPTS, MAX_DEPTH, matchesConditions, validateWorkflowDefinition,
@@ -129,6 +130,7 @@ export class WorkflowsService {
           if (!ok) { status = permanent ? "FAILED" : "DEAD_LETTER"; break; }
         }
         await this.db.workflowRun.update({ where: { id: run.id }, data: { status: status as any, attempts, log: log as any, error, finishedAt: new Date() } });
+        metrics.counter("workflow_runs_total", "Workflow runs by terminal status", { status });
         if (status === "SUCCEEDED") summary.succeeded++; else summary.failed++;
       }
     } catch { /* automation must never break the caller */ }

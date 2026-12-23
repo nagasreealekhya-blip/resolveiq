@@ -1,0 +1,16 @@
+{
+  "window": "30d",
+  "note": "SYNTHETIC DRILL FIXTURE - not measured staging telemetry. Used to verify the SLO report generator and projected burn-rate alerts.",
+  "totals": {
+    "requests": 100000,
+    "serverErrors": 700,
+    "slowRequests": 6000
+  },
+  "burnRates": {
+    "availability5m": 16.2,
+    "availability1h": 15.1,
+    "availability30m": 7.5,
+    "availability6h": 6.4,
+    "latency5m": 15.3
+  }
+}
