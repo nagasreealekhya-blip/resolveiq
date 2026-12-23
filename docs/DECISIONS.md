@@ -1,4 +1,6 @@
 # Decisions
+Architecture decisions live in `docs/adr/` (0001-0017). This file is the running list of tactical choices that do not need an ADR.
+
 - pnpm 9.0.0 via `corepack pnpm` (global shim enable needs admin on this machine).
 - Prisma 5.22 + Next 15.5 + React 19 + Nest 11 pinned versions compatible with Node 22/24 (verified by install/build/test; Next was upgraded from 14.2 for the 2026-12 security advisories; Nest 10 → 11 on 2026-12-18 cleared the `@nestjs/core` + `file-type` moderates, audit now 1 dev-only moderate).
 - API uses httpOnly cookie JWT (15m) + rotating refresh token stored hashed (SHA-256) in DB.
