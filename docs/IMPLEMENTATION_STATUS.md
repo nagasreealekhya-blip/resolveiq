@@ -791,3 +791,10 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 - New `checkDeployProvenance` in `scripts/lib/ops-config.mjs` (wired into `ops-config-check.mjs`, 2 new unit tests) fails if a build lacks provenance/SBOM, an attestation lacks `subject-name`/`subject-digest`, or the required permissions are missing. The workflow YAML parses (PyYAML).
 - Docs: `docs/deployment.md` (SBOM/provenance + CI/CD sections), register S6 (still PARTIALLY VERIFIED: no attestation exists until the workflow runs), acceptance-criteria provenance row, CHANGELOG.
 - Not executed: the deploy workflow itself (no staging host / GitHub runner here), so no signed attestation has been produced; live verification stays external.
+
+## Analytics cache single-flight + cache metrics (2026-12-23, verified)
+
+- **Why:** at 100-way concurrency every `/analytics/overview` request missed the 15 s cache simultaneously and recomputed the same aggregates in parallel (warm request ~19 ms, but measured average ~978 ms under load). `AnalyticsService.overview` now keeps one in-flight computation per cache key and lets concurrent callers await it (process-local; multi-instance still computes once per instance). New counter `analytics_cache_lookups_total{result="hit"|"miss"|"coalesced"}`.
+- **Tests:** 3 new in `analytics.service.spec.ts` - concurrent misses run one computation (2 raw queries instead of 4), a failed computation is not cached and is cleared from the in-flight map, and the hit/coalesced metric series increment. Analytics spec **25/25**.
+- **Measured** (`scripts/load-test-auth.mjs 100 300`, this host, 0 errors in every run): p95 1569 -> 1265/520 ms, p99 1736 -> 1303/587 ms, analytics avg 978 -> 677/186 ms, 158 -> 211/278 rps. Two after-runs are quoted because of run-to-run variance; the 500 ms p95 target is still marginally missed in the best run. Metric over the two after-runs: 150 lookups = 1 miss / 68 coalesced / 81 hits. Details in `docs/performance/benchmark.md`; decision recorded in `docs/DECISIONS.md`.
+

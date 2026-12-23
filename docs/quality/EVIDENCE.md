@@ -18,8 +18,8 @@ Authoritative claim status: [Verification register](VERIFICATION_REGISTER.md),
 | OpenAPI | Operations with 2xx response | 148 |
 | OpenAPI | Component schemas | 158 |
 | API tests | Test suites (total / passed / skipped / failed) | 68 / 67 / 1 / 0 |
-| API tests | Tests (total / passed / skipped / failed) | 663 / 653 / 10 / 0 |
-| Coverage | Statements / branches / functions / lines (%) | 91.7 / 78.74 / 85.24 / 94.55 |
+| API tests | Tests (total / passed / skipped / failed) | 666 / 656 / 10 / 0 |
+| Coverage | Statements / branches / functions / lines (%) | 91.72 / 78.75 / 85.28 / 94.57 |
 | Script tests | Files | 14 |
 | Script tests | Tests (total / passed / failed / skipped) | 91 / 91 / 0 / 0 |
 | Documentation | Markdown files | 74 |

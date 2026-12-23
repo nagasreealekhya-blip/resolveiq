@@ -1,5 +1,6 @@
 import { AnalyticsService } from "./analytics.service";
 import { MemoryState, setSharedState } from "../common/shared-state";
+import { metrics } from "../common/metrics";
 
 /**
  * SQL-aggregation contract for overview/scorecards (10/10 Phase 3):
@@ -307,5 +308,38 @@ describe("AnalyticsService.overview cache", () => {
     const calls = db.$queryRaw.mock.calls.length;
     await expect(svc.overview({}, manager)).resolves.toMatchObject({ total: 100 });
     expect(db.$queryRaw.mock.calls.length).toBeGreaterThan(calls);
+  });
+
+  it("coalesces concurrent misses for the same key into one computation", async () => {
+    const { svc, db } = setup();
+    await Promise.all([svc.overview({ days: "30" }, manager), svc.overview({ days: "30" }, manager), svc.overview({ days: "30" }, manager)]);
+    // One aggregate + one trend query shared by all three callers (4 would mean no coalescing).
+    expect(db.$queryRaw.mock.calls.length).toBe(2);
+  });
+
+  it("does not cache a failed computation and clears it from the in-flight map", async () => {
+    let fail = true;
+    const { svc } = setup({
+      $queryRaw: jest.fn(async (strings: any) => {
+        if (fail) throw new Error("db down");
+        const sql = Array.isArray(strings) ? strings.join(" ") : String(strings);
+        if (sql.includes("date_trunc")) return [];
+        return [aggRow];
+      }),
+    });
+    await expect(svc.overview({}, manager)).rejects.toThrow("db down");
+    fail = false;
+    await expect(svc.overview({}, manager)).resolves.toMatchObject({ total: 100 });
+  });
+
+  it("records cache hit and coalesced lookups in metrics", async () => {
+    const { svc } = setup();
+    const hits = () => metrics.value("analytics_cache_lookups_total", { result: "hit" }) ?? 0;
+    const coalesced = () => metrics.value("analytics_cache_lookups_total", { result: "coalesced" }) ?? 0;
+    const h0 = hits(), c0 = coalesced();
+    await Promise.all([svc.overview({}, manager), svc.overview({}, manager)]);
+    await svc.overview({}, manager);
+    expect(coalesced()).toBe(c0 + 1);
+    expect(hits()).toBe(h0 + 1);
   });
 });

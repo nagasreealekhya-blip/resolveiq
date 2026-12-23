@@ -202,3 +202,27 @@ pool size must satisfy `instances * connection_limit + reserved < max_connection
 an explicit `?connection_limit=..&pool_timeout=..` on `DATABASE_URL` (e.g. 20 per instance at 4
 instances) or put PgBouncer in front. Redis *failover* remains unmeasured (needs a second host);
 Redis outage/recovery is covered by `shared-state.spec.ts`.
+
+## Overview cache single-flight (2026-12-23, measured)
+
+At 100-way concurrency every analytics request missed the 15 s cache at the same instant and
+recomputed the same aggregates in parallel - `/analytics/overview` still averaged ~1 s even though
+a warm request is served in ~19 ms. `AnalyticsService.overview` now coalesces concurrent misses for
+the same cache key into one computation (process-local; with several API instances each computes
+once per instance, since a cross-instance lock was not justified by the measured load), and exposes
+`analytics_cache_lookups_total{result="hit"|"miss"|"coalesced"}`.
+
+`node scripts/load-test-auth.mjs 100 300` on this host, before vs after (single runs - direction,
+not precision):
+
+| Run | Errors | p50 | p95 | p99 | analytics avg | rps |
+|---|---|---|---|---|---|---|
+| Before | 0 | 435 ms | 1569 ms | 1736 ms | 978 ms | 158 |
+| After, run 1 | 0 | 310 ms | 1265 ms | 1303 ms | 677 ms | 211 |
+| After, run 2 | 0 | 319 ms | **520 ms** | **587 ms** | **186 ms** | 278 |
+
+Across the two after-runs the new metric shows 150 analytics lookups: **1 miss, 68 coalesced,
+81 hits** - the mechanism working exactly as intended. Honest limits: the 500 ms p95 target is
+still marginally missed in the best run (520 ms) and clearly missed in the colder one, and this is
+a single-host mixed-load smoke, not a capacity claim. The gain is in the analytics path; the other
+three endpoints (~320-440 ms each) now dominate.

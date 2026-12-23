@@ -4,6 +4,7 @@ import { PrismaService } from "../prisma.service";
 import { JwtUser, isManager } from "../common/auth";
 import { SnapshotDto } from "../common/dtos";
 import { getSharedState } from "../common/shared-state";
+import { metrics } from "../common/metrics";
 import { publicUserSelect } from "../common/sanitize";
 import { range } from "./analytics.utils";
 import { AuditService } from "../common/helpers";
@@ -24,6 +25,15 @@ type Visibility = { all: boolean; reporterId?: string; agentId?: string; teamIds
  */
 @Injectable() export class AnalyticsService {
   constructor(private db: PrismaService, private audit: AuditService) {}
+
+  /**
+   * In-flight overview computations by cache key (single-flight). Under a
+   * concurrent miss burst every request would otherwise recompute the same
+   * aggregates in parallel; measured at 100 concurrent users the cache still
+   * averaged ~1 s per analytics request because all misses started together.
+   * Process-local: with several API instances each still computes once.
+   */
+  private readonly inflightOverview = new Map<string, Promise<any>>();
 
   /** Resolve the caller's incident visibility once per request; every query below reuses it. */
   private async visibility(u?: JwtUser): Promise<Visibility> {
@@ -88,11 +98,23 @@ type Visibility = { all: boolean; reporterId?: string; agentId?: string; teamIds
     const key = state ? `analytics:overview:v1:${u.sub}:${[...(u.roles ?? [])].sort().join(",")}:${JSON.stringify({ from: q.from, to: q.to, days: q.days, teamId: q.teamId, priority: q.priority, status: q.status })}` : "";
     if (state) {
       const hit = await state.get(key);
-      if (hit) { try { return JSON.parse(hit); } catch { /* corrupt entry: fall through and recompute */ } }
+      if (hit) {
+        try {
+          metrics.counter("analytics_cache_lookups_total", "Overview cache lookups by result", { result: "hit" });
+          return JSON.parse(hit);
+        } catch { /* corrupt entry: fall through and recompute */ }
+      }
     }
-    const result = await this.computeOverview(q, u);
-    if (state) await state.set(key, JSON.stringify(result), ttl);
-    return result;
+    if (!state) return this.computeOverview(q, u);
+    // Single-flight: concurrent misses for the same key share one computation.
+    const running = this.inflightOverview.get(key);
+    if (running) { metrics.counter("analytics_cache_lookups_total", "Overview cache lookups by result", { result: "coalesced" }); return running; }
+    metrics.counter("analytics_cache_lookups_total", "Overview cache lookups by result", { result: "miss" });
+    const pending = this.computeOverview(q, u)
+      .then(async result => { await state.set(key, JSON.stringify(result), ttl); return result; })
+      .finally(() => { this.inflightOverview.delete(key); });
+    this.inflightOverview.set(key, pending);
+    return pending;
   }
 
   private async computeOverview(q: any, u: JwtUser) {
