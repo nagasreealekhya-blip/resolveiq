@@ -127,7 +127,8 @@ tuning decision needs repeated runs on the target hardware.
 Proposed recovery objectives for this deployment size (an operator decision, not a guarantee):
 **RPO <= 24 h** with daily dumps (<= 1 h if WAL archiving is added), **RTO <= 30 min** including
 image pull, migrations and readiness checks. The measured restore is ~12 s; the rest is
-operational overhead.
+operational overhead. Latest drill (2026-12-22: backup 1 s, restore+verify 7.4 s) is recorded in
+`docs/operations/BACKUP_RESTORE.md`.
 
 ## Nightly load gate with p50/p95/p99 budgets (2026-12-19)
 
@@ -174,24 +175,30 @@ Both tails improved (-25% p95, -11% p99); p50 moved the other way in these singl
 treat the deltas as directionally useful, not precise. The analytics endpoint itself is served
 from cache after the first request in each TTL window.
 
-## Connection pool behaviour (`scripts/pool-check.mjs`, 2026-12-21)
+## Connection pool behaviour (`scripts/pool-check.mjs`, re-measured 2026-12-22)
 
-Measured against `resolveiq_integration` with Prisma's `connection_limit`/`pool_timeout` URL
-parameters, burst = 5 concurrent queries of 400 ms each:
+Measured against a scratch `resolveiq_perf` database with Prisma's `connection_limit`/`pool_timeout`
+URL parameters, burst = 5 concurrent queries of 400 ms each:
 
 | Pool | Timeout | Succeeded | P2024 (pool timeout) | Wall time |
 |---|---|---|---|---|
-| 1 | 1 s | 3 | **2** | 1407 ms |
-| 5 | 5 s | **5** | 0 | 756 ms |
+| 1 | 1 s | 3 | **2** | 1374 ms |
+| 5 | 5 s | **5** | 0 | 631 ms |
 
-What this proves: a saturated pool fails fast with Prisma `P2024`, which the API now maps to
+What this proves: a saturated pool fails fast with Prisma `P2024`, which the API maps to
 **503 + Retry-After** instead of a generic 500 (unit-tested in `common/http.spec.ts`), and a
 right-sized pool absorbs the same burst with no errors.
 
-Sizing guidance (documented, deliberately not changed in code): PostgreSQL has a fixed
-`max_connections` (100 by default), so per-instance pool size must satisfy
-`instances * connection_limit + reserved < max_connections`. Prisma's default is `2 * CPU + 1`.
-The 100-concurrency load ladder already ran with the default pool at 0 errors, so no change is
-justified by measurement yet; set `?connection_limit=..&pool_timeout=..` on `DATABASE_URL` when
-instance count or database limits demand it. Redis *failover* remains unmeasured (needs a second
-host); Redis outage/recovery is covered by `shared-state.spec.ts`.
+Live sizing measurement (2026-12-22): with the default pool (`2 * CPU + 1` = **25** on this
+12-CPU host) and the API under the 100-concurrency × 300-request mixed load, `pg_stat_activity`
+sampled every 150 ms for 60 s (203 samples) showed **21 concurrent connections** (median = p95 =
+peak = 21) while the load finished 300/300 with **0 errors** (381 rps warm, p95 608 ms). So the
+observed demand at 100 users fits the default pool with ~19% headroom, and no pool-size change
+is justified by this measurement.
+
+Sizing guidance: PostgreSQL has a fixed `max_connections` (**100** on this instance), so per-instance
+pool size must satisfy `instances * connection_limit + reserved < max_connections`. At the default
+25, **more than 3 API instances would exhaust it** (4 × 25 = 100): for multi-instance deployments set
+an explicit `?connection_limit=..&pool_timeout=..` on `DATABASE_URL` (e.g. 20 per instance at 4
+instances) or put PgBouncer in front. Redis *failover* remains unmeasured (needs a second host);
+Redis outage/recovery is covered by `shared-state.spec.ts`.

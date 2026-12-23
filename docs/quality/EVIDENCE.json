@@ -8,20 +8,20 @@
     "componentSchemas": 158
   },
   "apiTests": {
-    "suitesTotal": 67,
-    "suitesPassed": 66,
+    "suitesTotal": 68,
+    "suitesPassed": 67,
     "suitesSkipped": 1,
     "suitesFailed": 0,
-    "testsTotal": 622,
-    "passed": 612,
+    "testsTotal": 659,
+    "passed": 649,
     "skipped": 10,
     "failed": 0,
     "todo": 0,
     "coverage": {
-      "statements": 91.87,
-      "branches": 78.78,
-      "functions": 85.47,
-      "lines": 94.58
+      "statements": 92,
+      "branches": 79.34,
+      "functions": 85.57,
+      "lines": 94.66
     }
   },
   "scriptTests": {
@@ -33,8 +33,8 @@
     "cancelled": 0
   },
   "docs": {
-    "markdownFiles": 64,
-    "relativeLinks": 61,
+    "markdownFiles": 71,
+    "relativeLinks": 67,
     "brokenLinks": 0
   },
   "sharedContracts": {
@@ -42,10 +42,10 @@
     "withAtLeastTwoConsumers": 14
   },
   "web": {
-    "files": 73,
+    "files": 88,
     "cycles": 0,
     "moduleViolations": 0,
-    "modules": 2
+    "modules": 7
   },
   "sbom": {
     "components": 1006

@@ -24,13 +24,13 @@ code. External reviews are recorded as pending until actually completed.
 
 | ID | Claim | Status | Evidence | Checked |
 |---|---|---|---|---|
-| T1 | Unit/integration suite passes | VERIFIED | 612 passed / 7 opt-in skipped, 67 suites (66 passed + 1 skipped), exit 0 | 2026-12-22 |
-| T2 | Coverage thresholds met | VERIFIED | `test:coverage` exit 0 (91.87/78.78/86.07/94.58 vs 86/69/70/91; 612 passed / 7 skipped) | 2026-12-22 |
+| T1 | Unit/integration suite passes | VERIFIED | 649 passed / 10 opt-in skipped / 659 total, 68 suites (67 passed + 1 skipped), exit 0 | 2026-12-23 |
+| T2 | Coverage thresholds met | VERIFIED | `test:coverage` exit 0 (92.00/79.34/85.57/94.66 vs 86/69/70/91; 649 passed / 10 skipped) | 2026-12-23 |
 | T3 | Playwright 3-browser matrix | VERIFIED | Final regression 146 passed / 37 skipped / 0 failed | 2026-12-20 |
-| T4 | E2E is stable under parallel load | PARTIALLY VERIFIED | Documented timeout flakes; serial reruns pass | 2026-12-20 |
+| T4 | E2E is stable under parallel load | VERIFIED (Chromium) | `scripts/e2e-flake.mjs`: 3-run pass found 1 flake (palette search 5 s timeout), fixed with a 15 s network-aware timeout; 5 subsequent runs 0 flaky / 0 failed of 51 active tests. Firefox/WebKit repeat runs not measured | 2026-12-22 |
 | T5 | Real-Postgres concurrency, rollback + workflow atomicity tests | VERIFIED | `integration-db.spec.ts` 10/10 on migrated scratch `resolveiq_integration` (4 concurrency/rollback + 6 workflow atomicity/dispatch race/idempotent replay/retry-DEAD_LETTER/permanent-FAILED) | 2026-12-22 |
 | T6 | Mutation score on measured services | VERIFIED | 83.74% (`changes`, `sla`) | 2026-12-20 |
-| T7 | Mutation coverage across critical domains | PARTIALLY VERIFIED | sla 77.69%, changes 87.76%, totp 88.78%; auth.ts not feasible under findRelatedTests | 2026-12-21 |
+| T7 | Mutation coverage across critical domains | VERIFIED for the seven mutated files | sla 99.23% (from 77.69%), sanitize 91.30% (from 76.09%), totp 88.78%, mfa-crypto 88.57%, step-up 87.76%, changes 87.76%, risk-scoring 87.67% (from 78.08%); auth.ts not feasible under findRelatedTests, and RBAC/approvals/incidents services are not mutated yet | 2026-12-23 |
 | T8 | Automated accessibility scan | VERIFIED | axe specs on ~26 routes | 2026-12-20 |
 | T9 | Manual NVDA / WCAG 2.2 AA audit | NOT TESTED | - | - |
 | T10 | Independent accessibility retest | BLOCKED BY EXTERNAL RESOURCE | Needs an auditor | - |
@@ -39,13 +39,14 @@ code. External reviews are recorded as pending until actually completed.
 | T13 | Version-conflict probe | VERIFIED | stale replay -> 409, row unchanged | 2026-12-20 |
 | T14 | Idempotency probe | VERIFIED | replay same id, different payload 409 | 2026-12-20 |
 | T15 | Web consumer contract (paths) | VERIFIED | 74 paths used, 104 documented, 0 undocumented | 2026-12-21 |
-| T16 | Runtime response contracts for all OpenAPI paths | VERIFIED | `docs/openapi.json`: 148/148 operations declare success schemas (145 JSON, 3 non-JSON); 104 paths / 61 request bodies across 56 request DTOs. Live `scripts/api-contract.mjs` on scratch DB: 138/138 auth, 60/60 GETs (0 skips), 4/4 temporary fixtures created+deleted, request schema validation 5/5 (login + write fixtures), request rejection sweep 94/94 (61/61 ops reject unknown field with 400; 33/33 sealed-required ops reject `{}` with 400), response schema validation 70/70 (incl. fixture write/delete); PASS | 2026-12-22 |
+| T16 | Runtime response contracts for all OpenAPI paths | VERIFIED | `docs/openapi.json`: 148/148 operations declare success schemas (145 JSON, 3 non-JSON); 104 paths / 61 request bodies across 56 request DTOs. Live `scripts/api-contract.mjs` on a scratch DB: 138/138 auth, 60/60 GETs (0 skips), request schema validation 68/68 (login + write fixtures), **write-path sweep 85 mutating operations executed** (every documented non-GET success path, chained through temporary fixtures incl. MFA enroll/activate/challenge/verify/recovery/disable/step-up-reset, approval flows by designated approver, and read/delete of a generated notification), response schema validation 161/161, request rejection sweep 94/94 (61/61 ops reject unknown field with 400; 33/33 sealed-required ops reject `{}` with 400), fixture cleanup 7/7; **PASS** | 2026-12-22 |
 | T17 | Cross-instance SSE fan-out via Redis pub/sub | PARTIALLY VERIFIED | `RedisNotificationPubSub` unit tests (origin dedupe, malformed reject, fallback/close); local SSE intact; no live two-instance Redis run yet | 2026-12-21 |
 | T18 | Response/request schema mapping cannot silently drift | VERIFIED | `apps/api/src/openapi.spec.ts` 11/11: unmapped operation, stale mapping and component collision throw; request DTO bodies documented; local `$ref`s resolve | 2026-12-22 |
 | T19 | Runtime schema validator itself is tested | VERIFIED | `node --test scripts/lib/schema-validate.test.mjs`: 8/8; wired into CI | 2026-12-21 |
 | T20 | No sensitive fields (passwordHash, MFA secret, token hashes) in API responses | VERIFIED | Safe `publicUserSelect` projections + global `SanitizeResponseInterceptor`; `sanitize.spec.ts` 4/4; live probe on 6 responses = 0 leaks; targeted suites 109/109 + full suite pass | 2026-12-21 |
 | T21 | Dependency-free script fitness checks unit-tested | VERIFIED | `node --test scripts/lib/*.test.mjs`: 60/60 across 8 files (new shared-consumer 6/6 + import-graph 6/6 wired into CI) | 2026-12-22 |
 | T22 | Workflow idempotent replay, retry exhaustion and permanent failure on real Postgres | VERIFIED | `integration-db.spec.ts`: replayed event skipped with exactly one run/mutation; transient `send_email` failure -> 3 attempts persisted `DEAD_LETTER`; permanent `assign_team` error -> 1 attempt `FAILED` | 2026-12-22 |
+| T23 | Chromium E2E regression on a production build after the admin-module migration | VERIFIED | Playwright Chromium against `next start` + API on a scratch seeded DB: 51 passed / 12 skipped / 0 failed (skips = opt-in pixel baselines). Full 3-browser matrix not rerun | 2026-12-22 |
 
 ## Architecture and backend
 
@@ -74,9 +75,9 @@ code. External reviews are recorded as pending until actually completed.
 | D3 | Backup restore into a clean DB | VERIFIED | 15/15 tables identical | 2026-12-20 |
 | D4 | Redis outage/recovery | VERIFIED | `shared-state.spec.ts` + multi-instance check | 2026-12-18 |
 | D5 | Redis failover | BLOCKED BY EXTERNAL RESOURCE | Needs a second host | - |
-| D6 | Connection-pool sizing / exhaustion | PARTIALLY VERIFIED | P2024 measured and mapped to 503; sizing documented; no size changed (load ladder had 0 errors) | 2026-12-21 |
+| D6 | Connection-pool sizing / exhaustion | VERIFIED | `pool-check.mjs` re-measured 2026-12-22 (pool=1/timeout 1s → 2× P2024; pool=5 → 5/5 ok) and live sampling under 100-concurrency load: peak 21 connections of the default 25, 0 errors, 381 rps. `max_connections=100` → >3 instances at default 25 would exhaust it; explicit `connection_limit` or PgBouncer required for multi-instance (`docs/performance/benchmark.md`) | 2026-12-22 |
 | D7 | Point-in-time recovery | BLOCKED BY EXTERNAL RESOURCE | Needs managed PG/staging | - |
-| D8 | RTO/RPO documented | NOT IMPLEMENTED | - | - |
+| D8 | RTO/RPO documented | VERIFIED | `docs/operations/BACKUP_RESTORE.md`: measured backup 1 s (804,931 B dump, 17 MB DB), restore+verify 7.4 s all tables identical; RPO <= 24 h with daily dumps (minutes with WAL archiving), RTO target <= 30 min | 2026-12-22 |
 | D9 | Analytics optimized on 100k rows | VERIFIED | `docs/performance/benchmark.md` | 2026-12-18 |
 | D10 | 100-user load, 0 errors | VERIFIED | Load ladder (single host) | 2026-12-18 |
 | D11 | 200/500 users | NOT TESTED | - | - |
@@ -112,8 +113,8 @@ code. External reviews are recorded as pending until actually completed.
 | I6 | Prompt injection defenses | VERIFIED | `ai-injection.spec.ts` (12) | 2026-12-18 |
 | I7 | Provider outage/timeout/malformed -> fallback | VERIFIED | `ai-provider.spec.ts` | 2026-12-20 |
 | I8 | AI never executes privileged actions | VERIFIED | Code review + tests | 2026-12-18 |
-| I9 | Calibration reported | NOT IMPLEMENTED | - | - |
-| I10 | Train/validation/test split + dedupe | NOT IMPLEMENTED | dev/test only | - |
+| I9 | Calibration reported | VERIFIED | Bucket table + ECE 17.5% over 304 cases (`docs/performance/ai-eval-report.md`) | 2026-12-23 |
+| I10 | Train/validation/test split + dedupe | VERIFIED | Hash-banded 3-way split (137/49/118) + normalized dedupe with conflict flagging; `ai-eval.spec.ts` 20/20 | 2026-12-23 |
 | I11 | Live local generation within 5 s | BLOCKED BY EXTERNAL RESOURCE | Benchmark: no usable model in budget | 2026-12-20 |
 
 ## API and documentation
@@ -126,7 +127,7 @@ code. External reviews are recorded as pending until actually completed.
 | P4 | Backward-compatibility automation | VERIFIED | `scripts/api-compat.mjs` + CI step; pre-commit HEAD diff: 148 -> 148 ops, 388 compatible, 0 breaking, 0 warnings (278 request properties added, 56 request schemas documented, 54 request required properties documented); classifier covers params/request/response schemas including recursive `$ref`s | 2026-12-22 |
 | P5 | PROJECT_GUIDE is the entry point | VERIFIED | README links it | 2026-12-18 |
 | P6 | Documentation link validation | VERIFIED | `scripts/docs-check.mjs` in CI: 61 relative links across 64 Markdown files PASS (link logic unit-tested: `docs-links.test.mjs` 2/2) | 2026-12-22 |
-| P7 | Test counts in current docs match reality | VERIFIED | Counts generated from the real Jest + coverage artifacts into `docs/quality/EVIDENCE.md`/`EVIDENCE.json` (`scripts/evidence.mjs`); CI runs `--check` as a strict drift gate. Latest: 612 passed / 10 opt-in skipped / 622 total, 67 suites; coverage 91.87/78.78/85.47/94.58 | 2026-12-22 |
+| P7 | Test counts in current docs match reality | VERIFIED | Counts generated from the real Jest + coverage artifacts into `docs/quality/EVIDENCE.md`/`EVIDENCE.json` (`scripts/evidence.mjs`); CI runs `--check` as a strict drift gate. Latest: 649 passed / 10 opt-in skipped / 659 total, 68 suites; coverage 92.00/79.34/85.57/94.66 | 2026-12-23 |
 | P8 | Duplicate reports consolidated | VERIFIED | 8 superseded historical reports archived under `docs/history/` with an index (`docs/history/README.md`) and archive banners; current state lives in `docs/quality/` + `PROJECT_GUIDE.md` | 2026-12-22 |
 | P9 | Generated evidence artifact is drift-gated | VERIFIED | `scripts/evidence.mjs --write` from real command output (Jest JSON + coverage summary + deterministic repository checks: OpenAPI stats, script tests, docs links, shared contracts, web import graph, SBOM); `--check` executed locally PASS and wired into CI after the coverage run; builder logic unit-tested (`evidence.test.mjs` 5/5) | 2026-12-22 |
 | P10 | Every `.env.example` variable documented | VERIFIED | `docs/configuration.md` covers all 45 variables incl. commented-out optional providers; `scripts/docs-check.mjs` fails CI on drift (`env-reference.test.mjs` 2/2) | 2026-12-22 |

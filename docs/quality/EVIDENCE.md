@@ -17,14 +17,14 @@ Authoritative claim status: [Verification register](VERIFICATION_REGISTER.md),
 | OpenAPI | Operations with request body | 61 |
 | OpenAPI | Operations with 2xx response | 148 |
 | OpenAPI | Component schemas | 158 |
-| API tests | Test suites (total / passed / skipped / failed) | 67 / 66 / 1 / 0 |
-| API tests | Tests (total / passed / skipped / failed) | 622 / 612 / 10 / 0 |
-| Coverage | Statements / branches / functions / lines (%) | 91.87 / 78.78 / 85.47 / 94.58 |
+| API tests | Test suites (total / passed / skipped / failed) | 68 / 67 / 1 / 0 |
+| API tests | Tests (total / passed / skipped / failed) | 659 / 649 / 10 / 0 |
+| Coverage | Statements / branches / functions / lines (%) | 92 / 79.34 / 85.57 / 94.66 |
 | Script tests | Files | 11 |
 | Script tests | Tests (total / passed / failed / skipped) | 69 / 69 / 0 / 0 |
-| Documentation | Markdown files | 64 |
-| Documentation | Relative links checked / broken | 61 / 0 |
+| Documentation | Markdown files | 71 |
+| Documentation | Relative links checked / broken | 67 / 0 |
 | Shared contracts | Exports / with two app consumers | 14 / 14 |
-| Web graph | Source files / cycles / module-boundary violations | 73 / 0 / 0 |
-| Web graph | Feature modules under `apps/web/modules` | 2 |
+| Web graph | Source files / cycles / module-boundary violations | 88 / 0 / 0 |
+| Web graph | Feature modules under `apps/web/modules` | 7 |
 | SBOM | CycloneDX components | 1006 |

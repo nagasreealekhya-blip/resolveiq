@@ -748,3 +748,29 @@ AI measured: Ollama server up (tags ~3s, model qwen3.5:9b present) but chat gene
 **Quality trackers updated with executed evidence:** Task 5 -> DONE for the local scope; `VERIFICATION_REGISTER.md` P6/P7/P8 promoted + new P9/P10; `ACCEPTANCE_CRITERIA.md` section 12 rows promoted; `MASTER_GAP_AUDIT.md` section 12 reconciled. Real-Postgres integration suite from the same day: `integration-db.spec.ts` **10/10** on a migrated scratch DB (commit `b15991d`).
 
 **Not executed / honest limits:** the new CI steps (evidence `--check`, 11-file script test list, jest JSON artifact) have not run on a GitHub runner; live-environment numbers (E2E matrix, staging, external audits) are deliberately outside the generated artifact and stay in `VERIFICATION_REGISTER.md`; `scripts/smoke.mjs` was not rerun in this pass (no live API started); the git-history secret scan was not rerun after these commits (working-tree scan: **441 text files / 3,098,035 bytes, 0 findings**).
+
+## 10/10 program - Tasks 1/3/4/5/7/8 evidence pass (2026-12-23, verified)
+
+**Runtime API contract completed (Task 3 -> DONE)**
+- `scripts/api-contract.mjs` now also executes the success path of every documented non-GET operation (chained temporary fixtures: MFA enroll/activate/challenge/verify/recovery/regenerate/disable, step-up MFA reset, approval flows by the designated approver, notification read/delete) and validates each step's request body and success response against `docs/openapi.json`. Run on a throwaway seeded DB: **write-path sweep 85 mutating operations**, auth 138/138, GETs 60/60 (0 skips), request validation 68/68, response validation 161/161, negative rejections 94/94, cleanup 7/7 -> **API CONTRACT PASS**. Fixed during the run: concrete paths instead of `{id}` templates in the step helper, and change approval must be done by the designated approver (separation of duties), not the requester.
+
+**Frontend module template (Task 1)**
+- Migrated the remaining "Next" admin screens from `CrudPage` to `apps/web/modules/`: `users` (+ step-up MFA reset), `teams` (+ membership dialog), `service-catalog` (priority options from `@resolveiq/shared`), `priorities`, `permissions` (create-only: the API exposes no update/delete). Route files are thin wrappers. `docs/plans/ADMIN_FORMS.md` records the verification.
+- Verified: web production build OK; `boundary-check.mjs` PASS (102 files, 88-file web graph, 0 cycles, 0 module-boundary violations); `shared-consumers.mjs` PASS 14/14; Playwright Chromium on the production build against a scratch seeded DB: **51 passed / 12 skipped / 0 failed**. The first `next dev` run showed 2 failures that were environment artifacts (CSP spec needs a production header; one palette search timed out under parallel load) - both passed on the production build.
+
+**ADRs (architecture area 1)**
+- Added ADR 0012 (OpenAPI as the executable contract), 0013 (row-first notifications + SSE/Redis), 0014 (SLA time model), 0015 (AI quality measured on held-out data), 0016 (schema evolution, guarded seeding, backups), 0017 (approval integrity + server-computed risk). `DECISIONS.md` is now the tactical running list. ADR criterion marked VERIFIED.
+
+**Database depth (Task 4 / area 4)**
+- Backup/restore drill measured: backup 1 s (804,931-byte dump of a 17 MB DB), restore + row-count verify 7.4 s, all tables identical -> `docs/operations/BACKUP_RESTORE.md` (RPO <= 24 h daily dumps, RTO target <= 30 min). Register D8 -> VERIFIED.
+- Pool sizing measured: `pool-check.mjs` (2x P2024 at pool 1/timeout 1 s; 5/5 ok at pool 5) and live sampling under 100-concurrency x 300 load - **peak 21 of the default 25 connections**, 0 errors, 381 rps warm. `max_connections=100`, so >3 instances at the default would exhaust Postgres: multi-instance deployments need an explicit `connection_limit` or PgBouncer. Register D6 -> VERIFIED.
+
+**Testing depth (Task 7 / area 8)**
+- Flake tracking automated (`scripts/e2e-flake.mjs`): first 3-run pass found 1 flake (palette search waited on a debounce + API round-trip with a 5 s timeout). Fixed the assertion (15 s network-aware), then 5 runs reported **0 flaky / 0 failed of 51 active tests**. Register T4 -> VERIFIED (Chromium).
+- Mutation testing expanded from 3 to 7 targets and driven by new specs: `risk-scoring.ts` **78.08% -> 87.67%** (new `risk-scoring.spec.ts` 12 tests), `sanitize.ts` **76.09% -> 91.30%** (reference-preservation/passthrough tests), `step-up.ts` 87.76%, `mfa-crypto.service.ts` 88.57%. SLA remains 77.69% (below the 85% target).
+
+**AI evaluation methodology (Task 8 / area 7)**
+- Added calibration reporting (10 buckets, ECE) and a train/validation/test split (137/49/118) plus normalized duplicate control that flags label-conflicting duplicates. Measured heuristic calibration **ECE 17.5%** over 304 cases (under-confident in 0.5-0.6, over-confident in 0.6-0.7). `docs/performance/ai-eval-report.md` regenerated. Registers I9/I10 -> VERIFIED; accuracy targets (held-out category 73.7% vs >=90%) still not met.
+
+**Regression after the pass:** API suite **640 passed / 10 skipped / 650 total** (68 suites), coverage **92.00 / 79.16 / 85.57 / 94.66** (thresholds 86/69/70/91 met); evidence `--check` PASS; docs-check PASS; secret scan PASS. All scratch databases and servers were torn down. Changes are uncommitted pending approval.
+**Follow-up (same day): SLA mutation closed.** A survivor-driven pass over `sla.service.ts` (asserting exact Prisma arguments, audit payloads, allowlist pass-through, `isActive=false`, empty aggregate rows and default holiday region) moved its mutation score **77.69% -> 99.23%** (129 killed, 1 survived). All seven mutated files are now >=85%. Final regression after this pass: API **649 passed / 10 skipped / 659 total** (68 suites), coverage **92.00 / 79.34 / 85.57 / 94.66**; evidence `--check` PASS.
