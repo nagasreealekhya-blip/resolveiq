@@ -24,8 +24,8 @@ code. External reviews are recorded as pending until actually completed.
 
 | ID | Claim | Status | Evidence | Checked |
 |---|---|---|---|---|
-| T1 | Unit/integration suite passes | VERIFIED | 653 passed / 10 opt-in skipped / 663 total, 68 suites (67 passed + 1 skipped), exit 0 | 2026-12-23 |
-| T2 | Coverage thresholds met | VERIFIED | `test:coverage` exit 0 (91.70/78.74/85.24/94.55 vs 86/69/70/91; 653 passed / 10 skipped) | 2026-12-23 |
+| T1 | Unit/integration suite passes | VERIFIED | 656 passed / 10 opt-in skipped / 666 total, 68 suites (67 passed + 1 skipped), exit 0 | 2026-12-23 |
+| T2 | Coverage thresholds met | VERIFIED | `test:coverage` exit 0 (91.72/78.75/85.28/94.57 vs 86/69/70/91; 656 passed / 10 skipped) | 2026-12-23 |
 | T3 | Playwright 3-browser matrix | VERIFIED | Final regression 146 passed / 37 skipped / 0 failed | 2026-12-20 |
 | T4 | E2E is stable under parallel load | VERIFIED (Chromium) | `scripts/e2e-flake.mjs`: 3-run pass found 1 flake (palette search 5 s timeout), fixed with a 15 s network-aware timeout; 5 subsequent runs 0 flaky / 0 failed of 51 active tests. Firefox/WebKit repeat runs not measured | 2026-12-22 |
 | T5 | Real-Postgres concurrency, rollback + workflow atomicity tests | VERIFIED | `integration-db.spec.ts` 10/10 on migrated scratch `resolveiq_integration` (4 concurrency/rollback + 6 workflow atomicity/dispatch race/idempotent replay/retry-DEAD_LETTER/permanent-FAILED) | 2026-12-22 |
@@ -128,7 +128,7 @@ code. External reviews are recorded as pending until actually completed.
 | P4 | Backward-compatibility automation | VERIFIED | `scripts/api-compat.mjs` + CI step; pre-commit HEAD diff: 148 -> 148 ops, 388 compatible, 0 breaking, 0 warnings (278 request properties added, 56 request schemas documented, 54 request required properties documented); classifier covers params/request/response schemas including recursive `$ref`s | 2026-12-22 |
 | P5 | PROJECT_GUIDE is the entry point | VERIFIED | README links it | 2026-12-18 |
 | P6 | Documentation link validation | VERIFIED | `scripts/docs-check.mjs` in CI: 61 relative links across 64 Markdown files PASS (link logic unit-tested: `docs-links.test.mjs` 2/2) | 2026-12-22 |
-| P7 | Test counts in current docs match reality | VERIFIED | Counts generated from the real Jest + coverage artifacts into `docs/quality/EVIDENCE.md`/`EVIDENCE.json` (`scripts/evidence.mjs`); CI runs `--check` as a strict drift gate. Latest: 653 passed / 10 opt-in skipped / 663 total, 68 suites; coverage 91.70/78.74/85.24/94.55 | 2026-12-23 |
+| P7 | Test counts in current docs match reality | VERIFIED | Counts generated from the real Jest + coverage artifacts into `docs/quality/EVIDENCE.md`/`EVIDENCE.json` (`scripts/evidence.mjs`); CI runs `--check` as a strict drift gate. Latest: 656 passed / 10 opt-in skipped / 666 total, 68 suites; coverage 91.72/78.75/85.28/94.57 | 2026-12-23 |
 | P8 | Duplicate reports consolidated | VERIFIED | 8 superseded historical reports archived under `docs/history/` with an index (`docs/history/README.md`) and archive banners; current state lives in `docs/quality/` + `PROJECT_GUIDE.md` | 2026-12-22 |
 | P9 | Generated evidence artifact is drift-gated | VERIFIED | `scripts/evidence.mjs --write` from real command output (Jest JSON + coverage summary + deterministic repository checks: OpenAPI stats, script tests, docs links, shared contracts, web import graph, SBOM); `--check` executed locally PASS and wired into CI after the coverage run; builder logic unit-tested (`evidence.test.mjs` 5/5) | 2026-12-22 |
 | P10 | Every `.env.example` variable documented | VERIFIED | `docs/configuration.md` covers all 45 variables incl. commented-out optional providers; `scripts/docs-check.mjs` fails CI on drift (`env-reference.test.mjs` 2/2) | 2026-12-22 |
