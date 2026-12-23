@@ -64,7 +64,7 @@ Start at [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md) — the authoritative 
 - Architecture & decisions: [`docs/architecture.md`](docs/architecture.md), [`docs/adr/`](docs/adr/README.md) · Data model: [`docs/database-design.md`](docs/database-design.md)
 - API: [`docs/api-documentation.md`](docs/api-documentation.md), [`docs/openapi.json`](docs/openapi.json) · AI quality: [`docs/performance/ai-eval-report.md`](docs/performance/ai-eval-report.md)
 - Security: [`docs/security.md`](docs/security.md), [`docs/audit/SECURITY_VALIDATION.md`](docs/audit/SECURITY_VALIDATION.md) · Performance: [`docs/performance/benchmark.md`](docs/performance/benchmark.md)
-- Demo script: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) · Phase history: [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) · Release notes: [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)
+- Demo script: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) · Phase history: [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) · Release notes: [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) · Changelog: [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
 - Configuration reference: [`docs/configuration.md`](docs/configuration.md) (CI-gated against `.env.example`) - Generated evidence: [`docs/quality/EVIDENCE.md`](docs/quality/EVIDENCE.md) (drift-gated in CI) - Claim register: [`docs/quality/VERIFICATION_REGISTER.md`](docs/quality/VERIFICATION_REGISTER.md) - Archived historical reports: [`docs/history/README.md`](docs/history/README.md)
 
 ## Screenshots

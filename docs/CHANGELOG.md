@@ -1,0 +1,61 @@
+# Changelog
+
+All notable changes to ResolveIQ are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions use
+[Semantic Versioning](https://semver.org/). Narrative release summaries and dated verification runs
+live in [`RELEASE_NOTES.md`](RELEASE_NOTES.md); this file is the concise version history.
+
+## [Unreleased]
+
+### Added
+- **10/10 engineering program** (on `main` after v1.2.0):
+  - runtime request/response contract validation for every OpenAPI operation, including the full
+    write-path sweep with chained fixtures;
+  - response schemas, request DTO schemas, backward-compatibility and secret-scanning gates;
+  - SSE notification delivery with Redis pub/sub fan-out, `Idempotency-Key` support from the web client;
+  - at-rest field sanitization, workflow audit atomicity, real-Postgres workflow/concurrency tests;
+  - generated evidence (`docs/quality/EVIDENCE.md` / `.json`), configuration reference and archived
+    historical reports;
+  - frontend domain modules for every admin screen (`apps/web/modules/*`) with boundary/cycle checks;
+  - ADRs 0012-0017, backup/restore and SLO runbooks, SBOM and provenance/edge/SLO static gates.
+- **Backup automation**: portable `pg_dump`/`pg_restore` tool resolution, backup retention via
+  `BACKUP_KEEP`, CI restore verification and the nightly `backup-verify` workflow.
+- **Modules completion**: `sla`, `roles`, `audit` and `settings` admin screens now live under
+  `apps/web/modules/*` with thin Next.js route wrappers.
+
+### Changed
+- AI evaluation now reports calibration (ECE) and uses a deterministic train/validation/test split with
+  duplicate control; the heuristic remains the interactive classifier pending a held-out improvement.
+- NestJS 11, Next.js 15.5, React 19, Prisma 5.22 and dependency audit remediation (no high/critical
+  advisories; see `docs/security.md`).
+- Mutation testing expanded and all measured targets now score >=85%; SLA mutation score 99.23%.
+
+### Security
+- Account-level login throttling, atomic refresh rotation, atomic password reset consumption, TOTP
+  replay prevention, DB-reloaded permission claims and step-up guarded MFA reset.
+- CSP enforced by default in production; secret scanning covers the working tree and git history.
+
+## [1.2.0] - 2026-12-20
+
+### Added
+- Unified ITSM incident timeline and cross-module record links.
+- Workflow automation engine (allowlisted actions, retries/dead-letter, run history, admin UI).
+- AI evaluation dashboard, pluggable OpenAI-compatible provider and model benchmark harness.
+- Command palette global search, deterministic demo dataset and guarded demo reset.
+- Live `ResolveIQApiDown` alert firing evidence, security review pack and full Docker stack re-verification.
+
+## [1.1.0] - 2026-12-18
+
+### Added
+- 10/10 upgrade program phases 0-8: NestJS 11, prompt-injection and upload fuzz suites, service-layer
+  extraction, optimistic concurrency, idempotency, paginated envelopes, DTO hardening, OpenAPI artifact,
+  100k-row benchmark, retention policy, rollback drill, observability/tracing/metrics, S3 storage adapter,
+  multi-instance checks and documentation/portfolio assets.
+
+## [1.0.0] - 2026-12-17
+
+### Added
+- Initial verified enterprise ITSM platform: authentication with MFA and refresh rotation, incidents,
+  service requests, changes, problems, SLA policies and holidays, knowledge base, AI classification and
+  recommendations with offline fallback, assets/risks, analytics, scorecards, notifications, audit log,
+  workflows, admin UI, Docker images/compose, CI, security probes, Playwright E2E and operational docs.

@@ -32,6 +32,12 @@ jobs:
       - run: pnpm --filter @resolveiq/shared build
       # Exercise the real migration path (not db push) so migration drift fails CI.
       - run: pnpm --filter @apps/api db:generate && pnpm --filter @apps/api exec prisma migrate deploy --schema ../../prisma/schema.prisma && pnpm --filter @apps/api db:seed
+      # A backup is not good until a restore passes: dump, restore into a scratch DB and compare row counts.
+      - name: Install PostgreSQL client tools
+        run: |
+          if ! command -v pg_dump >/dev/null; then sudo apt-get update && sudo apt-get install -y postgresql-client; fi
+      - name: Backup and restore verification
+        run: node scripts/restore-verify.mjs
       # Real-Postgres integration tests (concurrency guards, rollback, idempotency race).
       - name: Postgres integration tests
         run: pnpm --filter @apps/api exec jest src/common/integration-db --runInBand
@@ -66,6 +72,7 @@ jobs:
           scripts/lib/docs-links.test.mjs
           scripts/lib/env-reference.test.mjs
           scripts/lib/evidence.test.mjs
+          scripts/lib/backup.test.mjs
       # Static checks for edge rate limits, SLO rules and Alertmanager routing.
       - name: Operational config static checks
         run: node scripts/ops-config-check.mjs

@@ -7,6 +7,7 @@ import { execFileSync } from "child_process";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { pgTool } from "./lib/backup.mjs";
 
 function loadEnv() {
   for (const p of [".env", "apps/api/.env"]) {
@@ -18,8 +19,7 @@ const url = process.env.DATABASE_URL;
 if (!url) { console.error("DATABASE_URL not set"); process.exit(1); }
 const u = new URL(url);
 const source = u.pathname.replace("/", "");
-const BIN = process.env.PG_BIN || "C:\\Program Files\\PostgreSQL\\16\\bin";
-const exe = (name) => path.join(BIN, process.platform === "win32" ? `${name}.exe` : name);
+const exe = (name) => pgTool(name);
 const env = { ...process.env, PGPASSWORD: decodeURIComponent(u.password || "") };
 const host = u.hostname, port = u.port || "5432", user = decodeURIComponent(u.username);
 

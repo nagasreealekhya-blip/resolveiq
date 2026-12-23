@@ -42,6 +42,7 @@ ops/          Prometheus alert rules + Grafana dashboard/provisioning
 | Transaction safety | `docs/audit/TRANSACTION_BOUNDARIES.md` |
 | Portfolio/demo | `docs/PORTFOLIO_CASE_STUDY.md`, `docs/DEMO_SCRIPT.md`, `docs/screenshots/` |
 | Phase history | `docs/IMPLEMENTATION_STATUS.md` |
+| Version history | `docs/CHANGELOG.md`, `docs/RELEASE_NOTES.md` |
 | Generated evidence (drift-gated) | `docs/quality/EVIDENCE.md`, `docs/quality/EVIDENCE.json` |
 | Configuration / env reference | `docs/configuration.md` |
 | Claim register / acceptance / roadmap | `docs/quality/VERIFICATION_REGISTER.md`, `docs/quality/ACCEPTANCE_CRITERIA.md`, `docs/quality/MASTER_10_OF_10_ROADMAP.md` |

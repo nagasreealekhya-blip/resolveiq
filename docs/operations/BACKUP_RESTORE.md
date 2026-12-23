@@ -37,10 +37,18 @@ so re-run the drill against a production-sized copy before quoting an RTO to sta
 
 ## Retention and automation
 
-- Keep at least daily dumps for 30 days plus one monthly copy, off-host. The retention
-  service (`apps/api/src/common/retention.service.ts`) prunes application rows, not backup
-  files, so backup rotation is a deployment responsibility (cron/Task Scheduler/cloud bucket
-  lifecycle).
-- Automate the drill (not just the dump) so a corrupt backup is found before an incident:
-  schedule `corepack pnpm db:restore-verify` (root script) nightly against a scratch database.
-- A backup is not considered good until a restore of it has passed.
+- The backup CLI supports local pruning: set `BACKUP_KEEP=<n>` on `node scripts/backup-db.mjs`
+  to keep only the newest `n` files produced by the tool in the output directory (unrelated
+  files are never touched). The pure selection logic is unit-tested in
+  `scripts/lib/backup.test.mjs`.
+- Keep at least daily dumps for 30 days plus one monthly copy, off-host (use `BACKUP_KEEP=30`
+  for a daily directory plus a monthly copy to object storage, or a bucket lifecycle policy).
+  The retention service (`apps/api/src/common/retention.service.ts`) prunes application rows,
+  not backup files, so off-host rotation remains a deployment responsibility.
+- Automated verification:
+  - the CI `build` job runs `node scripts/restore-verify.mjs` against a seeded PostgreSQL service
+    on every push/PR, so a broken backup/restore path fails the build;
+  - `.github/workflows/backup-verify.yml` runs the same restore drill plus a three-dump
+    retention-rotation smoke nightly (02:00 UTC) and on demand.
+- A backup is not considered good until a restore of it has passed. Both CI jobs use scratch
+  databases only; staging/production drills still need to be executed on the real host.
