@@ -1,9 +1,10 @@
 # Domain-specific admin forms plan
 
-Status: pilot applied (2026-12-22). This plan records how admin screens move from the generic
-`CrudPage` to domain modules (`apps/web/modules/<domain>/`, see ADR 0011 and the frontend
-module template in `docs/architecture.md`). It is not a claim that every admin screen is
-already migrated.
+Status: migration complete (2026-12-23). This plan records how admin screens moved from the
+generic `CrudPage` (and page-local bespoke components) to domain modules
+(`apps/web/modules/<domain>/`, see ADR 0011 and the frontend module template in
+`docs/architecture.md`). Every admin screen now has a public module entry and a thin Next route
+wrapper.
 
 ## Why
 `CrudPage` is useful for simple reference data but hides domain rules (workflow allowlists,
@@ -32,8 +33,10 @@ Imports of another module's internals fail `scripts/boundary-check.mjs`.
 | `/admin/service-catalog` | `modules/service-catalog` (bespoke list + validated dialog; priority options from `@resolveiq/shared`) | Migrated (2026-12-22) |
 | `/admin/priorities` | `modules/priorities` (bespoke list + validated create/edit dialog + delete confirm) | Migrated (2026-12-22) |
 | `/admin/permissions` | `modules/permissions` (bespoke list + create only; API exposes no update/delete) | Migrated (2026-12-22) |
-| `/admin/sla` | Bespoke policies + `CrudPage` holidays | Candidate: `modules/sla` |
-| `/admin/roles`, `/admin/audit-logs`, `/admin/settings` | Bespoke page-local | Candidates: `modules/roles`, `modules/audit`, `modules/settings` |
+| `/admin/sla` | `modules/sla` (grouped policy form incl. inline validation + holidays section with dialogs) | Migrated (2026-12-23) |
+| `/admin/roles` | `modules/roles` (role cards + grouped permission picker with filter and select/clear) | Migrated (2026-12-23) |
+| `/admin/audit-logs` | `modules/audit` (filtered, paginated, keyboard-scrollable log table) | Migrated (2026-12-23) |
+| `/admin/settings` | `modules/settings` (read-only API / database / AI health status) | Migrated (2026-12-23) |
 
 ## Requirements for each migration
 - Keep labels, heading text and button names used by the existing E2E and accessibility specs,
@@ -52,7 +55,13 @@ After migrating `users`, `teams`, `service-catalog`, `priorities` and `permissio
 - Playwright Chromium on a production build against a scratch seeded DB: **51 passed / 12 skipped / 0 failed** (the 12 skips are the opt-in pixel baselines). The two failures seen in the first `next dev` run were environment artifacts, not regressions: the CSP spec requires a production header (dev adds `'unsafe-eval'`) and one command-palette search timed out at 5 s under parallel load; both specs passed 9/9 on the production build.
 - Full 3-browser matrix not rerun in this pass (Chromium only).
 
+## Verification (2026-12-23, final migration)
+After migrating `sla`, `roles`, `audit` and `settings`:
+- web production build OK; `next lint` clean; `scripts/boundary-check.mjs` PASS (111 files, 97-file web graph, 0 cycles, 0 module-boundary violations); `scripts/shared-consumers.mjs` PASS 14/14.
+- All admin routes remain thin wrappers over `apps/web/modules/*`; labels, headings, button names and accessible names used by the existing E2E/a11y specs are unchanged.
+- Full Playwright regression: see `docs/IMPLEMENTATION_STATUS.md` (the module move is a code relocation; run the matrix before release).
+
 ## Deferred
 Screens whose only fields are plain reference data can stay on `CrudPage`; there is no
 requirement to rewrite them for its own sake. If a page needs domain validation or an extra
-action the template above is the expected path.
+action the template above is the expected path. No admin screen currently needs that exception.

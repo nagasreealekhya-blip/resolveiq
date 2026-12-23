@@ -133,7 +133,7 @@ apps/api/src/<domain>/
 
 Ownership: the module owner is the team that owns its service. Cross-domain reads go through an exported service (never a controller or another module's Prisma access), and shared infrastructure is provided by the global `CommonModule`. Tests that need a controller's permission metadata stay in a small controller spec; everything behavioural lives in the service spec.
 
-## Frontend module template (applied to pilot screens)
+## Frontend module template (applied to all admin screens)
 
 Feature UI lives under `apps/web/modules/<domain>/`; Next.js route files in `apps/web/app/` stay
 thin wrappers so routing and domain implementation do not mix.
@@ -161,5 +161,5 @@ workspace apps. `scripts/shared-consumers.mjs` fails CI if any export has fewer 
 consumers; the API and web app both import the workflow vocabulary so admin options and server
 validation cannot drift apart.
 
-Pilots and migration order: `docs/plans/ADMIN_FORMS.md` (categories and workflows migrated
-2026-12-22; remaining admin screens listed there). Decision record: `docs/adr/0011-frontend-modules.md`.
+Migration record: `docs/plans/ADMIN_FORMS.md` (all admin screens migrated to modules by
+2026-12-23). Decision record: `docs/adr/0011-frontend-modules.md`.
