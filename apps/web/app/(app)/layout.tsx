@@ -19,6 +19,7 @@ export default function AppLayout({children}:any){
   if(loading) return <div className="min-h-screen flex items-center justify-center"><Spinner/></div>;
   if(!user) return null;
   return <div className="flex min-h-screen">
+    <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[100] focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:text-slate-900 focus:shadow dark:focus:bg-slate-900 dark:focus:text-slate-100">Skip to main content</a>
     <div className="hidden md:block sticky top-0 h-screen"><Sidebar user={user}/></div>
     {navOpen && <div className="fixed inset-0 z-50 md:hidden">
       <div className="absolute inset-0 bg-black/50" onClick={()=>setNavOpen(false)} aria-hidden="true"/>
@@ -34,7 +35,7 @@ export default function AppLayout({children}:any){
         <CommandPalette user={user} />
         <span className="ml-auto text-xs text-slate-600 dark:text-slate-400 hidden sm:block">{path}</span>
       </header>
-      <main className="p-4 md:p-6">{children}</main>
+      <main id="main" tabIndex={-1} className="p-4 md:p-6 outline-none">{children}</main>
     </div>
   </div>;
 }

@@ -106,6 +106,17 @@ test("a11y: employee pages", async ({ page }) => {
   await scanPaths(page, ["/my-incidents", "/dashboard"]);
 });
 
+test("a11y: skip link is the first tab stop and moves focus to main", async ({ page }) => {
+  await login(page, "admin");
+  await page.goto("/incidents");
+  await page.waitForLoadState("networkidle");
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to main content" });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#main")).toBeFocused();
+});
+
 test("a11y: incident and KB detail pages", async ({ page }) => {
   test.setTimeout(180_000);
   await login(page, "admin");

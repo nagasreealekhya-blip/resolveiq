@@ -82,7 +82,7 @@ code. External reviews are recorded as pending until actually completed.
 | D9 | Analytics optimized on 100k rows | VERIFIED | `docs/performance/benchmark.md` | 2026-12-18 |
 | D10 | 100-user load, 0 errors | VERIFIED | Load ladder (single host) | 2026-12-18 |
 | D11 | 200/500 users | NOT TESTED | - | - |
-| D12 | 30-minute soak / memory leak | NOT TESTED | - | - |
+| D12 | 30-minute soak / memory leak | PARTIALLY VERIFIED | 7-minute soak smoke (2026-12-23): 46 runs x 100 mixed requests = 4,600 requests, 0 errors, worst p95 788 ms, RSS 157.7 -> 123.9 MB (peak 157.7) - no upward trend in the window. The full 30-minute soak and a multi-instance soak remain pending | 2026-12-23 |
 | D13 | p95 <= 500 ms target | NOT MET | Measured ~2.3 s at 100 users | 2026-12-18 |
 
 ## Security
