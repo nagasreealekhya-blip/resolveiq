@@ -93,7 +93,7 @@ NOT TESTED / BLOCKED BY EXTERNAL RESOURCE. **No target below is claimed as met.*
 |---|---|---|---|
 | Runtime contract per OpenAPI path | 100% | New contract script | VERIFIED (138/138 auth, 60/60 GETs 0 skips with temp fixtures, request schemas on 56 DTOs, 68/68 request validations, 94/94 negative validation rejections -> 400, write-path sweep 85/85 documented mutating operations executed with success responses, 161/161 response validations, PASS 2026-12-22) |
 | Response schema validation | 100% | Contract script | VERIFIED (148/148 operations declare success schemas; 70/70 live responses validated) |
-| Auth/authz contract | 100% | Permission matrix | PARTIALLY VERIFIED (GETs + 138/138 unauthenticated 401) |
+| Auth/authz contract | 100% | Permission matrix | VERIFIED (live scratch DB 2026-12-23: all 138 protected operations reject unauthenticated calls with 401 in `api-contract.mjs`; `permission-matrix.mjs` covers 55 authenticated GET routes + 29 safe mutation probes across 4 roles with 722 checks / 0 failures; timeline IDOR probe covered by security checks + unit tests) |
 | Backward-compatibility check | automated | Schema diff | VERIFIED (`api-compat.mjs` gate + 15 tests; pre-commit 388 compatible / 0 breaking) |
 | Deprecation policy + test | documented + tested | Review + test | VERIFIED (policy documented; compat tests cover deprecation) |
 | Web consumer paths documented | 0 undocumented | `web-contract.mjs` | VERIFIED |

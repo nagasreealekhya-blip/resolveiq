@@ -35,7 +35,7 @@ code. External reviews are recorded as pending until actually completed.
 | T9 | Manual NVDA / WCAG 2.2 AA audit | NOT TESTED | - | - |
 | T10 | Independent accessibility retest | BLOCKED BY EXTERNAL RESOURCE | Needs an auditor | - |
 | T11 | Security regression checks | VERIFIED | `security-checks.mjs` 22/22; `smoke.mjs` PASS against scratch API | 2026-12-22 |
-| T12 | Permission matrix (32 GETs x 4 roles) | VERIFIED | `permission-matrix.mjs` PASS | 2026-12-20 |
+| T12 | Permission matrix (55 authenticated GET routes + 29 mutation probes x 4 roles) | VERIFIED | `permission-matrix.mjs` PASS on scratch `resolveiq_permmatrix`: 722 checks / 0 failures (authorized mutation probes -> 400 via unknown field, denied -> 403, no 5xx, 4 unauth mutations -> 401; timeline IDOR dynamic probe skipped on fresh seed, covered by security-checks + incident-access specs) | 2026-12-23 |
 | T13 | Version-conflict probe | VERIFIED | stale replay -> 409, row unchanged | 2026-12-20 |
 | T14 | Idempotency probe | VERIFIED | replay same id, different payload 409 | 2026-12-20 |
 | T15 | Web consumer contract (paths) | VERIFIED | 74 paths used, 104 documented, 0 undocumented | 2026-12-21 |

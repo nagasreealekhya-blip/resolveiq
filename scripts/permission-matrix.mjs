@@ -13,6 +13,7 @@ const ROLES = {
 const ALLOW = "allow"; // must be authenticated and not forbidden (business 4xx is fine)
 const DENY = "deny"; // must be 401/403
 const STATUS = (n) => n; // exact HTTP status
+const PROBE_ID = "00000000-0000-0000-0000-000000000000";
 
 // GET probes only, so the matrix has no side effects.
 const ENDPOINTS = [
@@ -52,6 +53,31 @@ const ENDPOINTS = [
   { path: "/service-scorecards", admin: ALLOW, manager: ALLOW, agent: DENY, employee: DENY },
   { path: "/workflows", admin: ALLOW, manager: ALLOW, agent: DENY, employee: DENY },
   { path: "/workflows/runs", admin: ALLOW, manager: ALLOW, agent: DENY, employee: DENY },
+  // Item-level read routes with a non-existent id: authorization still decides
+  // before lookup, so authorized roles get a business 4xx and denied roles get 403.
+  { path: `/users/${PROBE_ID}`, admin: ALLOW, manager: ALLOW, agent: DENY, employee: DENY },
+  { path: `/teams/${PROBE_ID}/workload`, admin: ALLOW, manager: ALLOW, agent: DENY, employee: DENY },
+  { path: `/workflows/${PROBE_ID}`, admin: ALLOW, manager: ALLOW, agent: DENY, employee: DENY },
+  { path: `/incidents/${PROBE_ID}`, admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  { path: `/incidents/${PROBE_ID}/history`, admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  { path: `/incidents/${PROBE_ID}/timeline`, admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  { path: `/incidents/${PROBE_ID}/attachments/${PROBE_ID}/download`, admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  { path: `/problems/${PROBE_ID}`, admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: DENY },
+  { path: `/changes/${PROBE_ID}`, admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: DENY },
+  { path: `/assets/${PROBE_ID}`, admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: DENY },
+  { path: `/risks/${PROBE_ID}`, admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: DENY },
+  { path: `/service-requests/${PROBE_ID}`, admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  { path: `/knowledge-base/${PROBE_ID}`, admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  { path: `/service-catalog/${PROBE_ID}`, admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  { path: "/knowledge-base/search/fulltext?q=login", admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  // SLA breaches/compliance are analytics/sla-read only, unlike policy/holiday reads.
+  { path: "/sla/breaches", admin: ALLOW, manager: ALLOW, agent: DENY, employee: DENY },
+  { path: "/sla/compliance", admin: ALLOW, manager: ALLOW, agent: DENY, employee: DENY },
+  { path: "/ai/risk", admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  { path: "/ai/health", admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  { path: "/auth/mfa/status", admin: STATUS(200), manager: STATUS(200), agent: STATUS(200), employee: STATUS(200) },
+  { path: "/notifications/unread-count", admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
+  { path: "/notifications/preferences", admin: ALLOW, manager: ALLOW, agent: ALLOW, employee: ALLOW },
 ];
 
 let failures = 0;
@@ -91,6 +117,43 @@ for (const path of ["/users", "/incidents", "/audit-logs", "/workflows", "/ai/ev
   check(`unauth ${path} -> 401`, r.status === 401, String(r.status));
 }
 
+// Safe mutation authorization probes: every request carries an unknown body
+// field so DTO whitelisting rejects it with 400 after the permission guard has
+// run (denied roles get 403 before validation). ALLOWED_MUTATION = exact 400,
+// proving the caller passed authorization without touching business state.
+const ALLOWED_MUTATION = STATUS(400);
+const MUTATIONS = [
+  { method: "POST", path: "/incidents", admin: ALLOWED_MUTATION, manager: DENY, agent: DENY, employee: ALLOWED_MUTATION },
+  { method: "PATCH", path: `/incidents/${PROBE_ID}`, admin: ALLOWED_MUTATION, manager: ALLOWED_MUTATION, agent: ALLOWED_MUTATION, employee: DENY },
+  { method: "POST", path: `/incidents/${PROBE_ID}/comments`, admin: ALLOWED_MUTATION, manager: ALLOWED_MUTATION, agent: ALLOWED_MUTATION, employee: ALLOWED_MUTATION },
+  { method: "POST", path: "/categories", admin: ALLOWED_MUTATION, manager: DENY, agent: DENY, employee: DENY },
+  { method: "PATCH", path: `/categories/${PROBE_ID}`, admin: ALLOWED_MUTATION, manager: DENY, agent: DENY, employee: DENY },
+  { method: "POST", path: "/priorities", admin: ALLOWED_MUTATION, manager: DENY, agent: DENY, employee: DENY },
+  { method: "POST", path: "/users", admin: ALLOWED_MUTATION, manager: DENY, agent: DENY, employee: DENY },
+  { method: "PATCH", path: `/users/${PROBE_ID}`, admin: ALLOWED_MUTATION, manager: DENY, agent: DENY, employee: DENY },
+  { method: "PATCH", path: `/roles/${PROBE_ID}/permissions`, admin: ALLOWED_MUTATION, manager: DENY, agent: DENY, employee: DENY },
+  { method: "POST", path: "/permissions", admin: ALLOWED_MUTATION, manager: DENY, agent: DENY, employee: DENY },
+  { method: "POST", path: "/teams", admin: ALLOWED_MUTATION, manager: DENY, agent: DENY, employee: DENY },
+  { method: "POST", path: `/teams/${PROBE_ID}/members`, admin: ALLOWED_MUTATION, manager: DENY, agent: DENY, employee: DENY },
+  { method: "POST", path: "/workflows", admin: ALLOWED_MUTATION, manager: DENY, agent: DENY, employee: DENY },
+  { method: "POST", path: "/sla/policies", admin: ALLOWED_MUTATION, manager: DENY, agent: DENY, employee: DENY },
+  { method: "PATCH", path: `/sla/holidays/${PROBE_ID}`, admin: ALLOWED_MUTATION, manager: DENY, agent: DENY, employee: DENY },
+  { method: "POST", path: "/service-requests", admin: ALLOWED_MUTATION, manager: DENY, agent: DENY, employee: ALLOWED_MUTATION },
+  { method: "POST", path: `/service-requests/${PROBE_ID}/approve`, admin: ALLOWED_MUTATION, manager: ALLOWED_MUTATION, agent: DENY, employee: DENY },
+  { method: "POST", path: "/problems", admin: ALLOWED_MUTATION, manager: ALLOWED_MUTATION, agent: DENY, employee: DENY },
+  { method: "PATCH", path: `/changes/${PROBE_ID}`, admin: ALLOWED_MUTATION, manager: ALLOWED_MUTATION, agent: DENY, employee: DENY },
+  { method: "POST", path: `/changes/${PROBE_ID}/approve`, admin: ALLOWED_MUTATION, manager: ALLOWED_MUTATION, agent: DENY, employee: DENY },
+  { method: "POST", path: "/knowledge-base", admin: ALLOWED_MUTATION, manager: ALLOWED_MUTATION, agent: ALLOWED_MUTATION, employee: DENY },
+  { method: "POST", path: "/knowledge-base/categories", admin: ALLOWED_MUTATION, manager: ALLOWED_MUTATION, agent: ALLOWED_MUTATION, employee: DENY },
+  { method: "PATCH", path: `/knowledge-base/${PROBE_ID}`, admin: ALLOWED_MUTATION, manager: ALLOWED_MUTATION, agent: ALLOWED_MUTATION, employee: DENY },
+  { method: "POST", path: "/service-catalog", admin: ALLOWED_MUTATION, manager: ALLOWED_MUTATION, agent: DENY, employee: DENY },
+  { method: "POST", path: "/assets", admin: ALLOWED_MUTATION, manager: ALLOWED_MUTATION, agent: DENY, employee: DENY },
+  { method: "POST", path: "/risks", admin: ALLOWED_MUTATION, manager: ALLOWED_MUTATION, agent: DENY, employee: DENY },
+  { method: "POST", path: "/service-scorecards/snapshot", admin: ALLOWED_MUTATION, manager: ALLOWED_MUTATION, agent: DENY, employee: DENY },
+  { method: "PATCH", path: `/ai/predictions/${PROBE_ID}/feedback`, admin: ALLOWED_MUTATION, manager: ALLOWED_MUTATION, agent: ALLOWED_MUTATION, employee: ALLOWED_MUTATION },
+  { method: "PATCH", path: "/notifications/preferences", admin: ALLOWED_MUTATION, manager: ALLOWED_MUTATION, agent: ALLOWED_MUTATION, employee: ALLOWED_MUTATION },
+];
+
 const header = ["endpoint".padEnd(22), ...Object.keys(ROLES).map((r) => r.padStart(9))].join(" ");
 console.log("\n" + header);
 for (const e of ENDPOINTS) {
@@ -108,6 +171,34 @@ for (const e of ENDPOINTS) {
     else if (typeof want === "number") check(`${role} ${e.path} -> ${want}`, s === want, String(s));
   }
   console.log([e.path.padEnd(22), ...cells].join(" "));
+}
+
+// --- Mutation authorization matrix (safe invalid-body probes; no side effects) ---
+console.log("\nMutation probes (invalid body -> expected 400 when authorized, 403 when denied):");
+console.log(header);
+for (const e of MUTATIONS) {
+  const cells = [];
+  for (const role of Object.keys(ROLES)) {
+    const r = await raw(e.method, e.path, { cookie: cookies[role], body: { __probe__: "invalid" } });
+    const s = r.status;
+    const want = e[role];
+    cells.push(String(s).padStart(9));
+    check(`${role} ${e.method} ${e.path} no server error`, s < 500, String(s));
+    if (want === ALLOWED_MUTATION) check(`${role} ${e.method} ${e.path} authorized (400)`, s === 400, String(s));
+    else if (want === DENY) check(`${role} ${e.method} ${e.path} denied`, s === 401 || s === 403, String(s));
+  }
+  console.log([`${e.method} ${e.path}`.padEnd(22), ...cells].join(" "));
+}
+
+// Unauthenticated mutations must always 401.
+for (const m of [
+  ["POST", "/incidents"],
+  ["PATCH", `/users/${PROBE_ID}`],
+  ["POST", "/workflows"],
+  ["POST", "/service-requests"],
+]) {
+  const r = await raw(m[0], m[1], { body: { __probe__: "invalid" } });
+  check(`unauth ${m[0]} ${m[1]} -> 401`, r.status === 401, String(r.status));
 }
 
 // --- Dynamic IDOR probe: the timeline route must apply the same visibility rule as the detail route ---

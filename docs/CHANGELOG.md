@@ -18,6 +18,9 @@ live in [`RELEASE_NOTES.md`](RELEASE_NOTES.md); this file is the concise version
     historical reports;
   - frontend domain modules for every admin screen (`apps/web/modules/*`) with boundary/cycle checks;
   - ADRs 0012-0017, backup/restore and SLO runbooks, SBOM and provenance/edge/SLO static gates.
+- **Authorization matrix**: `scripts/permission-matrix.mjs` now covers 55 authenticated GET routes and
+  29 safe mutation probes (unknown-field body -> 400 when authorized, 403 when denied) across four roles,
+  plus unauthenticated mutation 401 checks.
 - **Audit coverage**: sensitive mutations across users/roles/permissions/teams, incidents,
   categories/priorities, workflows, service requests, SLA policies/holidays, knowledge base,
   problems/changes, AI feedback, analytics snapshots and auth recovery/profile now emit audit events;

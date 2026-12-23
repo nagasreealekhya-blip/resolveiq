@@ -22,7 +22,7 @@ No finding is marked resolved without a re-check.
 - The authenticated SPA surface is covered by the authorization matrix and the E2E suite instead; ZAP's crawler cannot log in.
 
 ### 3. Manual authorization testing
-- `scripts/permission-matrix.mjs` against the live API: **PERMISSION MATRIX PASS** (endpoints × SUPER_ADMIN/MANAGER/AGENT/EMPLOYEE, including no-500 invariants).
+- `scripts/permission-matrix.mjs` against the live API on a scratch seeded database: **PERMISSION MATRIX PASS (722 checks, 0 failures)** - 55 authenticated GET routes and 29 safe mutation probes across SUPER_ADMIN/MANAGER/AGENT/EMPLOYEE, including no-500 invariants. Mutation probes send an unknown body field: an authorized role reaches DTO validation (400) while a denied role is stopped by the permission guard (403), so no business state changes. Four unauthenticated mutation probes return 401. The dynamic cross-user timeline IDOR probe is skipped on a fresh seed (no incident outside the employee's scope); IDOR is exercised by `security-checks.mjs` and `incident-access.spec.ts`.
 - Cross-team and IDOR rules are additionally pinned by `incident-access.spec.ts` and the analytics visibility tests; role administration by `roles.service.spec.ts`.
 
 ### 4. MFA and refresh-token lifecycle
