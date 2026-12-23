@@ -68,7 +68,9 @@ test("keyboard only: sign in, navigate to incidents and search", async ({ page, 
   await page.keyboard.type("printer");
   // Scope to the palette listbox: page filters behind the dialog also contain option roles.
   const firstResult = page.getByRole("listbox", { name: "Search results" }).getByRole("option").first();
-  await expect(firstResult).toBeVisible();
+  // This waits on a debounce plus an API round-trip, not just rendering: the default 5 s expect
+  // timeout flaked once in 3 full parallel runs (measured 2026-12-22), so allow the network slack.
+  await expect(firstResult).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/incidents\/.+/);
 });
