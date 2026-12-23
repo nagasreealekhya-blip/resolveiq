@@ -1,6 +1,6 @@
 import { heuristicClassify } from "./ai.service";
 import { EVAL_DATASET, EvalCase } from "./ai-eval.dataset";
-import { evaluatePredictions, splitDataset } from "./ai-eval";
+import { evaluatePredictions, splitDataset, splitDatasetThreeWay, dedupeDataset, calibrationReport, normalizeCaseText } from "./ai-eval";
 
 /**
  * Measured AI quality instead of unverified claims.
@@ -20,7 +20,7 @@ export const SEVERE_RECALL_FLOOR = 0.6;
 
 const predict = (text: string) => {
   const r = heuristicClassify(text);
-  return { category: r.category, priority: r.priority };
+  return { category: r.category, priority: r.priority, confidence: r.confidence };
 };
 
 describe("AI evaluation on the labeled dataset", () => {
@@ -46,6 +46,18 @@ describe("AI evaluation on the labeled dataset", () => {
     expect(m.priority.accuracy).toBeGreaterThanOrEqual(PRIORITY_FLOOR);
     expect(m.priorityWithinOneLevel).toBeGreaterThanOrEqual(PRIORITY_WITHIN_ONE_FLOOR);
     expect(m.severeRecall).toBeGreaterThanOrEqual(SEVERE_RECALL_FLOOR);
+  });
+  it("reports calibration for every case and a finite ECE", () => {
+    const c = m.calibration;
+    console.log(`AI calibration (heuristic category confidence): ECE ${(c.ece * 100).toFixed(1)}% over ${c.n} cases`);
+    expect(c.n).toBe(EVAL_DATASET.length);
+    expect(c.ece).toBeGreaterThanOrEqual(0);
+    expect(c.ece).toBeLessThanOrEqual(1);
+    expect(c.buckets.reduce((s, b) => s + b.n, 0)).toBe(c.n);
+    for (const b of c.buckets.filter(b => b.n > 0)) {
+      expect(b.avgConfidence).toBeGreaterThanOrEqual(b.lower);
+      expect(b.avgConfidence).toBeLessThanOrEqual(b.upper);
+    }
   });
 });
 
@@ -86,6 +98,36 @@ describe("evaluation engine metric math", () => {
     expect(r.bySubcategory.Outlook).toEqual({ n: 2, categoryAccuracy: 1 });
     expect(r.bySubcategory.Mobile).toEqual({ n: 1, categoryAccuracy: 0 });
   });
+  it("has no calibration samples when the predictor reports no confidence", () => {
+    const r = evaluatePredictions(cases, () => ({ category: "Network", priority: "HIGH" }));
+    expect(r.calibration).toEqual({ n: 0, ece: 0, buckets: [] });
+  });
+});
+
+describe("calibration report", () => {
+  it("computes bucket accuracy, average confidence and ECE exactly", () => {
+    // Two at 0.9: one right, one wrong -> bucket [0.9,1): avg 0.9, accuracy 0.5, |gap| 0.4.
+    const c = calibrationReport([{ confidence: 0.9, correct: true }, { confidence: 0.9, correct: false }]);
+    expect(c.n).toBe(2);
+    expect(c.ece).toBe(0.4);
+    const b = c.buckets[9];
+    expect(b.n).toBe(2);
+    expect(b.avgConfidence).toBe(0.9);
+    expect(b.accuracy).toBe(0.5);
+  });
+  it("weights buckets by support and keeps confidence 1 in the top bucket", () => {
+    // Bucket [0.1,0.2): 1 wrong (gap 0.15) weight 1/3 -> 0.05; bucket [1,1]: 2 right (gap 0) weight 2/3.
+    const c = calibrationReport([{ confidence: 0.15, correct: false }, { confidence: 1, correct: true }, { confidence: 1, correct: true }]);
+    expect(c.buckets[1].n).toBe(1);
+    expect(c.buckets[9].n).toBe(2);
+    expect(c.ece).toBe(0.05);
+  });
+  it("clamps out-of-range confidence and handles an empty input", () => {
+    expect(calibrationReport([])).toEqual({ n: 0, ece: 0, buckets: [] });
+    const c = calibrationReport([{ confidence: -5, correct: false }, { confidence: 42, correct: true }]);
+    expect(c.buckets[0].n).toBe(1);
+    expect(c.buckets[9].n).toBe(1);
+  });
 });
 
 describe("held-out dev/test split", () => {
@@ -113,5 +155,53 @@ describe("held-out dev/test split", () => {
     const { dev, test } = splitDataset(EVAL_DATASET, 5);
     expect(test.length).toBeGreaterThan(0);
     expect(dev.length).toBeGreaterThan(0);
+  });
+});
+
+describe("three-way train/validation/test split", () => {
+  it("is deterministic, disjoint and complete", () => {
+    const a = splitDatasetThreeWay(EVAL_DATASET);
+    const b = splitDatasetThreeWay([...EVAL_DATASET].reverse());
+    for (const k of ["train", "val", "test"] as const) expect(a[k].map(c => c.text).sort()).toEqual(b[k].map(c => c.text).sort());
+    expect(a.train.length + a.val.length + a.test.length).toBe(EVAL_DATASET.length);
+    const texts = new Set([...a.train, ...a.val, ...a.test].map(c => c.text));
+    expect(texts.size).toBe(EVAL_DATASET.length);
+  });
+  it("keeps test as the largest held-out band and every band non-empty", () => {
+    const { train, val, test } = splitDatasetThreeWay(EVAL_DATASET, 0.4, 0.25);
+    expect(test.length).toBeGreaterThan(val.length);
+    expect(train.length).toBeGreaterThan(test.length);
+    for (const band of [train, val, test]) expect(band.length).toBeGreaterThan(0);
+  });
+});
+
+describe("duplicate control for the evaluation set", () => {
+  const base: EvalCase[] = [
+    { text: "VPN keeps dropping!", category: "Network", priority: "HIGH" },
+    { text: "vpn   keeps dropping", category: "Network", priority: "HIGH" },
+    { text: "Printer offline", category: "Hardware", priority: "MEDIUM" },
+  ];
+  it("normalizes case and punctuation", () => {
+    expect(normalizeCaseText("VPN keeps dropping!")).toBe(normalizeCaseText("vpn   keeps dropping"));
+    expect(normalizeCaseText("Printer offline")).not.toBe(normalizeCaseText("VPN keeps dropping!"));
+  });
+  it("drops duplicates and keeps the first case", () => {
+    const r = dedupeDataset(base);
+    expect(r.removed).toBe(1);
+    expect(r.dataset).toHaveLength(2);
+    expect(r.dataset[0].text).toBe("VPN keeps dropping!");
+    expect(r.conflicting).toEqual([]);
+  });
+  it("flags duplicates whose labels disagree instead of silently picking one", () => {
+    const r = dedupeDataset([...base, { text: "printer OFFLINE", category: "Network", priority: "LOW" }]);
+    expect(r.removed).toBe(2);
+    expect(r.dataset).toHaveLength(2);
+    expect(r.conflicting).toHaveLength(1);
+    expect(r.conflicting[0].text).toBe("printer OFFLINE");
+  });
+  it("the shipped dataset has no normalized duplicates", () => {
+    const r = dedupeDataset(EVAL_DATASET);
+    expect(r.removed).toBe(0);
+    expect(r.conflicting).toEqual([]);
   });
 });

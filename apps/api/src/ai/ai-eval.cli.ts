@@ -12,7 +12,7 @@ import { createHash } from "crypto";
 import { mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
 import { EVAL_DATASET } from "./ai-eval.dataset";
-import { evaluatePredictions, EvalReport, Prediction, splitDataset } from "./ai-eval";
+import { evaluatePredictions, EvalReport, Prediction, splitDataset, splitDatasetThreeWay, dedupeDataset } from "./ai-eval";
 import { crossValidate, predictCentroid, predictNaiveBayes, trainCentroid, trainNaiveBayes } from "./ai-learned";
 import { classifyPrompt, heuristicClassify, ollamaChat, parseClassification } from "./ai.service";
 
@@ -20,7 +20,7 @@ const ROOT = join(__dirname, "..", "..", "..", "..");
 const OUT_DIR = join(ROOT, "docs", "performance");
 const heuristicPredict = (text: string): Prediction => {
   const r = heuristicClassify(text);
-  return { category: r.category, priority: r.priority };
+  return { category: r.category, priority: r.priority, confidence: r.confidence };
 };
 const pct = (x: number) => (x * 100).toFixed(1) + "%";
 const cell = (x: number) => (x ? pct(x) : "·");
@@ -68,9 +68,13 @@ async function providerComparison(sampleSize: number) {
 
 async function main() {
   const heuristic = evaluatePredictions(EVAL_DATASET, heuristicPredict);
+  // Duplicate control: normalize text before splitting so near-identical reports cannot
+  // leak across train/test. Conflicting labels are surfaced, not silently resolved.
+  const dedupe = dedupeDataset(EVAL_DATASET);
   // Held-out methodology: the split is deterministic and hash-keyed, so tuning on
   // dev and quoting test is honest across runs and dataset growth.
   const { dev, test } = splitDataset(EVAL_DATASET);
+  const threeWay = splitDatasetThreeWay(EVAL_DATASET);
   const devReport = evaluatePredictions(dev, heuristicPredict);
   const testReport = evaluatePredictions(test, heuristicPredict);
   // Learned experiment under the same protocol: compare model families by 5-fold
@@ -111,6 +115,8 @@ async function main() {
     "",
     "## Dataset",
     `- ${EVAL_DATASET.length} labeled help-desk reports, 6 categories, SHA-256 (texts+labels) \`${datasetHash}\``,
+    `- Duplicate control (normalized text): ${dedupe.removed} duplicates removed, ${dedupe.conflicting.length} label-conflicting duplicates flagged.`,
+    `- Three-way split (hash-banded): train ${threeWay.train.length} / validation ${threeWay.val.length} / test ${threeWay.test.length}.`,
     `- Subcategory is an evaluation grouping only — it is not a model output.`,
     `- Provider: \`${model}\` via \`OLLAMA_URL\`; timeout \`AI_TIMEOUT_MS\` (default 5s when unset in the app, 30s otherwise).`,
     "",
@@ -139,6 +145,13 @@ async function main() {
     `| Priority accuracy (exact) | ${pct(devReport.priority.accuracy)} | ${pct(testReport.priority.accuracy)} |`,
     `| Priority within one level | ${pct(devReport.priorityWithinOneLevel)} | ${pct(testReport.priorityWithinOneLevel)} |`,
     `| Severe recall | ${pct(devReport.severeRecall)} | ${pct(testReport.severeRecall)} |`,
+    "",
+    "### Calibration (category confidence)",
+    `The heuristic reports its own confidence; a useful classifier is also honest about it. ECE (expected calibration error) = ${pct(heuristic.calibration.ece)} over ${heuristic.calibration.n} cases (0 is perfect).`,
+    "",
+    "| Confidence bucket | Cases | Avg confidence | Accuracy | Gap |",
+    "|---|---|---|---|---|",
+    ...heuristic.calibration.buckets.filter(b => b.n > 0).map(b => `| ${b.lower.toFixed(1)}-${b.upper.toFixed(1)} | ${b.n} | ${pct(b.avgConfidence)} | ${pct(b.accuracy)} | ${pct(Math.abs(b.accuracy - b.avgConfidence))} |`),
     "",
     "### Learned classifier experiment (same split, model selection by cross-validation)",
     `Two model families (multinomial Naive Bayes and TF-IDF nearest centroid) over word unigrams+bigrams, compared by 5-fold cross-validation **inside dev only** (${dev.length} cases), then the best-CV candidate is quoted once on the untouched test half (${test.length} cases).`,
@@ -203,7 +216,7 @@ async function main() {
 
   mkdirSync(OUT_DIR, { recursive: true });
   writeFileSync(join(OUT_DIR, "ai-eval-report.md"), md);
-  writeFileSync(join(OUT_DIR, "ai-eval-results.json"), JSON.stringify({ datasetHash, n: EVAL_DATASET.length, heuristic, dev: devReport, test: testReport, learned: { candidates, best: best.name, bestCv: best.cv, test: bestTest, wins: learnedWins }, comparison }, null, 2) + "\n");
+  writeFileSync(join(OUT_DIR, "ai-eval-results.json"), JSON.stringify({ datasetHash, n: EVAL_DATASET.length, dedupe: { removed: dedupe.removed, conflicting: dedupe.conflicting.length }, threeWay: { train: threeWay.train.length, val: threeWay.val.length, test: threeWay.test.length }, heuristic, dev: devReport, test: testReport, learned: { candidates, best: best.name, bestCv: best.cv, test: bestTest, wins: learnedWins }, comparison }, null, 2) + "\n");
   console.log(`AI eval: ${EVAL_DATASET.length} cases · category ${pct(heuristic.category.accuracy)} · macroF1 ${pct(heuristic.category.macroF1)} · priority ${pct(heuristic.priority.accuracy)} · severe recall ${pct(heuristic.severeRecall)}`);
   console.log(`Held out: test n=${testReport.n} · category ${pct(testReport.category.accuracy)} · macroF1 ${pct(testReport.category.macroF1)} · priority ${pct(testReport.priority.accuracy)}`);
   console.log(`Report written to docs/performance/ai-eval-report.md`);
