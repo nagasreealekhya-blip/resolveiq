@@ -131,6 +131,39 @@ export function checkDeployProvenance(text) {
   return { errors, builds, attestations };
 }
 
+/**
+ * PgBouncer config for multi-instance deployments: transaction pooling only,
+ * explicit client/server ceilings, Prisma's startup parameters ignored, and a
+ * real auth method. See ops/pgbouncer/README.md for the reasoning.
+ */
+export function checkPgbouncer(text) {
+  const errors = [];
+  const section = name => {
+    const m = new RegExp(`^\\[${name}\\]`, "m").exec(text);
+    return m ? text.slice(m.index + m[0].length).split(/^\[/m)[0] : null;
+  };
+  const databases = section("databases");
+  const main = section("pgbouncer");
+  if (databases === null) errors.push("missing [databases] section");
+  if (main === null) return { errors: [...errors, "missing [pgbouncer] section"], poolMode: null, defaultPoolSize: null, maxClientConn: null };
+  const value = key => (new RegExp(`^\\s*${key}\\s*=\\s*(\\S+)`, "m").exec(main) || [])[1] ?? null;
+  const poolMode = value("pool_mode");
+  const defaultPoolSize = Number(value("default_pool_size"));
+  const maxClientConn = Number(value("max_client_conn"));
+  const authType = value("auth_type");
+  if (poolMode !== "transaction") errors.push(`pool_mode must be transaction (got ${poolMode ?? "none"})`);
+  if (!value("default_pool_size")) errors.push("missing default_pool_size");
+  else if (!(defaultPoolSize > 0 && defaultPoolSize <= 25)) errors.push(`default_pool_size must be 1-25 (got ${defaultPoolSize})`);
+  if (!value("max_client_conn")) errors.push("missing max_client_conn");
+  if (!value("listen_port")) errors.push("missing listen_port");
+  if (!value("reserve_pool_size")) errors.push("missing reserve_pool_size");
+  if (!authType) errors.push("missing auth_type");
+  else if (/^(trust|plain)$/i.test(authType)) errors.push(`auth_type ${authType} is insecure`);
+  const ignored = value("ignore_startup_parameters") || "";
+  if (!ignored.includes("extra_float_digits")) errors.push("ignore_startup_parameters must include extra_float_digits (Prisma sends it)");
+  return { errors, poolMode, defaultPoolSize: Number.isFinite(defaultPoolSize) ? defaultPoolSize : null, maxClientConn: Number.isFinite(maxClientConn) ? maxClientConn : null };
+}
+
 export function checkAlertmanager(text) {
   const errors = [];
   if (!/^route:/m.test(text)) errors.push("missing route block");

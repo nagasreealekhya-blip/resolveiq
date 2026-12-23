@@ -34,6 +34,10 @@ jobs:
       BUDGET_P95_MS: "4000"
       BUDGET_P99_MS: "6000"
       MAX_ERROR_RATE: "0"
+      # Per-endpoint p95 ceilings (JSON). ~3x the 2026-12-23 dev-host measurement at 50
+      # concurrency (analytics 821, incidents 581, notifications 564, KB 488 ms) so a single
+      # endpoint regressing is caught even when the global p95 is still under budget.
+      BUDGET_ENDPOINT_MS: '{"analytics":2500,"incidents":1500,"notifications":1500,"knowledge-base":1500}'
       LOAD_CONCURRENCY: ${{ inputs.concurrency || '50' }}
       LOAD_REQUESTS: ${{ inputs.requests || '400' }}
     steps:

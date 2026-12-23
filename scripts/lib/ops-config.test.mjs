@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkAlertmanager, checkAlerts, checkDeployProvenance, checkEdge, checkSloRules } from "./ops-config.mjs";
+import { checkAlertmanager, checkAlerts, checkDeployProvenance, checkEdge, checkPgbouncer, checkSloRules } from "./ops-config.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = rel => readFileSync(path.join(root, rel), "utf8");
@@ -103,4 +103,23 @@ test("Kubernetes manifests carry edge rate-limit annotations and no plaintext se
   assert.match(auth, /limit-rps:\s*"5"/);
   const secretExample = read("ops/k8s/secret.example.yaml");
   assert.match(secretExample, /REPLACE_ME/);
+});
+
+test("PgBouncer config uses transaction pooling with explicit ceilings and Prisma startup params", () => {
+  const result = checkPgbouncer(read("ops/pgbouncer/pgbouncer.ini"));
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.poolMode, "transaction");
+  assert.equal(result.defaultPoolSize, 20);
+  assert.equal(result.maxClientConn, 500);
+});
+
+test("PgBouncer check rejects session pooling, insecure auth, oversized pool and missing sections", () => {
+  const bad = ["[pgbouncer]", "pool_mode = session", "auth_type = trust", "default_pool_size = 100", "max_client_conn = 10"].join("\n");
+  const result = checkPgbouncer(bad);
+  assert(result.errors.some(e => e.includes("missing [databases] section")));
+  assert(result.errors.some(e => e.includes("pool_mode must be transaction")));
+  assert(result.errors.some(e => e.includes("auth_type trust is insecure")));
+  assert(result.errors.some(e => e.includes("default_pool_size must be 1-25")));
+  assert(result.errors.some(e => e.includes("extra_float_digits")));
+  assert(result.errors.some(e => e.includes("missing reserve_pool_size")));
 });

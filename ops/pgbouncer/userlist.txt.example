@@ -1,0 +1,4 @@
+; Example PgBouncer auth file: "user" "SCRAM-SHA-256 verifier or md5 hash".
+; Generate the hash, never commit the real file:
+;   pgbouncer -c 'SHOW USERS;'   or use auth_query against PostgreSQL.
+"resolveiq" "<password-hash>"

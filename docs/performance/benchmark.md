@@ -142,6 +142,16 @@ seeded API and fails the workflow on a breach:
 | `BUDGET_P50_MS` | 1500 | ceiling on a single GitHub runner, well above the measured dev-host p50 |
 | `BUDGET_P95_MS` | 4000 | catches the analytics path degrading |
 | `BUDGET_P99_MS` | 6000 | tail-latency guard |
+| `BUDGET_ENDPOINT_MS` | see below | per-endpoint p95 ceilings so one slow path is not averaged away |
+
+Per-endpoint budgets (added 2026-12-23) are a JSON map read by the same script:
+`BUDGET_ENDPOINT_MS='{"analytics":2500,"incidents":1500,"notifications":1500,"knowledge-base":1500}'`
+(a plain number means p95; the object form also accepts `p50`/`p99`/`errorRate`, and a budget for an
+endpoint that produced no samples counts as a breach so a renamed path cannot silently escape the
+gate). The values are ~3× the measured dev-host p95 at 50 concurrency (analytics 821 ms, incidents
+581, notifications 564, KB 488; global p95 681 ms) - regression ceilings with headroom for runner
+noise, not targets. The parsing/percentile/gate logic lives in `scripts/lib/load-budget.mjs` with
+14 unit tests wired into CI.
 
 These are **regression ceilings for one runner, not capacity promises**; tune them from the
 committed ladder on the target hardware. Locally:
@@ -200,7 +210,9 @@ Sizing guidance: PostgreSQL has a fixed `max_connections` (**100** on this insta
 pool size must satisfy `instances * connection_limit + reserved < max_connections`. At the default
 25, **more than 3 API instances would exhaust it** (4 × 25 = 100): for multi-instance deployments set
 an explicit `?connection_limit=..&pool_timeout=..` on `DATABASE_URL` (e.g. 20 per instance at 4
-instances) or put PgBouncer in front. Redis *failover* remains unmeasured (needs a second host);
+instances) or put PgBouncer in front. A validated transaction-pooling config is in
+`ops/pgbouncer/` (`pgbouncer.ini` + README; statically checked by `scripts/ops-config-check.mjs`).
+Redis *failover* remains unmeasured (needs a second host);
 Redis outage/recovery is covered by `shared-state.spec.ts`.
 
 ## Overview cache single-flight (2026-12-23, measured)
@@ -226,3 +238,29 @@ Across the two after-runs the new metric shows 150 analytics lookups: **1 miss, 
 still marginally missed in the best run (520 ms) and clearly missed in the colder one, and this is
 a single-host mixed-load smoke, not a capacity claim. The gain is in the analytics path; the other
 three endpoints (~320-440 ms each) now dominate.
+
+## Concurrency ladder extension: 200 and 500 (2026-12-23, single API instance, this host)
+
+Same script/profile as the ladder above (`node scripts/load-test-auth.mjs <concurrency> 400`),
+run to find the saturation point rather than to claim capacity:
+
+| Concurrency | Requests | Errors | Throughput | p50 | p95 | p99 |
+|---|---|---|---|---|---|---|
+| 50  | 400 | 0 | ~190 rps | 319 ms | 681 ms | 822 ms |
+| 200 | 400 | 0 | 187.6 rps | 871 ms | 2009 ms | 2037 ms |
+| 500 | 400 | 0 | 185.8 rps | 1706 ms | 2030 ms | 2046 ms |
+
+Per-endpoint p95 at 200 / 500 concurrency: analytics 2037 / 1376 ms, incidents 997 / 1899 ms,
+KB 992 / 1896 ms, notifications 1292 / 2045 ms. Reading honestly: throughput saturates at
+~186 rps between 200 and 500 concurrent clients, and extra concurrency queues (p50 rises 2x)
+instead of erroring - **0 errors at every level**. The analytics cache keeps analytics from being
+the worst path at 500; the remaining endpoints are now bounded by the single instance's event
+loop/DB round-trips. These are single-host measurements, not capacity promises.
+
+## Soak smoke (2026-12-23, measured)
+
+`load-test-auth.mjs 25 100` in a loop for 7 minutes against one API process, sampling its working
+set after every run: **46 runs, 4,600 requests, 0 errors**, worst run p95 788 ms, RSS **157.7 MB**
+at the start, **157.7 MB** peak and **123.9 MB** at the end - no upward memory trend in the window.
+This is a smoke, not the register's 30-minute soak (D12): it is shorter and single-instance, so it
+can only rule out a fast leak, not a slow one.

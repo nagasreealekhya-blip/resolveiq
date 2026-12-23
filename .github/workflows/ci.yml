@@ -75,6 +75,7 @@ jobs:
           scripts/lib/backup.test.mjs
           scripts/lib/audit-coverage.test.mjs
           scripts/lib/slo-report.test.mjs
+          scripts/lib/load-budget.test.mjs
       # Static checks for edge rate limits, SLO rules and Alertmanager routing.
       - name: Operational config static checks
         run: node scripts/ops-config-check.mjs
