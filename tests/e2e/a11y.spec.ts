@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { login } from "./helpers";
+import { login, waitForApp } from "./helpers";
 
 /**
  * Automated accessibility audit (axe-core) for WCAG 2.x A/AA.
@@ -109,9 +109,17 @@ test("a11y: employee pages", async ({ page }) => {
 test("a11y: skip link is the first tab stop and moves focus to main", async ({ page }) => {
   await login(page, "admin");
   await page.goto("/incidents");
-  await page.waitForLoadState("networkidle");
-  await page.keyboard.press("Tab");
+  // Wait for the shell to actually render: the hydration flag alone is set before route content streams in.
+  await page.getByRole("button", { name: /search/i }).first().waitFor({ state: "visible" });
+  await waitForApp(page);
   const skip = page.getByRole("link", { name: "Skip to main content" });
+  await skip.waitFor({ state: "attached" });
+  await page.keyboard.press("Tab");
+  // `next dev` renders a focusable dev-tools overlay at the end of <body>; it is not part of the app
+  // and does not exist in a production build, so tab past it before asserting on the skip link.
+  while ((await page.evaluate(() => document.activeElement?.tagName)) === "NEXTJS-PORTAL") {
+    await page.keyboard.press("Tab");
+  }
   await expect(skip).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator("#main")).toBeFocused();
