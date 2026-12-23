@@ -30,6 +30,12 @@ jobs:
   publish:
     name: Build and push images
     runs-on: ubuntu-latest
+    # id-token + attestations let GitHub sign build provenance for each pushed image.
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
     steps:
@@ -42,12 +48,58 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # provenance+sbom attach in-toto/SBOM attestations to the pushed manifest;
+      # actions/attest-build-provenance adds a GitHub-signed (Sigstore) statement.
       - name: Build and push API
-        run: docker buildx build --push -f apps/api/Dockerfile -t "$REGISTRY/$IMAGE_BASE/api:${{ steps.meta.outputs.tag }}" .
+        id: api
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          tags: "${{ env.REGISTRY }}/${{ env.IMAGE_BASE }}/api:${{ steps.meta.outputs.tag }}"
+          provenance: true
+          sbom: true
+      - name: Attest API provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: "${{ env.REGISTRY }}/${{ env.IMAGE_BASE }}/api"
+          subject-digest: ${{ steps.api.outputs.digest }}
+          push: true
       - name: Build and push web
-        run: docker buildx build --push -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_URL="${{ vars.PUBLIC_API_URL || 'http://localhost:4000/api/v1' }}" -t "$REGISTRY/$IMAGE_BASE/web:${{ steps.meta.outputs.tag }}" .
+        id: web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          build-args: NEXT_PUBLIC_API_URL=${{ vars.PUBLIC_API_URL || 'http://localhost:4000/api/v1' }}
+          push: true
+          tags: "${{ env.REGISTRY }}/${{ env.IMAGE_BASE }}/web:${{ steps.meta.outputs.tag }}"
+          provenance: true
+          sbom: true
+      - name: Attest web provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: "${{ env.REGISTRY }}/${{ env.IMAGE_BASE }}/web"
+          subject-digest: ${{ steps.web.outputs.digest }}
+          push: true
       - name: Build and push migration image
-        run: docker buildx build --push --target build -f apps/api/Dockerfile -t "$REGISTRY/$IMAGE_BASE/migrate:${{ steps.meta.outputs.tag }}" .
+        id: migrate
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          target: build
+          push: true
+          tags: "${{ env.REGISTRY }}/${{ env.IMAGE_BASE }}/migrate:${{ steps.meta.outputs.tag }}"
+          provenance: true
+          sbom: true
+      - name: Attest migration image provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: "${{ env.REGISTRY }}/${{ env.IMAGE_BASE }}/migrate"
+          subject-digest: ${{ steps.migrate.outputs.digest }}
+          push: true
 
   migrate:
     name: Apply database migrations

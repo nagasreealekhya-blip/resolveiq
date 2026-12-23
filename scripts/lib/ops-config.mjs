@@ -107,6 +107,30 @@ export function checkAlerts(text) {
   return { errors, alerts };
 }
 
+/**
+ * Deploy workflow provenance: every pushed image build must request in-toto
+ * provenance + SBOM attestations, and a GitHub-signed attestation must cover
+ * each build digest. Requires id-token/attestations permissions.
+ */
+export function checkDeployProvenance(text) {
+  const errors = [];
+  if (!/id-token:\s*write/.test(text)) errors.push("missing id-token: write permission");
+  if (!/attestations:\s*write/.test(text)) errors.push("missing attestations: write permission");
+  const builds = (text.match(/uses:\s*docker\/build-push-action@/g) || []).length;
+  const attestations = (text.match(/uses:\s*actions\/attest-build-provenance@/g) || []).length;
+  const provenance = (text.match(/provenance:\s*true/g) || []).length;
+  const sbom = (text.match(/sbom:\s*true/g) || []).length;
+  const digests = (text.match(/subject-digest:/g) || []).length;
+  const names = (text.match(/subject-name:/g) || []).length;
+  if (builds === 0) errors.push("no docker/build-push-action build steps");
+  if (attestations === 0) errors.push("no actions/attest-build-provenance steps");
+  if (provenance < builds) errors.push(`provenance enabled on ${provenance}/${builds} builds`);
+  if (sbom < builds) errors.push(`sbom enabled on ${sbom}/${builds} builds`);
+  if (digests < attestations) errors.push(`subject-digest present on ${digests}/${attestations} attestations`);
+  if (names < attestations) errors.push(`subject-name present on ${names}/${attestations} attestations`);
+  return { errors, builds, attestations };
+}
+
 export function checkAlertmanager(text) {
   const errors = [];
   if (!/^route:/m.test(text)) errors.push("missing route block");

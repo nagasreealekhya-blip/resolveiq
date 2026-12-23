@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkAlertmanager, checkAlerts, checkEdge, checkSloRules } from "./ops-config.mjs";
+import { checkAlertmanager, checkAlerts, checkDeployProvenance, checkEdge, checkSloRules } from "./ops-config.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = rel => readFileSync(path.join(root, rel), "utf8");
@@ -38,6 +38,30 @@ test("alert check rejects a rule without expr/for/runbook or with the wrong back
   assert(result.errors.some(e => e.includes("ResolveIQRedisDown missing for duration")));
   assert(result.errors.some(e => e.includes("ResolveIQRedisDown missing runbook")));
   assert(result.errors.some(e => e.includes("ResolveIQRedisDown must reference resolveiq_redis_up")));
+});
+
+test("deploy workflow attests provenance for every pushed image", () => {
+  const result = checkDeployProvenance(read(".github/workflows/deploy.yml"));
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.builds, 3);
+  assert.equal(result.attestations, 3);
+});
+
+test("provenance check rejects builds without attestation, permissions or digest", () => {
+  const bad = [
+    "permissions:",
+    "  contents: read",
+    "jobs:",
+    "  publish:",
+    "    steps:",
+    "      - uses: docker/build-push-action@v6",
+  ].join("\n");
+  const result = checkDeployProvenance(bad);
+  assert(result.errors.some(e => e.includes("id-token")));
+  assert(result.errors.some(e => e.includes("attestations: write")));
+  assert(result.errors.some(e => e.includes("attest-build-provenance")));
+  assert(result.errors.some(e => e.includes("provenance enabled on 0/1")));
+  assert(result.errors.some(e => e.includes("sbom enabled on 0/1")));
 });
 
 test("SLO rules define availability and latency SLIs, burn alerts and valid windows", () => {

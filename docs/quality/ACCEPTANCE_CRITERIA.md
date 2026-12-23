@@ -80,7 +80,7 @@ NOT TESTED / BLOCKED BY EXTERNAL RESOURCE. **No target below is claimed as met.*
 | Dependency audit | 0 high/critical | `pnpm audit` in CI | VERIFIED (1 dev-only moderate) |
 | Container scan | 0 fixable high/critical | Trivy in CI | VERIFIED |
 | SBOM generated | yes | CI artifact | VERIFIED (CycloneDX 1.5, 1,006 components, drift gate + CI artifact) |
-| Dependency provenance | yes | CI artifact | NOT IMPLEMENTED (no signing/attestation) |
+| Dependency provenance | yes | CI artifact | PARTIALLY VERIFIED (SBOM artifact gated; deploy workflow configured for buildx provenance+SBOM and GitHub-signed attestations per image, statically checked by `ops-config-check`; workflow not yet executed, so no attestation produced) |
 | Secret scanning | yes | CI | VERIFIED (working tree + full history in CI; 0 findings 2026-12-22) |
 | Edge rate limiting | configured | Edge config | PARTIALLY VERIFIED (nginx + K8s configs statically checked; `nginx -t` in CI; live enforcement not load-tested) |
 | MFA / rotation / CSRF / IDOR probes | pass | `security-checks.mjs` | VERIFIED |

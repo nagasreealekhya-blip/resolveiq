@@ -36,6 +36,9 @@ live in [`RELEASE_NOTES.md`](RELEASE_NOTES.md); this file is the concise version
   deterministic `scripts/slo-report.mjs` (offline fixture or live Prometheus) with synthetic drill
   output, unit tests and a weekly scheduled report workflow; static alert-rule validation in
   `ops-config-check.mjs`.
+- **Image provenance**: the deploy workflow builds all three images with buildx provenance +
+  SBOM attestations and GitHub-signed build provenance (`actions/attest-build-provenance`),
+  statically validated by `ops-config-check.mjs`.
 
 ### Changed
 - AI evaluation now reports calibration (ECE) and uses a deterministic train/validation/test split with
