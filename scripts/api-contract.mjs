@@ -7,6 +7,9 @@
 //   - request payloads used for login + write fixtures are checked against the
 //     declared request schema; temporary fixtures cover every path id the GET pass
 //     needs and are deleted afterwards (zero skips are allowed),
+//   - every documented non-GET operation's success path is executed (write-path
+//     sweep with chained temporary fixtures), and each executed step's request
+//     body and success response are validated against the declared schemas,
 //   - every documented JSON request body rejects an unknown field with 400 and every
 //     request body with required fields rejects an empty object with 400 (no side effects).
 // It also reports how many operations declare response/request schemas in OpenAPI
@@ -14,6 +17,7 @@
 //
 // Usage: node scripts/api-contract.mjs   (API must be running and seeded)
 import { readFileSync } from "fs";
+import crypto from "node:crypto";
 import { contentMatches, validateSchema } from "./lib/schema-validate.mjs";
 
 const B = process.env.API || "http://localhost:4000/api/v1";
@@ -92,8 +96,8 @@ const validateRequestAgainstDeclared = (op, body, label) => {
   }
 };
 
-async function req(method, path, { cookie, body, stream, form } = {}) {
-  const headers = { ...(body ? { "Content-Type": "application/json" } : {}), ...(cookie ? { Cookie: cookie } : {}) };
+async function req(method, path, { cookie, body, stream, form, headers: extraHeaders } = {}) {
+  const headers = { ...(body ? { "Content-Type": "application/json" } : {}), ...(cookie ? { Cookie: cookie } : {}), ...(extraHeaders || {}) };
   const r = await fetch(B + path, {
     method: method.toUpperCase(),
     headers,
@@ -122,6 +126,7 @@ const loginOp = spec.paths["/api/v1/auth/login"]?.post;
 validateRequestAgainstDeclared(loginOp, ADMIN, "POST /auth/login");
 const login = await req("POST", "/auth/login", { body: ADMIN });
 const cookie = cookieOf(login);
+const adminId = (login.json?.user || login.json)?.id;
 check(login.status === 201 && !!cookie, "admin login", `status ${login.status}${cookie ? "" : " (no cookie)"}`);
 if (login.status >= 200 && login.status < 300 && login.json !== undefined) validateAgainstDeclared(loginOp, login.json, "POST /auth/login");
 
@@ -283,7 +288,343 @@ for (const { method, path, params, op } of operations.filter(o => o.method === "
 // A skipped operation means the contract did not actually validate that path.
 if (getSkip > 0) check(false, "GET contract fixtures", `${getSkip} operation(s) skipped: ${skips.join("; ")}`);
 
-// ---------- 3. request-validation sweep over every documented JSON request body ----------
+// ---------- 3. write-path sweep: success path of every documented mutating operation ----------
+// Every documented non-GET operation is now executed with a valid payload, chained
+// through temporary fixtures. Each step's request body and success response are
+// validated against the schemas declared in docs/openapi.json.
+const coveredWriteOps = new Set();
+const ctx = {};
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function base32Decode(s) {
+  let bits = 0, value = 0; const out = [];
+  for (const ch of s.toUpperCase().replace(/[^A-Z2-7]/g, "")) {
+    value = (value << 5) | B32.indexOf(ch); bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  return Buffer.from(out);
+}
+function totp(secret, counter) {
+  const buf = Buffer.alloc(8);
+  buf.writeUInt32BE(Math.floor(counter / 2 ** 32), 0); buf.writeUInt32BE(counter >>> 0, 4);
+  const h = crypto.createHmac("sha1", base32Decode(secret)).update(buf).digest();
+  const off = h[h.length - 1] & 0xf;
+  return String((((h[off] & 0x7f) << 24) | (h[off + 1] << 16) | (h[off + 2] << 8) | h[off + 3]) % 1e6).padStart(6, "0");
+}
+let lastTotpCounter = -1;
+const nextTotp = (secret) => {
+  let c = Math.floor(Date.now() / 1000 / 30);
+  if (c <= lastTotpCounter) {
+    // TOTP replay protection requires a strictly newer time step; wait for the next window.
+    const wait = (c + 1) * 30000 - Date.now();
+    if (wait > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait);
+    c = Math.floor(Date.now() / 1000 / 30);
+  }
+  lastTotpCounter = c;
+  return totp(secret, c);
+};
+
+const wstep = async (method, pathTemplate, opts = {}) => {
+  const { body, headers = {}, ids } = opts;
+  const wCookie = opts.cookie || cookie;
+  let target = pathTemplate;
+  if (ids) target = target.replace(/\{([^}]+)\}/g, (m, n) => ids[n] || PLACEHOLDER);
+  else target = target.replace(/\{([^}]+)\}/g, (m, n) => ctx[n] || PLACEHOLDER);
+  const op = spec.paths["/api/v1" + pathTemplate]?.[method.toLowerCase()];
+  if (!op) { check(false, `write ${method} ${pathTemplate}`, "operation not documented"); return null; }
+  if (body !== undefined && op.requestBody?.content?.["application/json"]) {
+    validateRequestAgainstDeclared(op, body, `write ${method} ${pathTemplate}`);
+  }
+  const r = await req(method, target, { cookie: wCookie, body, headers });
+  if (!(r.status >= 200 && r.status < 300)) {
+    check(false, `write ${method} ${pathTemplate}`, `status ${r.status}: ${(r.text || "").slice(0, 200)}`);
+    return null;
+  }
+  validateAgainstDeclared(op, r.json, `write ${method} ${pathTemplate}`);
+  coveredWriteOps.add(`${method.toUpperCase()} ${pathTemplate}`);
+  return r.json;
+};
+const loginAs = async (email, password) => {
+  const r = await req("POST", "/auth/login", { body: { email, password } });
+  if (r.status >= 200 && r.status < 300) return cookieOf(r);
+  check(false, `login ${email}`, `status ${r.status}`);
+  return null;
+};
+const must = (cond, label, detail = "") => { if (!cond) { for (const r of results) if (!r.ok) console.log(`FAIL ${r.name} ${r.detail}`); throw new Error(`MUST FAIL: ${label} ${detail}`); } };
+
+// probe users
+const stampW = `${Date.now()}-${process.pid}`;
+const probe1res = await wstep("POST", "/users", { body: { email: `probe1-${stampW}@contract.invalid`, firstName: "Probe", lastName: "One", password: "Contract-Pw-1", roles: [] } });
+must(probe1res?.id, "POST /users (probe1)", "create failed");
+ctx.probe1 = probe1res.id;
+await wstep("PATCH", "/users/{id}", { body: { firstName: "Probe One Updated" }, ids: { id: ctx.probe1 } });
+const probe2res = await wstep("POST", "/auth/register", { body: { firstName: "Probe", lastName: "Two", email: `probe2-${stampW}@contract.invalid`, password: "Contract-Pw-2" } });
+must(probe2res?.user?.id, "POST /auth/register (probe2)", "create failed");
+ctx.probe2 = probe2res.user.id;
+const probe2Email = probe2res.user.email;
+
+// admin self-profile patch
+await wstep("PATCH", "/auth/me/profile", { body: { firstName: "Contract Admin" } });
+
+// probe1 password change
+let c1 = await loginAs(probe1res.email, "Contract-Pw-1");
+must(c1, "login probe1", "no cookie");
+await wstep("POST", "/auth/change-password", { cookie: c1, body: { currentPassword: "Contract-Pw-1", newPassword: "Contract-Pw-1b" } });
+c1 = await loginAs(probe1res.email, "Contract-Pw-1b");
+must(c1, "login probe1 (new password)", "no cookie");
+
+// probe1 MFA lifecycle: enroll -> activate -> verify login -> regenerate -> verify again
+const enroll1 = await wstep("POST", "/auth/mfa/enroll", { cookie: c1, body: { password: "Contract-Pw-1b" } });
+must(enroll1?.otpauthUri, "POST /auth/mfa/enroll", "no otpauthUri");
+const m1 = /secret=([A-Z2-7]+)/.exec(enroll1.otpauthUri);
+must(m1, "POST /auth/mfa/enroll", "secret missing from otpauthUri");
+const secret1 = m1[1];
+await wstep("POST", "/auth/mfa/activate", { cookie: c1, body: { code: nextTotp(secret1) } });
+const lc1 = await req("POST", "/auth/login", { body: { email: probe1res.email, password: "Contract-Pw-1b" } });
+must(lc1?.json?.challengeToken, "POST /auth/login (challenge)", `status ${lc1.status}: ${(lc1.text || "").slice(0, 120)}`);
+const v1 = await req("POST", "/auth/mfa/verify", { body: { challengeToken: lc1.json.challengeToken, code: nextTotp(secret1) } });
+c1 = cookieOf(v1);
+must(c1, "POST /auth/mfa/verify", `no cookie (status ${v1.status}: ${(v1.text || "").slice(0, 200)})`);
+coveredWriteOps.add("POST /auth/mfa/verify");
+await wstep("POST", "/auth/mfa/recovery-codes/regenerate", { cookie: c1, body: { password: "Contract-Pw-1b", code: nextTotp(secret1) } });
+const lc1b = await req("POST", "/auth/login", { body: { email: probe1res.email, password: "Contract-Pw-1b" } });
+must(lc1b?.json?.challengeToken, "POST /auth/login (challenge 2)", `status ${lc1b.status}`);
+const v1b = await req("POST", "/auth/mfa/verify", { body: { challengeToken: lc1b.json.challengeToken, code: nextTotp(secret1) } });
+c1 = cookieOf(v1b);
+must(c1, "POST /auth/mfa/verify (2)", `no cookie (status ${v1b.status}: ${(v1b.text || "").slice(0, 200)})`);
+coveredWriteOps.add("POST /auth/mfa/verify");
+
+// admin step-up + POST /users/{id}/mfa/reset (probe1 still has MFA enabled)
+const su = await wstep("POST", "/auth/step-up", { body: { password: ADMIN.password } });
+must(su?.stepUpToken, "POST /auth/step-up", "no stepUpToken");
+await wstep("POST", "/users/{id}/mfa/reset", { headers: { "x-step-up-token": su.stepUpToken }, ids: { id: ctx.probe1 } });
+c1 = await loginAs(probe1res.email, "Contract-Pw-1b");
+must(c1, "login probe1 after MFA reset", "no cookie");
+
+// probe1 disable path: enroll -> activate -> verify -> disable
+const enroll2 = await wstep("POST", "/auth/mfa/enroll", { cookie: c1, body: { password: "Contract-Pw-1b" } });
+must(enroll2?.otpauthUri, "POST /auth/mfa/enroll (2)", "no otpauthUri");
+const m2 = /secret=([A-Z2-7]+)/.exec(enroll2.otpauthUri);
+const secret2 = m2?.[1];
+must(secret2, "POST /auth/mfa/enroll (2)", "secret missing");
+await wstep("POST", "/auth/mfa/activate", { cookie: c1, body: { code: nextTotp(secret2) } });
+const lc2 = await req("POST", "/auth/login", { body: { email: probe1res.email, password: "Contract-Pw-1b" } });
+must(lc2?.json?.challengeToken, "POST /auth/login (challenge 3)", `status ${lc2.status}`);
+const v2 = await req("POST", "/auth/mfa/verify", { body: { challengeToken: lc2.json.challengeToken, code: nextTotp(secret2) } });
+c1 = cookieOf(v2);
+must(c1, "POST /auth/mfa/verify (3)", "no cookie");
+await wstep("POST", "/auth/mfa/disable", { cookie: c1, body: { password: "Contract-Pw-1b", code: nextTotp(secret2) } });
+c1 = await loginAs(probe1res.email, "Contract-Pw-1b");
+must(c1, "login probe1 after MFA disable", "no cookie");
+
+// POST /auth/refresh (rotates the probe session cookies)
+const refreshOp = spec.paths["/api/v1/auth/refresh"]?.post;
+const refreshRes = await req("POST", "/auth/refresh", { cookie: c1 });
+if (!(refreshRes.status >= 200 && refreshRes.status < 300)) { check(false, "POST /auth/refresh", `status ${refreshRes.status}`); process.exit(1); }
+validateAgainstDeclared(refreshOp, refreshRes.json, "POST /auth/refresh");
+coveredWriteOps.add("POST /auth/refresh");
+c1 = cookieOf(refreshRes);
+
+// probe1 logout, then revoke-all (needs a live session)
+await wstep("POST", "/auth/logout", { cookie: c1 });
+c1 = await loginAs(probe1res.email, "Contract-Pw-1b");
+must(c1, "login probe1 (for revoke-all)", "no cookie");
+await wstep("POST", "/auth/sessions/revoke-all", { cookie: c1 });
+
+// probe2 forgot/reset
+const forgot = await req("POST", "/auth/forgot-password", { body: { email: probe2Email } });
+must(forgot?.json?.resetToken, "POST /auth/forgot-password", `status ${forgot.status}: ${(forgot.text || "").slice(0, 120)}`);
+coveredWriteOps.add("POST /auth/forgot-password");
+await wstep("POST", "/auth/reset-password", { body: { token: forgot.json.resetToken, password: "Contract-Pw-2b" } });
+const c2 = await loginAs(probe2Email, "Contract-Pw-2b");
+must(c2, "login probe2 (reset password)", "no cookie");
+
+// teams: create -> patch -> add member -> remove member -> delete
+const team = await wstep("POST", "/teams", { body: { name: `contract-team-${stampW}`, description: "contract team" } });
+must(team?.id, "POST /teams", "create failed");
+if (team?.id) {
+  await wstep("PATCH", "/teams/{id}", { body: { description: "contract team" }, ids: { id: team.id } });
+  await wstep("POST", "/teams/{id}/members", { body: { userId: ctx.probe1, roleInTeam: "MEMBER" }, ids: { id: team.id } });
+  await wstep("DELETE", "/teams/{id}/members/{userId}", { ids: { id: team.id, userId: ctx.probe1 } });
+  await wstep("DELETE", "/teams/{id}", { ids: { id: team.id } });
+}
+
+// permissions + roles
+const perm = await wstep("POST", "/permissions", { body: { code: `contract:perm-${stampW}`, description: "contract probe permission", resource: "Contract" } });
+must(perm?.id, "POST /permissions", "create failed");
+must(perm?.code, "POST /permissions", "response has no code");
+const role = await wstep("POST", "/roles", { body: { name: `contract-role-${stampW}` } });
+must(role?.id, "POST /roles", "create failed");
+if (role?.id) {
+  await wstep("PATCH", "/roles/{id}/permissions", { body: { codes: [perm.code] }, ids: { id: role.id } });
+  await wstep("DELETE", "/roles/{id}", { ids: { id: role.id } });
+}
+// permissions row has no delete endpoint; it is left on the throwaway DB (documented).
+
+// categories / priorities
+const cat = await wstep("POST", "/categories", { body: { name: `contract-cat-${stampW}`, description: "d", color: "#fff" } });
+must(cat?.id, "POST /categories", "create failed");
+if (cat?.id) {
+  await wstep("PATCH", "/categories/{id}", { body: { description: "contract cat" }, ids: { id: cat.id } });
+  await wstep("DELETE", "/categories/{id}", { ids: { id: cat.id } });
+}
+const prioList = await req("GET", "/priorities?limit=100", { cookie });
+const usedPrioLevels = new Set((prioList.json?.data || []).map(p => p.level));
+let prioLevel = 1; while (usedPrioLevels.has(prioLevel)) prioLevel++;
+const prio = await wstep("POST", "/priorities", { body: { name: `Contract Prio ${stampW}`, level: prioLevel, responseMinutes: 30, resolutionMinutes: 60 } });
+must(prio?.id, "POST /priorities", "create failed");
+if (prio?.id) {
+  await wstep("PATCH", "/priorities/{id}", { body: { responseMinutes: 45 }, ids: { id: prio.id } });
+  await wstep("DELETE", "/priorities/{id}", { ids: { id: prio.id } });
+}
+
+// workflows
+const wf = await wstep("POST", "/workflows", { body: { name: `contract-wf-${stampW}`, trigger: "incident.created", actions: [{ type: "audit_event", params: { message: "contract" } }] } });
+must(wf?.id, "POST /workflows", "create failed");
+if (wf?.id) {
+  await wstep("PATCH", "/workflows/{id}", { body: { description: "contract wf" }, ids: { id: wf.id } });
+  await wstep("DELETE", "/workflows/{id}", { ids: { id: wf.id } });
+}
+
+// service-catalog
+const svc = await wstep("POST", "/service-catalog", { body: { name: `contract-svc-${stampW}`, category: "General", defaultPriority: "MEDIUM", requiresApproval: false } });
+must(svc?.id, "POST /service-catalog", "create failed");
+if (svc?.id) {
+  await wstep("PATCH", "/service-catalog/{id}", { body: { description: "contract svc" }, ids: { id: svc.id } });
+  await wstep("DELETE", "/service-catalog/{id}", { ids: { id: svc.id } });
+}
+
+// sla policy + holiday
+const pol = await wstep("POST", "/sla/policies", { body: { name: `contract policy ${stampW}`, priority: "MEDIUM", responseMinutes: 30, resolutionMinutes: 60, businessHoursOnly: false, timezone: "UTC", isActive: true } });
+must(pol?.id, "POST /sla/policies", "create failed");
+if (pol?.id) {
+  await wstep("PATCH", "/sla/policies/{id}", { body: { name: "contract policy 2" }, ids: { id: pol.id } });
+  await wstep("DELETE", "/sla/policies/{id}", { ids: { id: pol.id } });
+}
+const hol = await wstep("POST", "/sla/holidays", { body: { date: "2030-06-15", name: "contract holiday", region: "IN" } });
+must(hol?.id, "POST /sla/holidays", "create failed");
+if (hol?.id) {
+  await wstep("PATCH", "/sla/holidays/{id}", { body: { name: "contract holiday 2" }, ids: { id: hol.id } });
+  await wstep("DELETE", "/sla/holidays/{id}", { ids: { id: hol.id } });
+}
+
+// knowledge-base: category (no delete endpoint) + article + patch + feedback + delete
+const kbc = await wstep("POST", "/knowledge-base/categories", { body: { name: `contract-kbc-${stampW}` } });
+must(kbc?.id, "POST /knowledge-base/categories", "create failed");
+if (kbc?.id) {
+  const art = await wstep("POST", "/knowledge-base", { body: { title: `contract kb ${stampW}`, body: "contract body", categoryId: kbc.id, status: "DRAFT" } });
+  must(art?.id, "POST /knowledge-base", "create failed");
+  if (art?.id) {
+    await wstep("PATCH", "/knowledge-base/{id}", { body: { status: "PUBLISHED" }, ids: { id: art.id } });
+    await wstep("POST", "/knowledge-base/{id}/feedback", { body: { helpful: true }, ids: { id: art.id } });
+    await wstep("DELETE", "/knowledge-base/{id}", { ids: { id: art.id } });
+  }
+}
+
+// problem
+const prob = await wstep("POST", "/problems", { body: { title: `contract problem ${stampW}`, description: "contract problem", status: "OPEN" } });
+must(prob?.id, "POST /problems", "create failed");
+if (prob?.id) {
+  await wstep("PATCH", "/problems/{id}", { body: { title: "contract problem 2" }, ids: { id: prob.id } });
+  await wstep("DELETE", "/problems/{id}", { ids: { id: prob.id } });
+}
+
+// risk
+const risk = await wstep("POST", "/risks", { body: { title: `contract risk ${stampW}`, likelihood: 2, impactScore: 2 } });
+must(risk?.id, "POST /risks", "create failed");
+if (risk?.id) {
+  await wstep("PATCH", "/risks/{id}", { body: { likelihood: 3 }, ids: { id: risk.id } });
+  await wstep("DELETE", "/risks/{id}", { ids: { id: risk.id } });
+}
+
+// asset
+const asset = await wstep("POST", "/assets", { body: { name: `contract asset ${stampW}` } });
+must(asset?.id, "POST /assets", "create failed");
+if (asset?.id) {
+  await wstep("PATCH", "/assets/{id}", { body: { name: "contract asset 2" }, ids: { id: asset.id } });
+  await wstep("DELETE", "/assets/{id}", { ids: { id: asset.id } });
+}
+
+// incident lifecycle
+const inc = await wstep("POST", "/incidents", { body: { title: `contract incident ${stampW}`, description: "contract", priority: "LOW", urgency: "LOW", impact: "LOW" } });
+must(inc?.id, "POST /incidents", "create failed");
+if (inc?.id) {
+  await wstep("PATCH", "/incidents/{id}", { body: { priority: "HIGH" }, ids: { id: inc.id } });
+  await wstep("PATCH", "/incidents/{id}/assign", { body: { assigneeId: ctx.probe1 }, ids: { id: inc.id } });
+  await wstep("PATCH", "/incidents/{id}/status", { body: { status: "IN_PROGRESS" }, ids: { id: inc.id } });
+  await wstep("PATCH", "/incidents/{id}/status", { body: { status: "RESOLVED" }, ids: { id: inc.id } });
+  await wstep("PATCH", "/incidents/{id}/status", { body: { status: "CLOSED" }, ids: { id: inc.id } });
+  await wstep("POST", "/incidents/{id}/escalate", { ids: { id: inc.id } });
+  await wstep("POST", "/incidents/{id}/comments", { body: { body: "contract comment" }, ids: { id: inc.id } });
+  await wstep("POST", "/sla/recalculate/{incidentId}", { ids: { incidentId: inc.id } });
+  await wstep("DELETE", "/incidents/{id}", { ids: { id: inc.id } });
+}
+
+// service-request with approval, then patch + delete
+const mgrRes = await wstep("POST", "/users", { body: { email: `mgr-${stampW}@contract.invalid`, firstName: "Mgr", lastName: "Probe", password: "Contract-Pw-1", roles: ["MANAGER"] } });
+must(mgrRes?.id, "POST /users (mgr)", "create failed");
+const sr = await wstep("POST", "/service-requests", { body: { title: `contract sr ${stampW}`, description: "contract", category: "General", approverId: mgrRes.id } });
+must(sr?.id, "POST /service-requests", "create failed");
+if (sr?.id) {
+  await wstep("POST", "/service-requests/{id}/approve", { cookie, body: { action: "approve", comment: "approved in test" }, ids: { id: sr.id } });
+  await wstep("PATCH", "/service-requests/{id}", { cookie, body: { fulfillmentNotes: "contract fulfilled" }, ids: { id: sr.id } });
+  await wstep("DELETE", "/service-requests/{id}", { ids: { id: sr.id } });
+}
+
+// change with approval, then patch + delete
+const ch = await wstep("POST", "/changes", { body: { title: `contract change ${stampW}`, description: "contract", approverIds: [mgrRes.id] } });
+must(ch?.id, "POST /changes", "create failed");
+if (ch?.id) {
+  // Separation of duties: the requester (admin) cannot approve their own change; the designated approver must.
+  const mgrCookie = await loginAs(`mgr-${stampW}@contract.invalid`, "Contract-Pw-1");
+  must(mgrCookie, "login mgr (change approver)", "no cookie");
+  await wstep("POST", "/changes/{id}/approve", { cookie: mgrCookie, body: { action: "approve", comment: "ok" }, ids: { id: ch.id } });
+  await wstep("PATCH", "/changes/{id}", { body: { risk: "HIGH" }, ids: { id: ch.id } });
+  await wstep("DELETE", "/changes/{id}", { ids: { id: ch.id } });
+}
+
+// ai: classify (captures prediction), feedback, recommendations, summarize, chat, route
+const cls = await wstep("POST", "/ai/classify", { body: { text: `contract classify ${stampW}` } });
+must(cls?.id, "POST /ai/classify", "create failed");
+if (cls?.id) {
+  await wstep("PATCH", "/ai/predictions/{id}/feedback", { body: { accept: true }, ids: { id: cls.id } });
+}
+await wstep("POST", "/ai/recommendations", { body: { text: "network outage on the gateway" } });
+await wstep("POST", "/ai/summarize", { body: { text: "The gateway is down because of an outage." } });
+await wstep("POST", "/ai/chat", { body: { text: "help me with this" } });
+await wstep("POST", "/ai/route", { body: { text: "network outage" } });
+
+// service-scorecards snapshot (no delete endpoint; throwaway DB)
+await wstep("POST", "/service-scorecards/snapshot", { body: { days: 30 } });
+
+// notifications: find one, read it, delete it, read-all, set preferences
+const notifList = await req("GET", "/notifications?limit=1", { cookie });
+const notifId = notifList?.json?.data?.[0]?.id;
+if (notifId) {
+  await wstep("PATCH", "/notifications/{id}/read", { ids: { id: notifId } });
+  await wstep("DELETE", "/notifications/{id}", { ids: { id: notifId } });
+}
+await wstep("PATCH", "/notifications/read-all");
+await wstep("PATCH", "/notifications/preferences", { body: { inApp: true, email: true, preferences: {} } });
+
+// probe user deletions (cleanup)
+cleanup.push(["DELETE", `/users/${ctx.probe1}`]);
+cleanup.push(["DELETE", `/users/${ctx.probe2}`]);
+if (mgrRes?.id) cleanup.push(["DELETE", `/users/${mgrRes.id}`]);
+
+// write-path coverage: every documented non-GET operation must have run, except the
+// fixture/cleanup operations covered earlier in the script.
+const preCovered = new Set([
+  "POST /auth/login",
+  "POST /workflows", "POST /assets", "POST /risks", "POST /incidents",
+  "POST /incidents/{id}/attachments",
+  "DELETE /workflows/{id}", "DELETE /assets/{id}", "DELETE /risks/{id}", "DELETE /incidents/{id}",
+  "DELETE /users/{id}", // probe users are deleted in the cleanup pass
+]);
+const expectedOps = new Set(operations.filter(o => o.method !== "get").map(o => `${o.method.toUpperCase()} ${o.path}`));
+const missingOps = [...expectedOps].filter(k => !preCovered.has(k) && !coveredWriteOps.has(k));
+if (missingOps.length) check(false, "write-path coverage", `operations never exercised with a success response: ${missingOps.join(", ")}`);
+
+// ---------- 4. request-validation sweep over every documented JSON request body ----------
 // Sends only payloads guaranteed to fail validation, so no business state is written:
 // an unknown field (forbidNonWhitelisted) and, when the schema declares required fields,
 // an empty object. Every such request must be rejected with 400, never accepted or 500.
@@ -342,7 +683,7 @@ if (cookie) {
   check(false, "request validation sweep", "no admin session");
 }
 
-// ---------- 4. delete temporary fixtures (and validate cleanup responses) ----------
+// ---------- 5. delete temporary fixtures (and validate cleanup responses) ----------
 let cleanupPass = 0, cleanupFail = 0;
 for (const [method, path] of cleanup.reverse()) {
   const template = method === "DELETE" ? path.replace(/[0-9a-f-]{36}$/i, "{id}") : path;
@@ -362,7 +703,8 @@ const authChecks = results.filter(r => r.name.startsWith("auth "));
 const authFailed = authChecks.filter(r => !r.ok);
 for (const r of results.filter(r => !r.ok)) console.log(`FAIL ${r.name} ${r.detail}`);
 if (skips.length) for (const s of skips) console.log(`SKIP ${s}`);
-console.log(`\nAuth enforcement: ${authChecks.length - authFailed.length}/${authChecks.length} documented protected operations answered 401 unauthenticated`);
+console.log(`\nWrite-path sweep: ${coveredWriteOps.size} mutating operation(s) executed`);
+console.log(`Auth enforcement: ${authChecks.length - authFailed.length}/${authChecks.length} documented protected operations answered 401 unauthenticated`);
 console.log(`GET contract: ${getPass} passed, ${getFail} failed, ${getSkip} skipped`);
 console.log(`Fixture cleanup: ${cleanupPass} passed, ${cleanupFail} failed`);
 console.log(`Response schemas declared in OpenAPI: ${schemaCount}/${operations.length} operations (${jsonSchemaCount} JSON, ${schemaCount - jsonSchemaCount} text/event-stream/plain/binary)`);
