@@ -18,6 +18,11 @@ live in [`RELEASE_NOTES.md`](RELEASE_NOTES.md); this file is the concise version
     historical reports;
   - frontend domain modules for every admin screen (`apps/web/modules/*`) with boundary/cycle checks;
   - ADRs 0012-0017, backup/restore and SLO runbooks, SBOM and provenance/edge/SLO static gates.
+- **Audit coverage**: sensitive mutations across users/roles/permissions/teams, incidents,
+  categories/priorities, workflows, service requests, SLA policies/holidays, knowledge base,
+  problems/changes, AI feedback, analytics snapshots and auth recovery/profile now emit audit events;
+  `scripts/audit-coverage.mjs` classifies all 88 OpenAPI mutations (76 audited + 12 explicit
+  exemptions) and gates drift in CI.
 - **Backup automation**: portable `pg_dump`/`pg_restore` tool resolution, backup retention via
   `BACKUP_KEEP`, CI restore verification and the nightly `backup-verify` workflow.
 - **Modules completion**: `sla`, `roles`, `audit` and `settings` admin screens now live under

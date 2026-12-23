@@ -37,7 +37,7 @@ NOT TESTED / BLOCKED BY EXTERNAL RESOURCE. **No target below is claimed as met.*
 
 | Criterion | Target | Verification | Status |
 |---|---|---|---|
-| Sensitive mutations audited | 100% | Endpoint audit matrix | PARTIALLY VERIFIED |
+| Sensitive mutations audited | 100% | Endpoint audit matrix | VERIFIED (static matrix `scripts/audit-coverage.mjs`: 88/88 mutation operations classified, 76 mapped to audit action literals adjacent to audit writes, 12 explicit exemptions, drift-gated in CI; 2026-12-23) |
 | Workflow incident mutations audited + historical | 100% | Unit + integration tests | VERIFIED (audit + history written in the same transaction; unit 20/20 + real-Postgres suite 10/10, 2026-12-22) |
 | Lost updates under concurrency | 0 | Real-Postgres race tests | VERIFIED (core paths) |
 | Transaction rollback leaves no partial rows | 0 | `integration-db.spec.ts` | VERIFIED |

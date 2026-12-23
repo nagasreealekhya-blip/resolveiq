@@ -17,7 +17,7 @@ function setup(over: any = {}) {
     },
     ...over,
   };
-  return { s: new AiService(db), db };
+  return { s: new AiService(db, { log: jest.fn(async () => {}) } as any), db };
 }
 const employee: any = { sub: "emp1", roles: ["EMPLOYEE"], permissions: ["ai:use"] };
 const other: any = { sub: "emp2", roles: ["EMPLOYEE"], permissions: ["ai:use"] };

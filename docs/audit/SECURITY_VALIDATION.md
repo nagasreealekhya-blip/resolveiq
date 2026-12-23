@@ -38,6 +38,16 @@ No finding is marked resolved without a re-check.
 ### 6. Container scan and remediation
 Trivy on the API image (`--severity HIGH,CRITICAL --ignore-unfixed`) reported findings from (a) Alpine base packages (`busybox`, `ssl_client`) and (b) the package managers bundled with the Node base image (corepack and npm; the application's own lockfile was already patched). **Remediation:** the runtime image now runs `apk upgrade`, and deletes corepack and npm (a production runtime needs no package manager). Rebuilt and re-scanned: **0 HIGH/CRITICAL findings** (was 38). The hardened container was re-run: `/api/v1/health` 200 and Docker healthcheck `healthy`. The web image receives the same runtime hardening; CI scans both images.
 
+### 7. Mutation audit coverage (static matrix)
+`scripts/audit-coverage.mjs` enumerates every non-GET operation from `docs/openapi.json` and checks it
+against an explicit manifest: each operation either maps to `AuditService` action tokens that exist as
+string literals in production API source, or is exempted with a reason (self-service notification state,
+KB helpful feedback, AI compute/read-only calls, pending MFA enrollment and routine token refresh).
+Current result: **76 audited, 12 exempt, 0 missing, 0 unclassified of 88 mutation operations**
+(`docs/audit/AUDIT_COVERAGE.md`), unit-tested by `scripts/lib/audit-coverage.test.mjs` 6/6 and gated in
+CI. This proves endpoint-to-action wiring breadth; transaction-level atomicity is separately covered for
+workflow mutations and the critical concurrency paths.
+
 ## Blocked / external (not claimed)
 - **Independent penetration test** and **OWASP ZAP on an authenticated scope**: need an external reviewer or test credentials/scope; not executed.
 - **Redis failover**: needs a replica/Sentinel setup and a second host. Redis restart + memory-fallback recovery *was* verified (`scripts/multi-instance-check.mjs`).

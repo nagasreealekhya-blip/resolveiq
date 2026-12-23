@@ -18,12 +18,12 @@ import { VerifyMfaDto } from "../mfa/dto";
   @Post("logout")
   logout(@Req() req: any, @Res({ passthrough: true }) res: any, @CurrentUser() u: JwtUser) { return this.auth.logout(req, res, u); }
   @Public() @Post("forgot-password")
-  forgot(@Body() dto: ForgotDto) { return this.auth.requestPasswordReset(dto.email); }
+  forgot(@Body() dto: ForgotDto, @Req() req: any) { return this.auth.requestPasswordReset(dto.email, req); }
   @Public() @Post("reset-password")
-  reset(@Body() dto: ResetDto) { return this.auth.resetPassword(dto.token, dto.password); }
+  reset(@Body() dto: ResetDto, @Req() req: any) { return this.auth.resetPassword(dto.token, dto.password, req); }
   @Get("me") async me(@CurrentUser() u: JwtUser) { const f = await this.auth.loadUser(u.sub); if (!f) throw new NotFoundException(); return f; }
   @Patch("me/profile")
-  profile(@CurrentUser() u: JwtUser, @Body() dto: ProfileDto) { return this.auth.profile(u, dto); }
+  profile(@CurrentUser() u: JwtUser, @Body() dto: ProfileDto, @Req() req: any) { return this.auth.profile(u, dto, req); }
   @Post("change-password")
   changePw(@CurrentUser() u: JwtUser, @Body() dto: ChangePwDto, @Req() req: any) { return this.auth.changePassword(u.sub, dto.currentPassword, dto.newPassword, req); }
   @Get("sessions")

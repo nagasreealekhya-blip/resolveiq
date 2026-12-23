@@ -49,20 +49,25 @@ export class TeamsService {
     return t;
   }
 
-  async update(id: string, dto: UpdateTeamDto) {
+  async update(id: string, dto: UpdateTeamDto, a: JwtUser, req: any) {
+    let t;
     try {
-      return await this.db.team.update({ where: { id }, data: { name: dto.name, description: dto.description, managerId: dto.managerId } });
+      t = await this.db.team.update({ where: { id }, data: { name: dto.name, description: dto.description, managerId: dto.managerId } });
     } catch (e: any) {
       if (e?.code === "P2025") throw new NotFoundException("Team not found");
       throw e;
     }
+    await this.audit.log(a.sub, "TEAM_UPDATED", "Team", id, { name: t?.name }, req);
+    return t;
   }
 
-  async remove(id: string) {
+  async remove(id: string, a: JwtUser, req: any) {
     const c = await this.db.incident.count({ where: { teamId: id, deletedAt: null, status: { notIn: ["RESOLVED", "CLOSED"] } } });
     if (c) throw new BadRequestException("Team has open incidents");
-    try { await this.db.team.delete({ where: { id } }); }
+    let deleted: any;
+    try { deleted = await this.db.team.delete({ where: { id } }); }
     catch (e: any) { if (e?.code === "P2025") throw new NotFoundException("Team not found"); if (e?.code === "P2003") throw new BadRequestException("Team still has related records"); throw e; }
+    await this.audit.log(a.sub, "TEAM_DELETED", "Team", id, { name: deleted?.name }, req);
     return { success: true };
   }
 
@@ -72,8 +77,9 @@ export class TeamsService {
     return m;
   }
 
-  async removeMember(id: string, userId: string) {
+  async removeMember(id: string, userId: string, a: JwtUser, req: any) {
     await this.db.teamMember.deleteMany({ where: { teamId: id, userId } });
+    await this.audit.log(a.sub, "TEAM_MEMBER_REMOVED", "Team", id, { userId }, req);
     return { success: true };
   }
 }

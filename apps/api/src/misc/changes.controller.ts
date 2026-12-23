@@ -10,7 +10,7 @@ import { ChangesService } from "./changes.service";
   @Get() @Permissions("changes:read") list(@Query() q: any) { return this.changes.list(q); }
   @Post() @Permissions("changes:manage") @Idempotent() @UseInterceptors(IdempotencyInterceptor) create(@Body() dto: CreateChangeDto, @CurrentUser() u: JwtUser, @Req() req: any) { return this.changes.create(dto, u, req); }
   @Get(":id") @Permissions("changes:read") get(@Param("id") id: string) { return this.changes.get(id); }
-  @Patch(":id") @Permissions("changes:manage") update(@Param("id") id: string, @Body() dto: UpdateChangeDto) { return this.changes.update(id, dto); }
+  @Patch(":id") @Permissions("changes:manage") update(@Param("id") id: string, @Body() dto: UpdateChangeDto, @CurrentUser() u: JwtUser, @Req() req: any) { return this.changes.update(id, dto, u, req); }
   @Post(":id/approve") @Permissions("changes:approve", "changes:manage") @Idempotent() @UseInterceptors(IdempotencyInterceptor) approve(@Param("id") id: string, @Body() dto: ApproveDto, @CurrentUser() u: JwtUser, @Req() req: any) { return this.changes.approve(id, dto, u, req); }
-  @Delete(":id") @Permissions("changes:manage") remove(@Param("id") id: string) { return this.changes.remove(id); }
+  @Delete(":id") @Permissions("changes:manage") remove(@Param("id") id: string, @CurrentUser() u: JwtUser, @Req() req: any) { return this.changes.remove(id, u, req); }
 }

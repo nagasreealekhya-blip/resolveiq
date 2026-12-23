@@ -90,11 +90,12 @@ const refreshMaxAge = () => Math.max(1, parseInt(process.env.REFRESH_TOKEN_DAYS 
    * Password-reset request. Unknown emails get the same generic response (no account enumeration).
    * The raw token is only returned outside production, where SMTP delivery is the real path.
    */
-  async requestPasswordReset(email: string) {
+  async requestPasswordReset(email: string, req?: any) {
     const user = await this.db.user.findUnique({ where: { email } });
     if (!user) return { success: true, message: "If the account exists, a reset link has been generated (dev mode returns token)." };
     const raw = crypto.randomBytes(32).toString("hex");
     await this.db.passwordResetToken.create({ data: { userId: user.id, tokenHash: hashToken(raw), expiresAt: new Date(Date.now() + 3600e3) } });
+    await this.audit.log(user.id, "PASSWORD_RESET_REQUESTED", "User", user.id, null, req);
     const origin = process.env.WEB_ORIGIN || "http://localhost:3000";
     const link = `${origin}/reset-password?token=${raw}`;
     if (smtpConfigured()) await this.email.sendTemplate(user.email, Templates.passwordReset(user.firstName, link)).catch(() => {});
@@ -106,19 +107,21 @@ const refreshMaxAge = () => Math.max(1, parseInt(process.env.REFRESH_TOKEN_DAYS 
    * Consumption is an atomic conditional claim inside the same transaction as the
    * password write, so two concurrent requests cannot both redeem one token.
    */
-  async resetPassword(token: string, password: string) {
+  async resetPassword(token: string, password: string, req?: any) {
     if (!token || !password || password.length < 8) throw new BadRequestException("token and password (min 8) required");
     const rec = await this.db.passwordResetToken.findUnique({ where: { tokenHash: hashToken(token) } });
     if (!rec || rec.usedAt || rec.expiresAt < new Date()) throw new BadRequestException("Token invalid or expired");
     // Hash before opening the transaction so a slow bcrypt call never holds row locks.
     const passwordHash = await bcrypt.hash(password, 10);
-    return this.db.$transaction(async (tx) => {
+    const out = await this.db.$transaction(async (tx) => {
       const claimed = await tx.passwordResetToken.updateMany({ where: { id: rec.id, usedAt: null, expiresAt: { gt: new Date() } }, data: { usedAt: new Date() } });
       if (claimed.count !== 1) throw new BadRequestException("Token invalid or expired");
       await tx.user.update({ where: { id: rec.userId }, data: { passwordHash } });
       await tx.refreshToken.updateMany({ where: { userId: rec.userId, revokedAt: null }, data: { revokedAt: new Date() } });
       return { success: true };
     });
+    await this.audit.log(rec.userId, "PASSWORD_RESET", "User", rec.userId, null, req);
+    return out;
   }
 
   async changePassword(userId: string, currentPassword: string, newPassword: string, req?: any) {
@@ -182,8 +185,9 @@ const refreshMaxAge = () => Math.max(1, parseInt(process.env.REFRESH_TOKEN_DAYS 
     return { success: true };
   }
 
-  async profile(u: JwtUser, dto: ProfileDto) {
+  async profile(u: JwtUser, dto: ProfileDto, req?: any) {
     const { passwordHash, ...safe } = await this.db.user.update({ where: { id: u.sub }, data: dto }) as any;
+    await this.audit.log(u.sub, "PROFILE_UPDATED", "User", u.sub, { fields: Object.keys(dto || {}) }, req);
     return { ...safe, roles: u.roles };
   }
 

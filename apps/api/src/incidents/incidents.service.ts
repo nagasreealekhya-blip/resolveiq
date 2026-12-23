@@ -164,7 +164,7 @@ export class IncidentsService {
     return scrubInternalComments(upd, u);
   }
 
-  async escalate(id: string, u: JwtUser) {
+  async escalate(id: string, u: JwtUser, req?: any) {
     const inc = await assertAccess(this.db, u, id);
     const order = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]; const idx = order.indexOf(inc.priority);
     const next = order[Math.min(3, idx + 1)];
@@ -176,10 +176,11 @@ export class IncidentsService {
         return updated;
       });
     } catch (e) { conflictOrThrow(e); }
+    await this.audit.log(u.sub, "INCIDENT_ESCALATED", "Incident", id, { from: inc.priority, to: next }, req);
     return scrubInternalComments(upd, u);
   }
 
-  async comment(id: string, dto: CommentDto, u: JwtUser) {
+  async comment(id: string, dto: CommentDto, u: JwtUser, req?: any) {
     const inc = await assertAccess(this.db, u, id);
     if (!dto.body?.trim()) throw new BadRequestException("body required");
     if (dto.isInternal && !isAgent(u)) throw new ForbiddenException("Internal notes require agent role");
@@ -187,6 +188,7 @@ export class IncidentsService {
     await history(this.db, id, u.sub, dto.isInternal ? "INTERNAL_NOTE" : "COMMENT");
     const other = inc.assigneeId === u.sub ? inc.reporterId : inc.assigneeId;
     if (other) await this.notify.create(other, "INCIDENT_COMMENT", `Comment on ${inc.title}`, dto.body?.slice(0, 120), "/incidents/" + id);
+    await this.audit.log(u.sub, dto.isInternal ? "INCIDENT_INTERNAL_NOTE_ADDED" : "INCIDENT_COMMENT_ADDED", "Incident", id, { commentId: c.id }, req);
     return c;
   }
 
@@ -234,12 +236,14 @@ export class IncidentsService {
     return { incidentId: inc.id, title: inc.title, status: inc.status, links, events: events.slice(0, Math.min(500, Math.max(1, limit))) };
   }
 
-  async upload(id: string, file: any, u: JwtUser) {
+  async upload(id: string, file: any, u: JwtUser, req?: any) {
     await assertAccess(this.db, u, id);
     validateUploadFile(file);
     const stored = storedNameFor(file.originalname);
     await getAttachmentStorage().put(stored, file.buffer, file.mimetype);
-    return this.db.incidentAttachment.create({ data: { incidentId: id, uploadedById: u.sub, fileName: file.originalname, storedName: stored, mimeType: file.mimetype, sizeBytes: file.size } });
+    const att = await this.db.incidentAttachment.create({ data: { incidentId: id, uploadedById: u.sub, fileName: file.originalname, storedName: stored, mimeType: file.mimetype, sizeBytes: file.size } });
+    await this.audit.log(u.sub, "INCIDENT_ATTACHMENT_UPLOADED", "Incident", id, { attachmentId: att.id, fileName: file.originalname, sizeBytes: file.size }, req);
+    return att;
   }
 
   /** Resolve (and authorise) a download without touching the HTTP response: storage + access checks live here, streaming in the controller. */

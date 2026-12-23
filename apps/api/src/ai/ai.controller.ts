@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Body, Param, Query } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Body, Param, Query, Req } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { AiService } from "./ai.service";
 import { Permissions, CurrentUser, JwtUser } from "../common/auth";
@@ -25,7 +25,7 @@ import { AiFeedbackDto, AiTextDto } from "../common/dtos";
   @Get("predictions") @Permissions("ai:use")
   preds(@Query() q: any, @CurrentUser() u: JwtUser) { return this.ai.predictions(q, u); }
   @Patch("predictions/:id/feedback") @Permissions("ai:use")
-  feedback(@Param("id") id: string, @Body() dto: AiFeedbackDto, @CurrentUser() u: JwtUser) { return this.ai.feedback(id, dto, u); }
+  feedback(@Param("id") id: string, @Body() dto: AiFeedbackDto, @CurrentUser() u: JwtUser, @Req() req: any) { return this.ai.feedback(id, dto, u, req); }
   @Get("risk") @Permissions("ai:use", "analytics:read")
   risk(@CurrentUser() u: JwtUser) { return this.ai.risk(u); }
   @Get("health") @Permissions("ai:use")

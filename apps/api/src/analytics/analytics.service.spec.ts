@@ -68,7 +68,8 @@ function setup(over: any = {}) {
     $transaction: jest.fn(async (ops: any) => Array.isArray(ops) ? Promise.all(ops) : ops()),
     ...over,
   };
-  return { svc: new AnalyticsService(db), db };
+  const audit: any = { log: jest.fn(async () => {}) };
+  return { svc: new AnalyticsService(db, audit), db, audit };
 }
 
 describe("AnalyticsService.overview (SQL aggregates)", () => {

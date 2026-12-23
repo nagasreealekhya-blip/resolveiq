@@ -20,7 +20,7 @@ function setup(over: any = {}) {
     team: { findMany: jest.fn(async () => []) },
     ...over,
   };
-  return { svc: new AiService(db), db };
+  return { svc: new AiService(db, { log: jest.fn(async () => {}) } as any), db };
 }
 
 const PAYLOADS = [

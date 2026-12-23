@@ -24,7 +24,8 @@ function setup(over: any = {}) {
     team: { findMany: jest.fn(async () => []) },
     ...over,
   };
-  return { svc: new AiService(db), db };
+  const audit: any = { log: jest.fn(async () => {}) };
+  return { svc: new AiService(db, audit), db, audit };
 }
 const ollamaJson = (obj: any) => ({ ok: true, json: async () => ({ message: { content: JSON.stringify(obj) } }) });
 const valid = { category: "Network", priority: "HIGH", urgency: "HIGH", impact: "HIGH", confidence: 0.8, explanation: "vpn" };

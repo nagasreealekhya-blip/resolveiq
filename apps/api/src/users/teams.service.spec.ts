@@ -69,14 +69,28 @@ describe("TeamsService behaviour", () => {
   });
 
   it("maps a missing team on update to 404 instead of a Prisma 500", async () => {
-    const { svc } = setup({ team: { update: jest.fn(async () => { const e: any = new Error("not found"); e.code = "P2025"; throw e; }) } });
-    await expect(svc.update("missing", { name: "x" } as any)).rejects.toBeInstanceOf(NotFoundException);
+    const { svc, actor, req } = setup({ team: { update: jest.fn(async () => { const e: any = new Error("not found"); e.code = "P2025"; throw e; }) } });
+    await expect(svc.update("missing", { name: "x" } as any, actor, req)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it("updates a team and audits it", async () => {
+    const { svc, audit, actor, req } = setup();
+    const t: any = await svc.update("t1", { name: "NetOps" } as any, actor, req);
+    expect(t.name).toBe("NetOps");
+    expect(audit.log).toHaveBeenCalledWith("admin1", "TEAM_UPDATED", "Team", "t1", { name: "NetOps" }, req);
   });
 
   it("refuses to delete a team with open incidents", async () => {
-    const { svc, db } = setup({ incident: { count: jest.fn(async () => 2) } });
-    await expect(svc.remove("t1")).rejects.toBeInstanceOf(BadRequestException);
+    const { svc, db, actor, req } = setup({ incident: { count: jest.fn(async () => 2) } });
+    await expect(svc.remove("t1", actor, req)).rejects.toBeInstanceOf(BadRequestException);
     expect(db.team.delete).not.toHaveBeenCalled();
+  });
+
+  it("deletes an empty team and audits it", async () => {
+    const { svc, db, audit, actor, req } = setup();
+    await expect(svc.remove("t1", actor, req)).resolves.toEqual({ success: true });
+    expect(db.team.delete).toHaveBeenCalledWith({ where: { id: "t1" } });
+    expect(audit.log).toHaveBeenCalledWith("admin1", "TEAM_DELETED", "Team", "t1", { name: undefined }, req); // mock delete returns {}
   });
 
   it("adds a member idempotently and audits it", async () => {
@@ -87,9 +101,10 @@ describe("TeamsService behaviour", () => {
     expect(audit.log).toHaveBeenCalledWith("admin1", "TEAM_MEMBER_ADDED", "Team", "t1", { userId: "u1" }, req);
   });
 
-  it("removes a member", async () => {
-    const { svc, db } = setup();
-    await expect(svc.removeMember("t1", "u1")).resolves.toEqual({ success: true });
+  it("removes a member and audits it", async () => {
+    const { svc, db, audit, actor, req } = setup();
+    await expect(svc.removeMember("t1", "u1", actor, req)).resolves.toEqual({ success: true });
     expect(db.teamMember.deleteMany).toHaveBeenCalledWith({ where: { teamId: "t1", userId: "u1" } });
+    expect(audit.log).toHaveBeenCalledWith("admin1", "TEAM_MEMBER_REMOVED", "Team", "t1", { userId: "u1" }, req);
   });
 });

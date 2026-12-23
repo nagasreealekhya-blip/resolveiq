@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, ForbiddenException } from "@nestjs/commo
 import { z } from "zod";
 import { PrismaService } from "../prisma.service";
 import { JwtUser, isAdmin, isManager, isAgent } from "../common/auth";
-import { pagination, paged } from "../common/helpers";
+import { pagination, paged, AuditService } from "../common/helpers";
 import { AiFeedbackDto, AiTextDto } from "../common/dtos";
 import { assertAccess } from "../incidents/incident-access";
 import { EVAL_DATASET } from "./ai-eval.dataset";
@@ -135,7 +135,7 @@ export function llmChat(prompt:string):Promise<string|null>{
 }
 
 @Injectable() export class AiService {
-  constructor(private db:PrismaService){}
+  constructor(private db:PrismaService, private audit: AuditService){}
   private llm(prompt:string){ return llmChat(prompt); }
   async classify(text:string,userId:string,incidentId?:string){
     let result:any=null, provider="heuristic-fallback";
@@ -257,10 +257,12 @@ export function llmChat(prompt:string):Promise<string|null>{
     return paged(data, total, p.page, p.limit);
   }
 
-  async feedback(id: string, dto: AiFeedbackDto, u: JwtUser) {
+  async feedback(id: string, dto: AiFeedbackDto, u: JwtUser, req?: any) {
     const p = await this.db.aIPrediction.findUnique({ where: { id } }); if (!p) throw new NotFoundException();
     if (p.userId && p.userId !== u.sub && !isAdmin(u) && !isManager(u)) throw new ForbiddenException("Only the prediction owner can set feedback");
-    return this.db.aIPrediction.update({ where: { id }, data: { status: dto.accept ? "ACCEPTED" : "REJECTED" } });
+    const updated = await this.db.aIPrediction.update({ where: { id }, data: { status: dto.accept ? "ACCEPTED" : "REJECTED" } });
+    await this.audit.log(u.sub, "AI_PREDICTION_FEEDBACK", "AIPrediction", id, { accepted: !!dto.accept }, req);
+    return updated;
   }
 
   /**

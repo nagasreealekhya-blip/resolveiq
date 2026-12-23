@@ -12,29 +12,29 @@
     "suitesPassed": 67,
     "suitesSkipped": 1,
     "suitesFailed": 0,
-    "testsTotal": 659,
-    "passed": 649,
+    "testsTotal": 661,
+    "passed": 651,
     "skipped": 10,
     "failed": 0,
     "todo": 0,
     "coverage": {
-      "statements": 92,
-      "branches": 79.34,
+      "statements": 91.82,
+      "branches": 78.7,
       "functions": 85.57,
-      "lines": 94.66
+      "lines": 94.64
     }
   },
   "scriptTests": {
-    "files": 11,
-    "tests": 69,
-    "passed": 69,
+    "files": 13,
+    "tests": 80,
+    "passed": 80,
     "failed": 0,
     "skipped": 0,
     "cancelled": 0
   },
   "docs": {
-    "markdownFiles": 71,
-    "relativeLinks": 67,
+    "markdownFiles": 73,
+    "relativeLinks": 69,
     "brokenLinks": 0
   },
   "sharedContracts": {
@@ -42,10 +42,10 @@
     "withAtLeastTwoConsumers": 14
   },
   "web": {
-    "files": 88,
+    "files": 97,
     "cycles": 0,
     "moduleViolations": 0,
-    "modules": 7
+    "modules": 11
   },
   "sbom": {
     "components": 1006

@@ -17,10 +17,10 @@ import { ServiceRequestsService } from "./service-requests.service";
   get(@Param("id") id: string, @CurrentUser() u: JwtUser) { return this.svc.get(id, u); }
 
   @Patch(":id") @Permissions("requests:create", "requests:read")
-  update(@Param("id") id: string, @Body() dto: UpdateServiceRequestDto, @CurrentUser() u: JwtUser) { return this.svc.update(id, dto, u); }
+  update(@Param("id") id: string, @Body() dto: UpdateServiceRequestDto, @CurrentUser() u: JwtUser, @Req() req: any) { return this.svc.update(id, dto, u, req); }
 
   @Post(":id/approve") @Permissions("requests:approve") @Idempotent() @UseInterceptors(IdempotencyInterceptor)
   approve(@Param("id") id: string, @Body() dto: ApproveDto, @CurrentUser() u: JwtUser, @Req() req: any) { return this.svc.approve(id, dto, u, req); }
 
-  @Delete(":id") @Permissions("requests:approve") remove(@Param("id") id: string) { return this.svc.remove(id); }
+  @Delete(":id") @Permissions("requests:approve") remove(@Param("id") id: string, @CurrentUser() u: JwtUser, @Req() req: any) { return this.svc.remove(id, u, req); }
 }

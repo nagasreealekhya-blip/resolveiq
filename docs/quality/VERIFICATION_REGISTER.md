@@ -47,6 +47,7 @@ code. External reviews are recorded as pending until actually completed.
 | T21 | Dependency-free script fitness checks unit-tested | VERIFIED | `node --test scripts/lib/*.test.mjs`: 60/60 across 8 files (new shared-consumer 6/6 + import-graph 6/6 wired into CI) | 2026-12-22 |
 | T22 | Workflow idempotent replay, retry exhaustion and permanent failure on real Postgres | VERIFIED | `integration-db.spec.ts`: replayed event skipped with exactly one run/mutation; transient `send_email` failure -> 3 attempts persisted `DEAD_LETTER`; permanent `assign_team` error -> 1 attempt `FAILED` | 2026-12-22 |
 | T23 | Chromium E2E regression on a production build after the admin-module migration | VERIFIED | Playwright Chromium against `next start` + API on a scratch seeded DB: 51 passed / 12 skipped / 0 failed (skips = opt-in pixel baselines). Full 3-browser matrix not rerun | 2026-12-22 |
+| T24 | Sensitive mutations audited (endpoint coverage matrix) | VERIFIED (static) | `scripts/audit-coverage.mjs --check`: 88/88 non-GET OpenAPI operations classified - 76 mapped to audit action literals verified next to an `audit.log(`/`auditLog.create(` call in production API source, 12 explicit self-service/low-risk exemptions; `docs/audit/AUDIT_COVERAGE.md` drift-gated, unit tests 6/6. Live runtime audit-row persistence is not individually re-queried for all 88 operations; per-service unit tests assert key actions and the live write-path sweep exercises the handlers | 2026-12-23 |
 
 ## Architecture and backend
 

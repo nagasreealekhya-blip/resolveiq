@@ -34,12 +34,12 @@ describe("AiController delegation", () => {
     await c.summarize({ text: "x" } as any, u);
     await c.trends();
     await c.preds({} as any, u);
-    await c.feedback("p1", { accept: true } as any, u);
+    await c.feedback("p1", { accept: true } as any, u, {});
     await c.risk(u);
     expect(ai.summarizeIncident).toHaveBeenCalledWith({ text: "x" }, u);
     expect(ai.trends).toHaveBeenCalled();
     expect(ai.predictions).toHaveBeenCalled();
-    expect(ai.feedback).toHaveBeenCalledWith("p1", { accept: true }, u);
+    expect(ai.feedback).toHaveBeenCalledWith("p1", { accept: true }, u, {});
     expect(ai.risk).toHaveBeenCalledWith(u);
   });
 

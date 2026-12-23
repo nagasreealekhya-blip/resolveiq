@@ -60,7 +60,7 @@ export class ChangesService {
     return c;
   }
 
-  async update(id: string, dto: UpdateChangeDto) {
+  async update(id: string, dto: UpdateChangeDto, u?: JwtUser, req?: any) {
     // Approval states are only reachable through the dedicated approve endpoint.
     if (["APPROVED", "REJECTED", "PENDING_APPROVAL"].includes(dto.status || ""))
       throw new ForbiddenException("Approval status can only change via POST /changes/:id/approve");
@@ -70,8 +70,11 @@ export class ChangesService {
     if (dto.plannedEnd) d.plannedEnd = new Date(dto.plannedEnd);
     const cur = await this.db.changeRequest.findUnique({ where: { id } });
     if (!cur) throw new NotFoundException();
-    try { return await this.db.changeRequest.update({ where: { id, ...versionWhere(cur) }, data: { ...d, version: { increment: 1 } }, include: this.inc }); }
+    let upd;
+    try { upd = await this.db.changeRequest.update({ where: { id, ...versionWhere(cur) }, data: { ...d, version: { increment: 1 } }, include: this.inc }); }
     catch (e) { conflictOrThrow(e); }
+    if (u) await this.audit.log(u.sub, "CHANGE_UPDATED", "ChangeRequest", id, d, req);
+    return upd;
   }
 
   async approve(id: string, dto: ApproveDto, u: JwtUser, req: any) {
@@ -99,8 +102,9 @@ export class ChangesService {
     return upd;
   }
 
-  async remove(id: string) {
+  async remove(id: string, u?: JwtUser, req?: any) {
     await this.db.changeRequest.delete({ where: { id } });
+    if (u) await this.audit.log(u.sub, "CHANGE_DELETED", "ChangeRequest", id, null, req);
     return { success: true };
   }
 }

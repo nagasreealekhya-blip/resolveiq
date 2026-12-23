@@ -64,7 +64,7 @@ import { srInclude } from "./sr-include";
     return sr;
   }
 
-  async update(id: string, dto: UpdateServiceRequestDto, u: JwtUser) {
+  async update(id: string, dto: UpdateServiceRequestDto, u: JwtUser, req?: any) {
     const sr = await this.get(id, u);
     const isStaff = isManager(u) || sr.assigneeId === u.sub || sr.approverId === u.sub;
     // Requesters may only edit descriptive fields on still-open requests — never status/assignment/approver (self-approval escalation).
@@ -75,8 +75,11 @@ import { srInclude } from "./sr-include";
     if (["APPROVED", "REJECTED", "PENDING_APPROVAL"].includes(data.status)) throw new ForbiddenException("Approval status can only change via POST /service-requests/:id/approve");
     if (data.approverId && data.approverId !== sr.approverId) await this.assertValidApprover(data.approverId, sr.requesterId);
     if (data.status === "FULFILLED") data.fulfilledAt = new Date();
-    try { return await this.db.serviceRequest.update({ where: { id, ...versionWhere(sr) }, data: { ...data, version: { increment: 1 } }, include: srInclude }); }
+    let upd;
+    try { upd = await this.db.serviceRequest.update({ where: { id, ...versionWhere(sr) }, data: { ...data, version: { increment: 1 } }, include: srInclude }); }
     catch (e) { conflictOrThrow(e); }
+    await this.audit.log(u.sub, "SERVICE_REQUEST_UPDATED", "ServiceRequest", id, data, req);
+    return upd;
   }
 
   async approve(id: string, dto: ApproveDto, u: JwtUser, req: any) {
@@ -88,9 +91,10 @@ import { srInclude } from "./sr-include";
     // Approval record + status flip atomically (recordDecision).
     const upd = await this.recordDecision(id, status, dto.comment, u.sub, isAdmin(u));
     await this.notify.create(sr.requesterId, "SR_APPROVAL_DECISION", `Request ${status.toLowerCase()}: ${sr.title}`, dto.comment, "/service-requests");
-    await this.audit.log(u.sub, "SERVICE_REQUEST_" + status, "ServiceRequest", id, { comment: dto.comment }, req);
+    const auditAction = status === "APPROVED" ? "SERVICE_REQUEST_APPROVED" : "SERVICE_REQUEST_REJECTED";
+    await this.audit.log(u.sub, auditAction, "ServiceRequest", id, { comment: dto.comment }, req);
     return upd;
   }
 
-  async remove(id: string) { await this.db.serviceRequest.delete({ where: { id } }); return { success: true }; }
+  async remove(id: string, u?: JwtUser, req?: any) { await this.db.serviceRequest.delete({ where: { id } }); if (u) await this.audit.log(u.sub, "SERVICE_REQUEST_DELETED", "ServiceRequest", id, null, req); return { success: true }; }
 }

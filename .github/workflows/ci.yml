@@ -73,9 +73,14 @@ jobs:
           scripts/lib/env-reference.test.mjs
           scripts/lib/evidence.test.mjs
           scripts/lib/backup.test.mjs
+          scripts/lib/audit-coverage.test.mjs
       # Static checks for edge rate limits, SLO rules and Alertmanager routing.
       - name: Operational config static checks
         run: node scripts/ops-config-check.mjs
+      # Every documented mutation operation must map to an audit action present in
+      # production API source, or carry an explicit exemption reason.
+      - name: Mutation audit-coverage matrix (static)
+        run: node scripts/audit-coverage.mjs --check
       # SBOM is deterministic from pnpm-lock.yaml (timestamp ignored); fail on drift.
       - name: SBOM drift check
         run: node scripts/sbom.mjs --check

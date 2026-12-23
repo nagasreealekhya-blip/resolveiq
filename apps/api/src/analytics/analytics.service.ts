@@ -6,6 +6,7 @@ import { SnapshotDto } from "../common/dtos";
 import { getSharedState } from "../common/shared-state";
 import { publicUserSelect } from "../common/sanitize";
 import { range } from "./analytics.utils";
+import { AuditService } from "../common/helpers";
 
 /**
  * Who may see which incidents in analytics. Mirrors the incident list rule
@@ -22,7 +23,7 @@ type Visibility = { all: boolean; reporterId?: string; agentId?: string; teamIds
  * now compute counts/averages/compliance/trend in one aggregated query each.
  */
 @Injectable() export class AnalyticsService {
-  constructor(private db: PrismaService) {}
+  constructor(private db: PrismaService, private audit: AuditService) {}
 
   /** Resolve the caller's incident visibility once per request; every query below reuses it. */
   private async visibility(u?: JwtUser): Promise<Visibility> {
@@ -213,10 +214,11 @@ type Visibility = { all: boolean; reporterId?: string; agentId?: string; teamIds
     return { cards, saved, period: { from, to } };
   }
 
-  async snapshot(dto: SnapshotDto, u: JwtUser) {
+  async snapshot(dto: SnapshotDto, u: JwtUser, req?: any) {
     const s = await this.scorecards({ days: dto.days || 30 }, u);
     // One transaction: a partial snapshot would silently skew historical comparisons.
     const created = await this.db.$transaction(s.cards.map(c => this.db.serviceScorecard.create({ data: { userId: c.userId, periodStart: new Date(Date.now() - 30 * 864e5), periodEnd: new Date(), ticketsResolved: c.ticketsResolved, avgResponseMinutes: c.avgResponseMinutes, avgResolutionMinutes: c.avgResolutionMinutes, slaCompliance: c.slaCompliance, reopenedRate: c.reopenedRate, workload: c.workload, snapshot: c } })));
+    await this.audit.log(u.sub, "SCORECARD_SNAPSHOT_CREATED", "ServiceScorecard", undefined, { count: created.length, days: dto.days || 30 }, req);
     return created;
   }
 }
