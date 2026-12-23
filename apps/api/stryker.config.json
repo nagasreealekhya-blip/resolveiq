@@ -11,7 +11,11 @@
   "mutate": [
     "src/ops/sla.service.ts",
     "src/misc/changes.service.ts",
-    "src/mfa/totp.ts"
+    "src/mfa/totp.ts",
+    "src/mfa/mfa-crypto.service.ts",
+    "src/domain/risk-scoring.ts",
+    "src/common/step-up.ts",
+    "src/common/sanitize.ts"
   ],
   "coverageAnalysis": "perTest",
   "concurrency": 2,

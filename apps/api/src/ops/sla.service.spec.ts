@@ -131,3 +131,69 @@ describe("SlaService listings and holiday writes", () => {
     expect(db.holiday.update.mock.calls[1][0].data).toEqual({ name: "Xmas 2", region: undefined });
   });
 });
+
+describe("SlaService mutation hardening", () => {
+  // These pin the exact Prisma arguments / audit payloads that a surviving mutant
+  // could otherwise change silently (report from Stryker, 2026-12-23).
+  it("policies includes the category relation and counts without a filter", async () => {
+    const { svc, db } = setup();
+    await svc.policies({});
+    expect(db.sLAPolicy.findMany.mock.calls[0][0].include).toEqual({ category: true });
+    expect(db.sLAPolicy.count).toHaveBeenCalledWith();
+  });
+  it("createPolicy keeps isActive=false and audits the exact payload", async () => {
+    const { svc, db, audit } = setup();
+    await svc.createPolicy({ name: "Bronze", responseMinutes: 10, resolutionMinutes: 20, isActive: false, priority: "LOW", categoryId: "c1" } as any, u, req);
+    const data = db.sLAPolicy.create.mock.calls[0][0].data;
+    expect(data.isActive).toBe(false);
+    expect(data.priority).toBe("LOW");
+    expect(data.categoryId).toBe("c1");
+    expect(audit.log.mock.calls[0]).toEqual(["mgr1", "SLA_POLICY_CREATED", "SLAPolicy", "pol1", { name: "Bronze" }, req]);
+  });
+  it("updatePolicy passes every allowlisted field through", async () => {
+    const { svc, db } = setup();
+    await svc.updatePolicy("pol1", { name: "N", description: "D", priority: "HIGH", categoryId: "c1", timezone: "UTC", isActive: false } as any);
+    expect(db.sLAPolicy.update.mock.calls[0][0]).toEqual({
+      where: { id: "pol1" },
+      data: { name: "N", description: "D", priority: "HIGH", categoryId: "c1", timezone: "UTC", isActive: false },
+    });
+  });
+  it("updatePolicy with a minimal dto writes only that field (no undefined keys)", async () => {
+    const { svc, db } = setup();
+    await svc.updatePolicy("pol1", { name: "Only" } as any);
+    const data = db.sLAPolicy.update.mock.calls[0][0].data;
+    expect(Object.keys(data)).toEqual(["name"]);
+  });
+  it("breaches sends the full query shape to findMany and count", async () => {
+    const { svc, db } = setup();
+    await svc.breaches({ page: "1", limit: "20" });
+    const arg = db.sLAEvent.findMany.mock.calls[0][0];
+    expect(arg).toMatchObject({ skip: 0, take: 20, orderBy: { createdAt: "desc" }, include: { incident: true, policy: true } });
+    expect(arg.where).toEqual({ type: { in: ["RESPONSE_BREACH", "RESOLUTION_BREACH"] } });
+    expect(db.sLAEvent.count).toHaveBeenCalledWith({ where: arg.where });
+  });
+  it("compliance survives an empty aggregate row", async () => {
+    const { svc } = setup({ $queryRaw: jest.fn(async () => []) });
+    await expect(svc.compliance()).resolves.toEqual({ resolvedWithDeadline: 0, withinDeadline: 0, compliance: 100 });
+  });
+  it("createHoliday defaults the region to IN and audits the exact payload", async () => {
+    const prev = process.env.SLA_REGION;
+    delete process.env.SLA_REGION;
+    try {
+      const { svc, db, audit } = setup();
+      await svc.createHoliday({ date: "2026-12-25", name: "Christmas" } as any, u, req);
+      expect(db.holiday.create.mock.calls[0][0].data.region).toBe("IN");
+      expect(audit.log.mock.calls[0]).toEqual(["mgr1", "HOLIDAY_CREATED", "Holiday", "h1", { date: "2026-12-25", name: "Christmas" }, req]);
+    } finally { if (prev === undefined) delete process.env.SLA_REGION; else process.env.SLA_REGION = prev; }
+  });
+  it("createHoliday prefers an explicit dto region over the environment", async () => {
+    const { svc, db } = setup();
+    await svc.createHoliday({ date: "2026-12-25", name: "X", region: "US" } as any, u, req);
+    expect(db.holiday.create.mock.calls[0][0].data.region).toBe("US");
+  });
+  it("updateHoliday targets the row by id", async () => {
+    const { svc, db } = setup();
+    await svc.updateHoliday("h1", { name: "N" } as any);
+    expect(db.holiday.update.mock.calls[0][0].where).toEqual({ id: "h1" });
+  });
+});
