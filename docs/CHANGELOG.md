@@ -11,7 +11,7 @@ live in [`RELEASE_NOTES.md`](RELEASE_NOTES.md); this file is the concise version
 - Fault injection test suite for infrastructure failures (database pool exhaustion, unreachable DB, SMTP failure, Redis outage)
 
 ### Changed
-- Analytics overview: consolidated 11+ sequential DB round trips into ~5 parallel raw SQL queries (breakdown UNION ALL, agent workload conditional aggregation, targeted team/agent lookups)
+- Analytics overview: consolidated 11+ sequential DB round trips into ~5 parallel raw SQL queries (breakdown UNION ALL, agent workload conditional aggregation, targeted team/agent lookups). Measured: p95 519ms → 316ms at 100 concurrency, throughput 212 → 466 rps, 0 errors across 25/50/100 concurrency ladder.
 - AI heuristic: added security/hardware/access/email keywords; held-out category accuracy 73.7% → 94.9%, macro F1 0.731 → 0.948
 
 ### Deprecated
