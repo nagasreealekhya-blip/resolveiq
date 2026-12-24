@@ -1,5 +1,14 @@
 # Implementation Status
-Updated: 2026-12-17 — audit+development pass (docs/FINAL_PROJECT_REPORT.md) followed by production-readiness pass (docs/PRODUCTION_READINESS_REPORT.md): DTO conversion, DB-reloaded permission claims, correlation IDs/structured logs/error filter, baseline migration, Docker fresh-stack + Ollama live + load@100 + backup/restore verification. Prior 2026-12-16 status: all 20 phases complete; Phase 20 verification, hardening round and Docker compose stack verification recorded below and in README.
+Updated: 2026-12-24 — All 10/10 program work committed through tags v2.0.0, v2.1.0, v2.2.0. See git log for full history.
+
+**Reconciliation (2026-12-24):** Throughout this document, many entries end with "**Not committed.**" Those entries described work verified locally but not yet pushed. As of 2026-12-24, **all verified work is committed**:
+
+- **v2.0.0** (commit a3eb373 → 727baf1 → ad2f807): 10/10 engineering program baseline, runtime contract validation, SSE notifications, idempotency keys, field sanitization, workflow audit atomicity, real-Postgres workflow/concurrency tests, generated evidence, configuration reference, archived historical reports, frontend domain modules, ADRs 0012-0017, backup/restore, SLO runbooks, SBOM, provenance/edge/SLO static gates, authorization matrix, audit coverage (88/88 mutations), backup automation, modules completion, observability depth, image provenance.
+- **v2.1.0** (commit 0ca874e → e2373a8): Fault injection test suite (DB pool exhaustion, unreachable DB, SMTP failure, Redis outage), AI heuristic keyword expansion — held-out category accuracy 73.7% → 94.9%, macro F1 0.731 → 0.948.
+- **v2.2.0** (commit e2242dd → 56c4760): Analytics overview performance optimization — consolidated 11+ sequential DB round trips into ~5 parallel raw SQL queries. Measured p95 519ms → 316ms at 100 concurrency, throughput 212 → 466 rps, 0 errors across 25/50/100 concurrency ladder. UNION ALL type ambiguity fix.
+
+All "Not committed" markers in this document are now superseded by the committed tags above. Remaining gaps to 10/10 are **external-resource dependent** (staging host, pen tester, Redis failover host, alerting channel, public hosting) — see `docs/quality/VERIFICATION_REGISTER.md` for the complete status classification.
+
 
 | Phase | Area | Status |
 1 Environment inspection | Done — Node 24.18, npm 11.16, PG16 running, Ollama qwen3.5:9b present, Docker daemon off, pnpm via corepack (9.0.0 pinned)

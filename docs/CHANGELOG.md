@@ -9,10 +9,15 @@ live in [`RELEASE_NOTES.md`](RELEASE_NOTES.md); this file is the concise version
 
 ### Added
 - Fault injection test suite for infrastructure failures (database pool exhaustion, unreachable DB, SMTP failure, Redis outage)
+- Staging deployment package: `.env.staging.example`, `docs/operations/STAGING_DEPLOY.md`, `docs/operations/REDIS_FAILOVER_TEST.md`, `docs/operations/PITR.md`
+- Alertmanager external channel config: `ops/alertmanager/alertmanager.staging.yml` (Slack/PagerDuty/email/webhook)
+- Penetration test execution checklist: `docs/security/PEN_TEST_EXECUTION.md`
+- 10/10 readiness checklist: `docs/quality/10_OF_10_READINESS.md` (all 13 areas scored, external resources identified)
 
 ### Changed
 - Analytics overview: consolidated 11+ sequential DB round trips into ~5 parallel raw SQL queries (breakdown UNION ALL, agent workload conditional aggregation, targeted team/agent lookups). Measured: p95 519ms → 316ms at 100 concurrency, throughput 212 → 466 rps, 0 errors across 25/50/100 concurrency ladder.
 - AI heuristic: added security/hardware/access/email keywords; held-out category accuracy 73.7% → 94.9%, macro F1 0.731 → 0.948
+- `IMPLEMENTATION_STATUS.md`: reconciliation banner documenting all verified work committed through v2.0.0/v2.1.0/v2.2.0
 
 ### Deprecated
 ### Removed
