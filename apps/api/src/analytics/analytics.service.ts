@@ -117,19 +117,20 @@ type Visibility = { all: boolean; reporterId?: string; agentId?: string; teamIds
     return pending;
   }
 
-  /** One raw SQL query that replaces three Prisma groupBy calls (priority, status, category) plus the category name lookup. */
+  /** One raw SQL query that replaces three Prisma groupBy calls (priority, status, category). Category names are looked up separately (small table). */
   private async breakdown(q: any, v: Visibility, from: Date, to: Date) {
     const where = this.baseWhere(q, v, from, to);
     const rows = await this.db.$queryRaw<any[]>`
-      SELECT 'priority' AS dimension, "priority" AS key, count(*)::int AS count, NULL::text AS label
+      SELECT 'priority' AS dimension, "priority"::text AS key, count(*)::int AS count
       FROM "Incident" WHERE ${where} AND "deletedAt" IS NULL GROUP BY "priority"
       UNION ALL
-      SELECT 'status' AS dimension, "status" AS key, count(*)::int AS count, NULL::text AS label
+      SELECT 'status' AS dimension, "status"::text AS key, count(*)::int AS count
       FROM "Incident" WHERE ${where} AND "deletedAt" IS NULL GROUP BY "status"
       UNION ALL
-      SELECT 'category' AS dimension, "categoryId" AS key, count(*)::int AS count, c."name" AS label
-      FROM "Incident" i LEFT JOIN "IncidentCategory" c ON c."id" = i."categoryId"
-      WHERE ${where} AND i."deletedAt" IS NULL GROUP BY i."categoryId", c."name"`;
+      SELECT 'category' AS dimension, "categoryId"::text AS key, count(*)::int AS count
+      FROM "Incident" WHERE ${where} AND "deletedAt" IS NULL AND "categoryId" IS NOT NULL GROUP BY "categoryId"`;
+    const cats = await this.db.incidentCategory.findMany({ select: { id: true, name: true } });
+    const catMap = new Map(cats.map(c => [c.id, c.name]));
     const byPriority: { priority: string; _count: number }[] = [];
     const byStatus: { status: string; _count: number }[] = [];
     const byCategory: { category: string; count: number }[] = [];
@@ -137,7 +138,7 @@ type Visibility = { all: boolean; reporterId?: string; agentId?: string; teamIds
       const count = Number(r.count);
       if (r.dimension === "priority") byPriority.push({ priority: r.key, _count: count });
       else if (r.dimension === "status") byStatus.push({ status: r.key, _count: count });
-      else byCategory.push({ category: r.label ?? "Uncategorized", count });
+      else byCategory.push({ category: catMap.get(r.key) ?? "Uncategorized", count });
     }
     return { byPriority, byStatus, byCategory };
   }
