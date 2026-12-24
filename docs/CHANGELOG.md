@@ -8,6 +8,15 @@ live in [`RELEASE_NOTES.md`](RELEASE_NOTES.md); this file is the concise version
 ## [Unreleased]
 
 ### Added
+### Changed
+### Deprecated
+### Removed
+### Fixed
+### Security
+
+## [2.0.0] - 2026-12-23
+
+### Added
 - **10/10 engineering program** (on `main` after v1.2.0):
   - runtime request/response contract validation for every OpenAPI operation, including the full
     write-path sweep with chained fixtures;
