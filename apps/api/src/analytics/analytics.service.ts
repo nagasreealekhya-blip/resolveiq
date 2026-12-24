@@ -117,12 +117,77 @@ type Visibility = { all: boolean; reporterId?: string; agentId?: string; teamIds
     return pending;
   }
 
+  /** One raw SQL query that replaces three Prisma groupBy calls (priority, status, category) plus the category name lookup. */
+  private async breakdown(q: any, v: Visibility, from: Date, to: Date) {
+    const where = this.baseWhere(q, v, from, to);
+    const rows = await this.db.$queryRaw<any[]>`
+      SELECT 'priority' AS dimension, "priority" AS key, count(*)::int AS count, NULL::text AS label
+      FROM "Incident" WHERE ${where} AND "deletedAt" IS NULL GROUP BY "priority"
+      UNION ALL
+      SELECT 'status' AS dimension, "status" AS key, count(*)::int AS count, NULL::text AS label
+      FROM "Incident" WHERE ${where} AND "deletedAt" IS NULL GROUP BY "status"
+      UNION ALL
+      SELECT 'category' AS dimension, "categoryId" AS key, count(*)::int AS count, c."name" AS label
+      FROM "Incident" i LEFT JOIN "IncidentCategory" c ON c."id" = i."categoryId"
+      WHERE ${where} AND i."deletedAt" IS NULL GROUP BY i."categoryId", c."name"`;
+    const byPriority: { priority: string; _count: number }[] = [];
+    const byStatus: { status: string; _count: number }[] = [];
+    const byCategory: { category: string; count: number }[] = [];
+    for (const r of rows) {
+      const count = Number(r.count);
+      if (r.dimension === "priority") byPriority.push({ priority: r.key, _count: count });
+      else if (r.dimension === "status") byStatus.push({ status: r.key, _count: count });
+      else byCategory.push({ category: r.label ?? "Uncategorized", count });
+    }
+    return { byPriority, byStatus, byCategory };
+  }
+
+  /** One raw SQL query that replaces two groupBy calls (open + resolved per agent). */
+  private async agentWorkload(q: any, v: Visibility, from: Date, to: Date) {
+    const vis = this.visibilitySql(v);
+    const rows = await this.db.$queryRaw<any[]>`
+      SELECT "assigneeId" AS id,
+        count(*) FILTER (WHERE "status" NOT IN ('RESOLVED','CLOSED')) AS open_n,
+        count(*) FILTER (WHERE "status" IN ('RESOLVED','CLOSED') AND "createdAt" >= (${from}::timestamptz AT TIME ZONE 'UTC') AND "createdAt" <= (${to}::timestamptz AT TIME ZONE 'UTC')) AS res_n
+      FROM "Incident"
+      WHERE "deletedAt" IS NULL AND "assigneeId" IS NOT NULL ${vis ? Prisma.sql`AND (${vis})` : Prisma.empty}
+      GROUP BY "assigneeId"`;
+    const workload: { agentId: string; agent: string; assigned: number; resolved: number }[] = [];
+    // Only fetch agent names for agents that actually have visible incidents.
+    const agentIds = rows.map(r => r.id);
+    if (agentIds.length) {
+      const agents = await this.db.user.findMany({ where: { id: { in: agentIds } }, select: { id: true, firstName: true, lastName: true } });
+      const nameMap = new Map(agents.map(a => [a.id, `${a.firstName} ${a.lastName}`]));
+      for (const r of rows) {
+        workload.push({ agentId: r.id, agent: nameMap.get(r.id) ?? r.id, assigned: Number(r.open_n ?? 0), resolved: Number(r.res_n ?? 0) });
+      }
+    }
+    return workload;
+  }
+
+  /** Team workload: only teams referenced by visible incidents. */
+  private async teamWorkload(q: any, v: Visibility, from: Date, to: Date) {
+    if (v.all) {
+      const teams = await this.db.team.findMany({ select: { id: true, name: true, _count: { select: { incidents: true } } } });
+      return teams.map(t => ({ id: t.id, name: t.name, _count: { incidents: (t._count as any)?.incidents ?? 0 } }));
+    }
+    const counts = await this.db.$queryRaw<any[]>`
+      SELECT "teamId" AS id, count(*)::int AS n
+      FROM "Incident" WHERE "deletedAt" IS NULL AND "teamId" IS NOT NULL ${Prisma.sql`AND (${this.visibilitySql(v)})`}
+      GROUP BY "teamId"`;
+    if (!counts.length) return [];
+    const teamIds = counts.map(r => r.id);
+    const teams = await this.db.team.findMany({ where: { id: { in: teamIds } }, select: { id: true, name: true } });
+    const countMap = new Map(counts.map(r => [r.id, Number(r.n)]));
+    return teams.map(t => ({ id: t.id, name: t.name, _count: { incidents: countMap.get(t.id) ?? 0 } }));
+  }
+
   private async computeOverview(q: any, u: JwtUser) {
     const { from, to } = range(q);
     const v = await this.visibility(u);
-    const base = this.baseObject(q, v, from, to);
     const where = this.baseWhere(q, v, from, to);
-    const [aggRows, trendRows] = await Promise.all([
+    // One combined aggregate + one trend query + three small breakdown queries run in parallel.
+    const [aggRows, trendRows, breakdown, workload, teamWork, recent] = await Promise.all([
       this.db.$queryRaw<any[]>`
         SELECT
           count(*)                                                              AS total,
@@ -139,48 +204,21 @@ type Visibility = { all: boolean; reporterId?: string; agentId?: string; teamIds
       this.db.$queryRaw<any[]>`
         SELECT to_char(date_trunc('day', "createdAt"), 'YYYY-MM-DD') AS date, count(*)::int AS count
         FROM "Incident" WHERE ${where} GROUP BY 1 ORDER BY 1`,
+      this.breakdown(q, v, from, to),
+      this.agentWorkload(q, v, from, to),
+      this.teamWorkload(q, v, from, to),
+      this.db.incidentHistory.findMany({ where: v.all ? {} : { incident: this.visibilityWhere(v) }, orderBy: { createdAt: "desc" }, take: 10, include: { actor: { select: { firstName: true, lastName: true } }, incident: { select: { id: true, title: true } } } }),
     ]);
     const a: any = aggRows[0] || {};
     const total = Number(a.total ?? 0), resolved = Number(a.resolved ?? 0), closed = Number(a.closed ?? 0);
     const withDue = Number(a.with_due ?? 0), within = Number(a.within_due ?? 0);
     const trendArr = trendRows.map((r: any) => ({ date: r.date, count: Number(r.count) }));
-
-    const [byPriority, byStatus, byCategoryRaw] = await Promise.all([
-      this.db.incident.groupBy({ by: ["priority"], where: base, _count: true }),
-      this.db.incident.groupBy({ by: ["status"], where: base, _count: true }),
-      this.db.incident.groupBy({ by: ["categoryId"], where: base, _count: true }),
-    ]);
-    const cats = await this.db.incidentCategory.findMany();
-    const byCategory = byCategoryRaw.map(r => ({ category: cats.find(c => c.id === r.categoryId)?.name || "Uncategorized", count: (r._count as any) }));
-
-    // Workload groupBys are filtered by the same visibility rule (employees: own reports;
-    // agents: own/team/untriaged; managers: all) so no aggregate reveals incidents the caller cannot open.
-    const agentWork = await this.db.user.findMany({ where: { userRoles: { some: { role: { name: "AGENT" } } } }, select: { id: true, firstName: true, lastName: true } });
-    const ownScope = this.visibilityWhere(v);
-    const [openByAgent, resByAgent] = await Promise.all([
-      this.db.incident.groupBy({ by: ["assigneeId"], where: { deletedAt: null, status: { notIn: ["RESOLVED", "CLOSED"] }, assigneeId: { not: null }, ...ownScope }, _count: true }),
-      this.db.incident.groupBy({ by: ["assigneeId"], where: { status: { in: ["RESOLVED", "CLOSED"] }, createdAt: { gte: from, lte: to }, assigneeId: { not: null }, ...ownScope }, _count: true }),
-    ]);
-    const openMap = new Map(openByAgent.map(r => [r.assigneeId, (r._count as any)])); const resMap = new Map(resByAgent.map(r => [r.assigneeId, (r._count as any)]));
-    const workload = agentWork.map(a2 => ({ agent: `${a2.firstName} ${a2.lastName}`, agentId: a2.id, assigned: openMap.get(a2.id) || 0, resolved: resMap.get(a2.id) || 0 }))
-      .filter(w => v.all || w.assigned > 0 || w.resolved > 0); // don't reveal which agents exist/work, only those on visible incidents
-    let teamWork;
-    if (!v.all) {
-      // Only teams of the caller's visible incidents, with counts limited to those incidents.
-      const myTeamCounts = await this.db.incident.groupBy({ by: ["teamId"], where: { deletedAt: null, ...this.visibilityWhere(v), teamId: { not: null } }, _count: { _all: true } });
-      const countMap = new Map(myTeamCounts.map(r => [r.teamId, r._count._all]));
-      const teams = await this.db.team.findMany({ where: { id: { in: [...countMap.keys()] as string[] } }, select: { id: true, name: true } });
-      teamWork = teams.map(t => ({ id: t.id, name: t.name, _count: { incidents: countMap.get(t.id) || 0 } }));
-    } else {
-      teamWork = await this.db.team.findMany({ select: { id: true, name: true, _count: { select: { incidents: true } } } });
-    }
-    const recent = await this.db.incidentHistory.findMany({ where: v.all ? {} : { incident: this.visibilityWhere(v) }, orderBy: { createdAt: "desc" }, take: 10, include: { actor: { select: { firstName: true, lastName: true } }, incident: { select: { id: true, title: true } } } });
     return {
       total, open: Number(a.open ?? 0), critical: Number(a.critical ?? 0), resolved, resolvedPlusClosed: resolved + closed, overdue: Number(a.overdue ?? 0),
       slaCompliance: withDue ? +(within / withDue * 100).toFixed(2) : 100,
       avgResponseMinutes: a.avg_resp != null ? +Number(a.avg_resp).toFixed(1) : null,
       avgResolutionMinutes: a.avg_res != null ? +Number(a.avg_res).toFixed(1) : null,
-      byPriority, byStatus, byCategory, trend: trendArr, agentWorkload: workload, teamWorkload: teamWork, recentActivity: recent,
+      byPriority: breakdown.byPriority, byStatus: breakdown.byStatus, byCategory: breakdown.byCategory, trend: trendArr, agentWorkload: workload, teamWorkload: teamWork, recentActivity: recent,
       definitions: { slaCompliance: "resolved incidents with resolvedAt <= resolutionDueAt ÷ resolved with deadline ×100", avgResponse: "respondedAt-createdAt for resolved incidents (minutes)", avgResolution: "resolvedAt-createdAt (minutes)" },
     };
   }

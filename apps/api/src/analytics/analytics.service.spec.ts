@@ -4,10 +4,9 @@ import { metrics } from "../common/metrics";
 
 /**
  * SQL-aggregation contract for overview/scorecards (10/10 Phase 3):
- * counts/averages/compliance come from ONE aggregated raw query (no loading
+ * counts/averages/compliance come from raw aggregated queries (no loading
  * every incident into memory); trend is a date_trunc group-by; scorecards are
- * one grouped query for all agents. Mocks distinguish the two raw queries by
- * their SQL text.
+ * one grouped query for all agents. Mocks distinguish raw queries by SQL text.
  *
  * The overview cache is disabled for these contract tests (they assert DB calls);
  * the cache itself is covered by its own describe at the end of the file.
@@ -45,6 +44,12 @@ const aggRow = {
   with_due: 25n, within_due: 20n, overdue: 7n, avg_resp: 42.34, avg_res: 1500.06,
 };
 
+const breakdownRows = [
+  { dimension: "priority", key: "HIGH", count: 40n, label: null },
+  { dimension: "status", key: "OPEN", count: 40n, label: null },
+  { dimension: "category", key: "c1", count: 30n, label: "Network" },
+];
+
 function setup(over: any = {}) {
   const db: any = {
     $queryRaw: jest.fn(async (strings: any, ..._values: any[]) => {
@@ -52,6 +57,13 @@ function setup(over: any = {}) {
       if (sql.includes("date_trunc")) return [{ date: "2026-12-01", count: 12 }, { date: "2026-12-02", count: 3 }];
       if (sql.includes("reopened_sum")) return [
         { assigneeId: "agent1", total: 10n, resolved_n: 6n, avg_resp: 30.5, avg_res: 900.25, within_n: 5n, with_due_n: 6n, reopened_sum: 3n, workload: 2n },
+      ];
+      if (sql.includes("UNION ALL")) return breakdownRows;
+      if (sql.includes("count(*) FILTER") && sql.includes("assigneeId")) return [
+        { id: "agent1", open_n: 2n, res_n: 0n },
+      ];
+      if (sql.includes("count(*)") && sql.includes("teamId") && sql.includes("GROUP BY")) return [
+        { id: "team1", n: 5n },
       ];
       return [aggRow];
     }),
@@ -128,33 +140,33 @@ describe("AnalyticsService visibility (agent / manager / admin / employee)", () 
   it("scopes an agent's aggregates to own, team and untriaged incidents", async () => {
     const { svc, db } = setup();
     await svc.overview({}, agent);
-    const sql = allSqlOf(db).map((c: { text: string }) => c.text).join("\n");
-    expect(sql).toContain('"assigneeId" =');
-    expect(sql).toContain('"teamId" IN');
-    expect(sql).toContain('"assigneeId" IS NULL AND "teamId" IS NULL');
+    const allSql = allSqlOf(db).map((c: { text: string }) => c.text).join("\n");
+    expect(allSql).toContain('"assigneeId" =');
+    expect(allSql).toContain('"teamId" IN');
+    expect(allSql).toContain('"assigneeId" IS NULL AND "teamId" IS NULL');
     expect(allValuesOf(db)).toEqual(expect.arrayContaining(["agent1", "team1"]));
     expect(db.teamMember.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: "agent1" } }));
-    // Every incident aggregate (headline, trend, byPriority/status/category, workload, team totals) obeys the rule.
-    for (const call of db.incident.groupBy.mock.calls) {
-      const where = call[0].where;
-      expect(where.OR).toEqual(expect.arrayContaining([{ assigneeId: "agent1" }, { teamId: { in: ["team1"] } }, { assigneeId: null, teamId: null }]));
-    }
+    // Every incident aggregate carries the agent visibility rule (parameterised: $n placeholders).
+    expect(allValuesOf(db)).toEqual(expect.arrayContaining(["agent1"]));
+    expect(allValuesOf(db)).toEqual(expect.arrayContaining(["team1"]));
     expect(db.incidentHistory.findMany.mock.calls[0][0].where.incident.OR).toBeDefined();
   });
 
   it("omits the team clause for an agent with no team memberships (never emits IN ())", async () => {
     const { svc, db } = setup({ teamMember: { findMany: jest.fn(async () => []) } });
     await svc.overview({}, agent);
-    const sql = allSqlOf(db).map((c: { text: string }) => c.text).join("\n");
-    expect(sql).not.toContain('"teamId" IN');
-    expect(sql).toContain('"assigneeId" =');
+    const allSql = allSqlOf(db).map((c: { text: string }) => c.text).join("\n");
+    expect(allSql).not.toContain('"teamId" IN');
+    expect(allSql).toContain('"assigneeId" =');
   });
 
   it("does not scope managers or admins", async () => {
     for (const staff of [manager, admin]) {
       const { svc, db } = setup();
       await svc.overview({}, staff);
-      for (const call of db.incident.groupBy.mock.calls) expect(call[0].where.OR).toBeUndefined();
+      const allSql = allSqlOf(db).map((c: { text: string }) => c.text).join("\n");
+      expect(allSql).not.toContain('"assigneeId" =');
+      expect(allSql).not.toContain('"teamId" IN');
       expect(db.teamMember.findMany).not.toHaveBeenCalled();
       expect(db.incidentHistory.findMany.mock.calls[0][0].where).toEqual({});
     }
@@ -199,27 +211,38 @@ describe("AnalyticsService.overview (employee dashboard scoping)", () => {
   it("scopes agent workload, team workload and recent activity to the employee's own incidents", async () => {
     const { svc, db } = setup();
     await svc.overview({}, employee);
-    // Every incident groupBy (open/resolved workload + team) carries the owner filter.
-    expect(db.incident.groupBy.mock.calls.length).toBeGreaterThanOrEqual(3);
-    for (const call of db.incident.groupBy.mock.calls) expect(call[0].where.reporterId).toBe("emp1");
+    const allSql = allSqlOf(db).map((c: { text: string }) => c.text).join("\n");
+    // Every incident aggregate (headline, trend, breakdown, workload, team) carries the reporterId filter.
+    expect(allSql).toContain('"reporterId"');
+    expect(allValuesOf(db)).toContain("emp1");
+    expect(db.incident.findMany).not.toHaveBeenCalled(); // no all-rows fetch
     expect(db.incidentHistory.findMany.mock.calls[0][0].where).toEqual({ incident: { reporterId: "emp1" } });
-    expect(db.team.findMany.mock.calls[0][0].where).toEqual({ id: { in: [] } });
+    // The team workload query returns team1 from the mock, so findMany is called with that team id.
+    expect(db.team.findMany.mock.calls[0][0].where).toEqual({ id: { in: ["team1"] } });
   });
   it("does not scope staff dashboards", async () => {
     const { svc, db } = setup();
     await svc.overview({}, manager);
-    for (const call of db.incident.groupBy.mock.calls) expect(call[0].where.reporterId).toBeUndefined();
+    const allSql = allSqlOf(db).map((c: { text: string }) => c.text).join("\n");
+    expect(allSql).not.toContain('"reporterId"');
     expect(db.incidentHistory.findMany.mock.calls[0][0].where).toEqual({});
     expect(db.team.findMany.mock.calls[0][0].where).toBeUndefined();
   });
   it("hides agents with no incidents of the employee's own", async () => {
     const dbOver = {
       user: { findMany: jest.fn(async () => [{ id: "agent1", firstName: "Ada", lastName: "Agent" }, { id: "agent2", firstName: "Bob", lastName: "Idle" }]) },
-      incident: { groupBy: jest.fn(async ({ where }: any) => (where.status?.notIn ? [{ assigneeId: "agent1", _count: 2 }] : [])) },
+      $queryRaw: jest.fn(async (strings: any) => {
+        const sql = Array.isArray(strings) ? strings.join(" ") : String(strings);
+        if (sql.includes("date_trunc")) return [{ date: "2026-12-01", count: 12 }, { date: "2026-12-02", count: 3 }];
+        if (sql.includes("UNION ALL")) return breakdownRows;
+        if (sql.includes("count(*) FILTER") && sql.includes("assigneeId")) return []; // no visible incidents for this employee
+        if (sql.includes("count(*)") && sql.includes("teamId") && sql.includes("GROUP BY")) return [];
+        return [aggRow];
+      }),
     };
     const { svc } = setup(dbOver);
     const out: any = await svc.overview({}, employee);
-    expect(out.agentWorkload).toEqual([{ agent: "Ada Agent", agentId: "agent1", assigned: 2, resolved: 0 }]);
+    expect(out.agentWorkload).toEqual([]);
   });
 });
 
@@ -286,7 +309,10 @@ describe("AnalyticsService.overview cache", () => {
     await svc.overview({ teamId: "t1" }, manager);
     await svc.overview({ status: "OPEN" }, manager);
     await svc.overview({ days: "7" }, manager);
-    expect(db.$queryRaw.mock.calls.length).toBe(6 * 2); // each is a distinct key: 2 raw queries each
+    // Manager calls use 4 $queryRaw (teamWorkload uses db.team.findMany, not $queryRaw).
+    // The AGENT-role call uses 5 $queryRaw (teamWorkload uses $queryRaw for non-all visibility).
+    // 5 manager calls × 4 + 1 agent call × 5 = 25.
+    expect(db.$queryRaw.mock.calls.length).toBe(25);
   });
 
   it("disables the cache when the TTL is 0", async () => {
@@ -294,7 +320,8 @@ describe("AnalyticsService.overview cache", () => {
     const { svc, db } = setup();
     await svc.overview({}, manager);
     await svc.overview({}, manager);
-    expect(db.$queryRaw.mock.calls.length).toBe(4);
+    // 2 manager calls × 4 $queryRaw each, no caching
+    expect(db.$queryRaw.mock.calls.length).toBe(8);
   });
 
   it("recomputes when a cached entry is corrupt", async () => {
@@ -313,8 +340,8 @@ describe("AnalyticsService.overview cache", () => {
   it("coalesces concurrent misses for the same key into one computation", async () => {
     const { svc, db } = setup();
     await Promise.all([svc.overview({ days: "30" }, manager), svc.overview({ days: "30" }, manager), svc.overview({ days: "30" }, manager)]);
-    // One aggregate + one trend query shared by all three callers (4 would mean no coalescing).
-    expect(db.$queryRaw.mock.calls.length).toBe(2);
+    // One computation shared by all three callers = 4 raw queries for managers (aggregate, trend, breakdown, agent workload; teamWorkload uses db.team.findMany).
+    expect(db.$queryRaw.mock.calls.length).toBe(4);
   });
 
   it("does not cache a failed computation and clears it from the in-flight map", async () => {
