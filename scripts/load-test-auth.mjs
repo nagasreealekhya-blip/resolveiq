@@ -10,9 +10,19 @@ const CONC=parseInt(process.argv[2]||"25"); const TOTAL=parseInt(process.argv[3]
 const budget=(v)=>v===undefined||v===""?null:Number(v);
 const GLOBAL_BUDGETS={p50:budget(process.env.BUDGET_P50_MS),p95:budget(process.env.BUDGET_P95_MS),p99:budget(process.env.BUDGET_P99_MS),errorRate:budget(process.env.MAX_ERROR_RATE)};
 const ENDPOINT_BUDGETS=parseEndpointBudgets(process.env.BUDGET_ENDPOINT_MS);
-const login=await fetch(B+"/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:"admin@resolveiq.local",password:"Admin@12345"})});
-const cookie=(login.headers.get("set-cookie")||"").match(/[^,;]+=[^;,]+/g).filter(p=>p.includes("_token")).join("; ");
-if(!cookie){ console.error("login failed"); process.exit(1); }
+let cookie="";
+async function login(){
+  const r=await fetch(B+"/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:"admin@resolveiq.local",password:"Admin@12345"})});
+  const c=(r.headers.get("set-cookie")||"").match(/[^,;]+=[^;,]+/g)?.filter(p=>p.includes("_token")).join("; ");
+  if(!c){ console.error("login failed"); process.exit(1); }
+  cookie=c;
+}
+await login();
+// The access token lives 15 minutes, so a long soak would spend its second half unauthenticated.
+// On 401 the client re-logs in once and retries; the login is single-flight so a burst of 401s
+// triggers one login instead of hundreds.
+let reauth=null; let reauths=0;
+function relogin(){ if(!reauth) reauth=login().then(()=>{reauths++;}).finally(()=>{reauth=null;}); return reauth; }
 const endpoints=[
   {name:"incidents", path:"/incidents?limit=20"},
   {name:"analytics", path:"/analytics/overview?days=30"},
@@ -21,14 +31,17 @@ const endpoints=[
 ];
 let idx=0; const results=[];
 async function worker(){ while(idx<TOTAL){ const i=idx++; const ep=endpoints[i%endpoints.length]; const t=Date.now();
-  try{ const r=await fetch(B+ep.path,{headers:{Cookie:cookie}}); await r.text(); results.push({ms:Date.now()-t,ok:r.ok,status:r.status,name:ep.name}); }
-  catch{ results.push({ms:Date.now()-t,ok:false,status:0,name:ep.name}); } } }
+  try{
+    let r=await fetch(B+ep.path,{headers:{Cookie:cookie}}); await r.text();
+    if(r.status===401){ await relogin(); r=await fetch(B+ep.path,{headers:{Cookie:cookie}}); await r.text(); }
+    results.push({ms:Date.now()-t,ok:r.ok,status:r.status,name:ep.name});
+  } catch{ results.push({ms:Date.now()-t,ok:false,status:0,name:ep.name}); } } }
 const start=Date.now();
 await Promise.all(Array.from({length:CONC},worker));
 const wall=(Date.now()-start)/1000; const ok=results.filter(r=>r.ok).length;
 const lat=results.map(r=>r.ms);
 const byEndpoint=summarizeByEndpoint(results);
-const summary={concurrency:CONC,requests:TOTAL,ok,errors:TOTAL-ok,errorRate:+(((TOTAL-ok)/TOTAL)*100).toFixed(2),wallSeconds:+wall.toFixed(2),throughputRps:+(TOTAL/wall).toFixed(1),p50ms:percentile(lat,.5),p95ms:percentile(lat,.95),p99ms:percentile(lat,.99),byEndpoint};
+const summary={concurrency:CONC,requests:TOTAL,ok,errors:TOTAL-ok,errorRate:+(((TOTAL-ok)/TOTAL)*100).toFixed(2),reauths,wallSeconds:+wall.toFixed(2),throughputRps:+(TOTAL/wall).toFixed(1),p50ms:percentile(lat,.5),p95ms:percentile(lat,.95),p99ms:percentile(lat,.99),byEndpoint};
 console.log(JSON.stringify(summary,null,2));
 
 // Regression gate: only enforced when a budget is configured, so interactive use is unchanged.
