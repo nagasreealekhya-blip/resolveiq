@@ -106,20 +106,20 @@
       }
     },
     "priority": {
-      "accuracy": 0.6776,
-      "macroF1": 0.7332,
-      "weightedF1": 0.6726,
+      "accuracy": 0.6711,
+      "macroF1": 0.7276,
+      "weightedF1": 0.6644,
       "perClass": {
         "HIGH": {
-          "precision": 0.5703,
-          "recall": 0.7604,
-          "f1": 0.6518,
+          "precision": 0.5606,
+          "recall": 0.7708,
+          "f1": 0.6491,
           "support": 96
         },
         "MEDIUM": {
-          "precision": 0.6506,
-          "recall": 0.4779,
-          "f1": 0.551,
+          "precision": 0.6456,
+          "recall": 0.4513,
+          "f1": 0.5313,
           "support": 113
         },
         "CRITICAL": {
@@ -137,14 +137,14 @@
       },
       "confusion": {
         "HIGH": {
-          "HIGH": 73,
-          "MEDIUM": 20,
+          "HIGH": 74,
+          "MEDIUM": 19,
           "CRITICAL": 1,
           "LOW": 2
         },
         "MEDIUM": {
-          "HIGH": 48,
-          "MEDIUM": 54,
+          "HIGH": 51,
+          "MEDIUM": 51,
           "CRITICAL": 0,
           "LOW": 11
         },
@@ -163,7 +163,7 @@
       }
     },
     "priorityWithinOneLevel": 0.9704,
-    "severeRecall": 0.8346,
+    "severeRecall": 0.8421,
     "bySubcategory": {
       "Account": {
         "n": 6,
@@ -314,7 +314,7 @@
         "categoryAccuracy": 1
       }
     },
-    "avgLatencyMs": 0.529,
+    "avgLatencyMs": 0.431,
     "calibration": {
       "n": 304,
       "ece": 0.0944,
@@ -585,20 +585,20 @@
       }
     },
     "priority": {
-      "accuracy": 0.7097,
-      "macroF1": 0.7562,
-      "weightedF1": 0.7034,
+      "accuracy": 0.6989,
+      "macroF1": 0.7477,
+      "weightedF1": 0.6913,
       "perClass": {
         "HIGH": {
-          "precision": 0.6463,
+          "precision": 0.631,
           "recall": 0.8154,
-          "f1": 0.7211,
+          "f1": 0.7114,
           "support": 65
         },
         "MEDIUM": {
-          "precision": 0.7,
-          "recall": 0.5224,
-          "f1": 0.5983,
+          "precision": 0.6875,
+          "recall": 0.4925,
+          "f1": 0.5739,
           "support": 67
         },
         "CRITICAL": {
@@ -622,8 +622,8 @@
           "LOW": 2
         },
         "MEDIUM": {
-          "HIGH": 25,
-          "MEDIUM": 35,
+          "HIGH": 27,
+          "MEDIUM": 33,
           "CRITICAL": 0,
           "LOW": 7
         },
@@ -785,7 +785,7 @@
         "categoryAccuracy": 1
       }
     },
-    "avgLatencyMs": 0.472,
+    "avgLatencyMs": 0.362,
     "calibration": {
       "n": 186,
       "ece": 0.0852,
@@ -1027,19 +1027,19 @@
     },
     "priority": {
       "accuracy": 0.6271,
-      "macroF1": 0.6906,
-      "weightedF1": 0.6271,
+      "macroF1": 0.6903,
+      "weightedF1": 0.625,
       "perClass": {
         "MEDIUM": {
-          "precision": 0.5758,
-          "recall": 0.413,
-          "f1": 0.481,
+          "precision": 0.5806,
+          "recall": 0.3913,
+          "f1": 0.4675,
           "support": 46
         },
         "HIGH": {
-          "precision": 0.4348,
-          "recall": 0.6452,
-          "f1": 0.5195,
+          "precision": 0.4375,
+          "recall": 0.6774,
+          "f1": 0.5316,
           "support": 31
         },
         "LOW": {
@@ -1057,14 +1057,14 @@
       },
       "confusion": {
         "MEDIUM": {
-          "MEDIUM": 19,
-          "HIGH": 23,
+          "MEDIUM": 18,
+          "HIGH": 24,
           "LOW": 4,
           "CRITICAL": 0
         },
         "HIGH": {
-          "MEDIUM": 11,
-          "HIGH": 20,
+          "MEDIUM": 10,
+          "HIGH": 21,
           "LOW": 0,
           "CRITICAL": 0
         },
@@ -1083,7 +1083,7 @@
       }
     },
     "priorityWithinOneLevel": 0.9746,
-    "severeRecall": 0.78,
+    "severeRecall": 0.8,
     "bySubcategory": {
       "Account": {
         "n": 4,
@@ -1206,7 +1206,7 @@
         "categoryAccuracy": 1
       }
     },
-    "avgLatencyMs": 0.48,
+    "avgLatencyMs": 0.369,
     "calibration": {
       "n": 118,
       "ece": 0.1156,
@@ -1438,19 +1438,19 @@
       },
       "priority": {
         "accuracy": 0.6271,
-        "macroF1": 0.6906,
-        "weightedF1": 0.6271,
+        "macroF1": 0.6903,
+        "weightedF1": 0.625,
         "perClass": {
           "MEDIUM": {
-            "precision": 0.5758,
-            "recall": 0.413,
-            "f1": 0.481,
+            "precision": 0.5806,
+            "recall": 0.3913,
+            "f1": 0.4675,
             "support": 46
           },
           "HIGH": {
-            "precision": 0.4348,
-            "recall": 0.6452,
-            "f1": 0.5195,
+            "precision": 0.4375,
+            "recall": 0.6774,
+            "f1": 0.5316,
             "support": 31
           },
           "LOW": {
@@ -1468,14 +1468,14 @@
         },
         "confusion": {
           "MEDIUM": {
-            "MEDIUM": 19,
-            "HIGH": 23,
+            "MEDIUM": 18,
+            "HIGH": 24,
             "LOW": 4,
             "CRITICAL": 0
           },
           "HIGH": {
-            "MEDIUM": 11,
-            "HIGH": 20,
+            "MEDIUM": 10,
+            "HIGH": 21,
             "LOW": 0,
             "CRITICAL": 0
           },
@@ -1494,7 +1494,7 @@
         }
       },
       "priorityWithinOneLevel": 0.9746,
-      "severeRecall": 0.78,
+      "severeRecall": 0.8,
       "bySubcategory": {
         "Account": {
           "n": 4,
@@ -1617,7 +1617,7 @@
           "categoryAccuracy": 0.6667
         }
       },
-      "avgLatencyMs": 0.497,
+      "avgLatencyMs": 0.402,
       "calibration": {
         "n": 0,
         "ece": 0,

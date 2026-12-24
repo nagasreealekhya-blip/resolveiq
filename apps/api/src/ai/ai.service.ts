@@ -45,8 +45,8 @@ const CRITICAL = /server down|outage|all users|all staff|whole building|cannot w
 const SECURITY_CRITICAL = /malware|ransom|breach|powershell|credentials? found|unauthorized admin|private key|critical cve|exposed to the internet|public s3|stolen|keylogger|sideloading|beaconing/;
 /** Business-critical assets whose failure is an outage even without a "down" keyword. */
 const ASSET_CRITICAL = /raid|smart warning|server room|power supply|fails to post|drive bay|pos terminal|exchange database|mail server/;
-const HIGH = /locked|mfa|otp|sso|invalid credential|unauthorized|malicious|suspicious|brute force|port scan|credential|disk|overheat|blue screen|crash|corrupt|failure|failed|rejected|cannot|denied|down/;
-const LOW = /slow|occasionally|intermittent|quota|invite|extension|fan|mouse|webcam|search|cosmetic|minor|warning|pending|request/;
+const HIGH = /locked|mfa|otp|sso|invalid credential|unauthorized|malicious|suspicious|brute force|port scan|credential|disk|overheat|blue screen|crash|corrupt|failure|failed|rejected|cannot|denied|down|breaks|stops working|stopped working|wont start|will not start|fails to start|cannot start|unable to|blocked|access denied|permission denied|cannot connect|cannot reach|cannot log in|cannot login|cannot open|cannot send|cannot receive|cannot print|cannot access/;
+const LOW = /slow|occasionally|intermittent|quota|invite|extension|fan|mouse|webcam|search|cosmetic|minor|warning|pending|request|aesthetic|feature request|question|how to|how do|guidance|advice|enhancement/;
 /** Failure modes with data-loss, hardware-death or breach risk: never below HIGH. */
 const FAILURE_RISK = /clicking noises?|random restarts?|power surge|overheat|fails to post|smart warning|raid|data loss|corrupt|shared with (an )?external|quota exceeded|beaconing|exfiltration/;
 /** Wording that scopes the symptom to one person or device. */
