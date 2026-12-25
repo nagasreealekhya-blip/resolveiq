@@ -104,14 +104,14 @@ NOT TESTED / BLOCKED BY EXTERNAL RESOURCE. **No target below is claimed as met.*
 
 | Criterion | Target | Verification | Status |
 |---|---|---|---|
-| Held-out category accuracy | >=90% | Eval CLI | NOT MET (73.7%) |
-| Category macro F1 | >=0.88 | Eval CLI | NOT MET (0.731) |
-| Priority macro F1 | >=0.85 | Eval CLI | NOT MET (measured 67.4% exact accuracy; macro F1 lower) |
-| Severe-priority recall | >=95% | Eval CLI | NOT MET (76.0% held-out) |
+| Held-out category accuracy | >=90% | Eval CLI | NOT MET (89.5%, 0.5pp short - 2026-12-25) |
+| Category macro F1 | >=0.88 | Eval CLI | VERIFIED (0.898 held-out - 2026-12-25) |
+| Priority macro F1 | >=0.85 | Eval CLI | NOT MET (61.6% overall / 58.4% held-out macro F1; exact accuracy 58.5% - 2026-12-25) |
+| Severe-priority recall | >=95% | Eval CLI | NOT MET (80.8% held-out - 2026-12-25) |
 | Schema-valid responses | 100% | Zod tests | VERIFIED (invalid -> fallback) |
 | Privileged actions triggered by AI | 0 | Code review | VERIFIED |
-| Calibration reported | yes | Report | VERIFIED (bucket table + ECE 17.5% over 304 cases in `docs/performance/ai-eval-report.md`; the heuristic is over-confident in the 0.6-0.7 bucket) |
-| Train/val/test + duplicate control | yes | Eval engine | VERIFIED (hash-banded 3-way split 137/49/118 and normalized-text dedupe that flags label conflicts; `ai-eval.spec.ts` covers determinism, disjointness and the math) |
+| Calibration reported | yes | Report | VERIFIED (bucket table + ECE 9.1% over 417 cases in `docs/performance/ai-eval-report.md`; the 0.6-0.7 bucket is now under-confident: 65% confidence vs 87% accuracy) |
+| Train/val/test + duplicate control | yes | Eval engine | VERIFIED (hash-banded 3-way split 184/71/162 and normalized-text dedupe that flags label conflicts; shipped set: 0 duplicates, 0 conflicts; `ai-eval.spec.ts` covers determinism, disjointness and the math) |
 | Prompt injection suite | pass | `ai-injection.spec.ts` | VERIFIED |
 | Provider outage/timeout/malformed | pass | `ai-provider.spec.ts` | VERIFIED |
 

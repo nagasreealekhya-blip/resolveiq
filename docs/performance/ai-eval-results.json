@@ -1,181 +1,221 @@
 {
-  "datasetHash": "e200619d6cfa2acf",
-  "n": 304,
+  "datasetHash": "f68a56f02a4ff716",
+  "n": 417,
   "dedupe": {
     "removed": 0,
     "conflicting": 0
   },
   "threeWay": {
-    "train": 137,
-    "val": 49,
-    "test": 118
+    "train": 184,
+    "val": 71,
+    "test": 162
   },
   "heuristic": {
-    "n": 304,
+    "n": 417,
     "category": {
-      "accuracy": 0.9375,
-      "macroF1": 0.9377,
-      "weightedF1": 0.9383,
+      "accuracy": 0.9089,
+      "macroF1": 0.9101,
+      "weightedF1": 0.9085,
       "perClass": {
         "Network": {
-          "precision": 0.9444,
-          "recall": 0.9623,
-          "f1": 0.9533,
-          "support": 53
-        },
-        "Hardware": {
-          "precision": 0.96,
-          "recall": 0.9796,
-          "f1": 0.9697,
-          "support": 49
+          "precision": 0.8961,
+          "recall": 0.9857,
+          "f1": 0.9388,
+          "support": 70
         },
         "Access": {
-          "precision": 0.94,
-          "recall": 0.94,
-          "f1": 0.94,
-          "support": 50
+          "precision": 0.9242,
+          "recall": 0.8356,
+          "f1": 0.8777,
+          "support": 73
         },
         "Software": {
-          "precision": 1,
-          "recall": 0.8889,
-          "f1": 0.9412,
-          "support": 54
+          "precision": 0.8732,
+          "recall": 0.9118,
+          "f1": 0.8921,
+          "support": 68
         },
         "Email": {
-          "precision": 0.8148,
-          "recall": 0.9167,
-          "f1": 0.8627,
-          "support": 48
+          "precision": 0.9298,
+          "recall": 0.8983,
+          "f1": 0.9138,
+          "support": 59
+        },
+        "Hardware": {
+          "precision": 0.9692,
+          "recall": 0.9545,
+          "f1": 0.9618,
+          "support": 66
         },
         "Security": {
-          "precision": 0.9792,
-          "recall": 0.94,
-          "f1": 0.9592,
-          "support": 50
+          "precision": 0.8765,
+          "recall": 0.8765,
+          "f1": 0.8765,
+          "support": 81
         }
       },
       "confusion": {
         "Network": {
-          "Network": 51,
-          "Hardware": 1,
+          "Network": 69,
           "Access": 0,
-          "Software": 0,
-          "Email": 1,
-          "Security": 0
-        },
-        "Hardware": {
-          "Network": 1,
-          "Hardware": 48,
-          "Access": 0,
-          "Software": 0,
+          "Software": 1,
           "Email": 0,
+          "Hardware": 0,
           "Security": 0
         },
         "Access": {
-          "Network": 0,
+          "Network": 2,
+          "Access": 61,
+          "Software": 5,
+          "Email": 0,
           "Hardware": 0,
-          "Access": 47,
-          "Software": 0,
-          "Email": 3,
-          "Security": 0
+          "Security": 5
         },
         "Software": {
           "Network": 1,
+          "Access": 1,
+          "Software": 62,
+          "Email": 2,
           "Hardware": 0,
-          "Access": 0,
-          "Software": 48,
-          "Email": 4,
-          "Security": 1
+          "Security": 2
         },
         "Email": {
-          "Network": 1,
-          "Hardware": 0,
+          "Network": 2,
           "Access": 3,
           "Software": 0,
-          "Email": 44,
-          "Security": 0
+          "Email": 53,
+          "Hardware": 0,
+          "Security": 1
         },
-        "Security": {
-          "Network": 0,
-          "Hardware": 1,
+        "Hardware": {
+          "Network": 1,
           "Access": 0,
           "Software": 0,
+          "Email": 0,
+          "Hardware": 63,
+          "Security": 2
+        },
+        "Security": {
+          "Network": 2,
+          "Access": 1,
+          "Software": 3,
           "Email": 2,
-          "Security": 47
+          "Hardware": 2,
+          "Security": 71
         }
       }
     },
     "priority": {
-      "accuracy": 0.6711,
-      "macroF1": 0.7276,
-      "weightedF1": 0.6644,
+      "accuracy": 0.5851,
+      "macroF1": 0.6157,
+      "weightedF1": 0.5873,
       "perClass": {
         "HIGH": {
-          "precision": 0.5606,
-          "recall": 0.7708,
-          "f1": 0.6491,
-          "support": 96
+          "precision": 0.46,
+          "recall": 0.736,
+          "f1": 0.5662,
+          "support": 125
         },
         "MEDIUM": {
-          "precision": 0.6456,
-          "recall": 0.4513,
-          "f1": 0.5313,
-          "support": 113
+          "precision": 0.5631,
+          "recall": 0.4085,
+          "f1": 0.4735,
+          "support": 142
         },
         "CRITICAL": {
-          "precision": 0.9737,
-          "recall": 1,
-          "f1": 0.9867,
-          "support": 37
+          "precision": 0.9107,
+          "recall": 0.593,
+          "f1": 0.7183,
+          "support": 86
         },
         "LOW": {
-          "precision": 0.7636,
-          "recall": 0.7241,
-          "f1": 0.7434,
-          "support": 58
+          "precision": 0.7414,
+          "recall": 0.6719,
+          "f1": 0.7049,
+          "support": 64
         }
       },
       "confusion": {
         "HIGH": {
-          "HIGH": 74,
-          "MEDIUM": 19,
-          "CRITICAL": 1,
+          "HIGH": 92,
+          "MEDIUM": 27,
+          "CRITICAL": 4,
           "LOW": 2
         },
         "MEDIUM": {
-          "HIGH": 51,
-          "MEDIUM": 51,
-          "CRITICAL": 0,
-          "LOW": 11
+          "HIGH": 70,
+          "MEDIUM": 58,
+          "CRITICAL": 1,
+          "LOW": 13
         },
         "CRITICAL": {
-          "HIGH": 0,
-          "MEDIUM": 0,
-          "CRITICAL": 37,
+          "HIGH": 29,
+          "MEDIUM": 6,
+          "CRITICAL": 51,
           "LOW": 0
         },
         "LOW": {
-          "HIGH": 7,
-          "MEDIUM": 9,
+          "HIGH": 9,
+          "MEDIUM": 12,
           "CRITICAL": 0,
-          "LOW": 42
+          "LOW": 43
         }
       }
     },
-    "priorityWithinOneLevel": 0.9704,
-    "severeRecall": 0.8421,
+    "priorityWithinOneLevel": 0.9568,
+    "severeRecall": 0.8341,
     "bySubcategory": {
       "Account": {
-        "n": 6,
-        "categoryAccuracy": 0.8333
+        "n": 8,
+        "categoryAccuracy": 1
+      },
+      "API gateway": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Backup": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "BI": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Biometrics": {
+        "n": 1,
+        "categoryAccuracy": 1
       },
       "Browser": {
         "n": 5,
-        "categoryAccuracy": 0.6
+        "categoryAccuracy": 0.8
+      },
+      "Compliance": {
+        "n": 3,
+        "categoryAccuracy": 0.6667
+      },
+      "Conferencing": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Containers": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Contractor": {
+        "n": 1,
+        "categoryAccuracy": 0
       },
       "Data": {
-        "n": 8,
-        "categoryAccuracy": 0.875
+        "n": 12,
+        "categoryAccuracy": 0.75
+      },
+      "Database": {
+        "n": 2,
+        "categoryAccuracy": 0.5
+      },
+      "Delegation": {
+        "n": 2,
+        "categoryAccuracy": 0.5
       },
       "Deliverability": {
         "n": 7,
@@ -186,39 +226,75 @@
         "categoryAccuracy": 1
       },
       "Developer tools": {
-        "n": 4,
+        "n": 5,
         "categoryAccuracy": 1
       },
       "DHCP": {
         "n": 2,
         "categoryAccuracy": 1
       },
-      "DNS": {
-        "n": 3,
-        "categoryAccuracy": 0.6667
-      },
-      "Exchange": {
-        "n": 11,
+      "DLP": {
+        "n": 1,
         "categoryAccuracy": 1
       },
-      "Firewall": {
+      "DNS": {
+        "n": 3,
+        "categoryAccuracy": 1
+      },
+      "Docking": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Document mgmt": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "EDR": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Encryption": {
+        "n": 1,
+        "categoryAccuracy": 0
+      },
+      "Exchange": {
+        "n": 12,
+        "categoryAccuracy": 1
+      },
+      "Facilities": {
         "n": 2,
         "categoryAccuracy": 1
       },
+      "Firewall": {
+        "n": 3,
+        "categoryAccuracy": 1
+      },
+      "IAM": {
+        "n": 1,
+        "categoryAccuracy": 0
+      },
       "Identity": {
-        "n": 18,
-        "categoryAccuracy": 0.9444
+        "n": 25,
+        "categoryAccuracy": 0.88
+      },
+      "Identity mapping": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "ISP": {
+        "n": 1,
+        "categoryAccuracy": 1
       },
       "Laptop": {
         "n": 6,
         "categoryAccuracy": 0.8333
       },
       "Licensing": {
-        "n": 1,
+        "n": 2,
         "categoryAccuracy": 1
       },
       "Line of business": {
-        "n": 8,
+        "n": 11,
         "categoryAccuracy": 1
       },
       "Lists": {
@@ -230,32 +306,64 @@
         "categoryAccuracy": 1
       },
       "Malware": {
-        "n": 9,
-        "categoryAccuracy": 0.8889
+        "n": 13,
+        "categoryAccuracy": 1
+      },
+      "MDM": {
+        "n": 1,
+        "categoryAccuracy": 0
       },
       "MFA": {
-        "n": 6,
+        "n": 8,
+        "categoryAccuracy": 0.875
+      },
+      "Migration": {
+        "n": 1,
         "categoryAccuracy": 1
       },
       "Mobile": {
-        "n": 3,
+        "n": 4,
+        "categoryAccuracy": 1
+      },
+      "NAC": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "NAS": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "NTP": {
+        "n": 1,
         "categoryAccuracy": 1
       },
       "Office": {
         "n": 9,
-        "categoryAccuracy": 0.8889
+        "categoryAccuracy": 1
       },
       "OS": {
         "n": 7,
         "categoryAccuracy": 0.8571
       },
       "Outlook": {
-        "n": 12,
-        "categoryAccuracy": 0.9167
+        "n": 13,
+        "categoryAccuracy": 0.9231
+      },
+      "PAM": {
+        "n": 1,
+        "categoryAccuracy": 0
       },
       "Password": {
         "n": 5,
-        "categoryAccuracy": 0.8
+        "categoryAccuracy": 1
+      },
+      "Password mgmt": {
+        "n": 3,
+        "categoryAccuracy": 0.3333
+      },
+      "Payment": {
+        "n": 2,
+        "categoryAccuracy": 0.5
       },
       "Peripherals": {
         "n": 10,
@@ -269,55 +377,151 @@
         "n": 4,
         "categoryAccuracy": 0.75
       },
+      "Physical": {
+        "n": 7,
+        "categoryAccuracy": 0.5714
+      },
+      "PKI": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "POS": {
+        "n": 2,
+        "categoryAccuracy": 1
+      },
       "Printing": {
-        "n": 5,
+        "n": 6,
+        "categoryAccuracy": 1
+      },
+      "Privileged access": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Projection": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Provisioning": {
+        "n": 1,
         "categoryAccuracy": 1
       },
       "Proxy": {
         "n": 2,
         "categoryAccuracy": 1
       },
-      "Routing": {
+      "RADIUS": {
         "n": 1,
         "categoryAccuracy": 1
       },
-      "Server": {
-        "n": 3,
+      "Retention": {
+        "n": 1,
         "categoryAccuracy": 1
       },
-      "Storage": {
-        "n": 3,
-        "categoryAccuracy": 1
-      },
-      "Switching": {
-        "n": 5,
-        "categoryAccuracy": 1
-      },
-      "VoIP": {
+      "Routing": {
         "n": 2,
         "categoryAccuracy": 1
       },
+      "SCADA": {
+        "n": 2,
+        "categoryAccuracy": 1
+      },
+      "Scanning": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Secrets mgmt": {
+        "n": 2,
+        "categoryAccuracy": 0.5
+      },
+      "Server": {
+        "n": 4,
+        "categoryAccuracy": 1
+      },
+      "SIEM": {
+        "n": 2,
+        "categoryAccuracy": 0.5
+      },
+      "SMTP": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "SOC": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Spam filter": {
+        "n": 1,
+        "categoryAccuracy": 0
+      },
+      "SSO": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Storage": {
+        "n": 4,
+        "categoryAccuracy": 1
+      },
+      "Switching": {
+        "n": 6,
+        "categoryAccuracy": 1
+      },
+      "Threat intel": {
+        "n": 2,
+        "categoryAccuracy": 0
+      },
+      "Training": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "UPS": {
+        "n": 3,
+        "categoryAccuracy": 0.6667
+      },
+      "Voicemail": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "VoIP": {
+        "n": 3,
+        "categoryAccuracy": 1
+      },
       "VPN": {
-        "n": 5,
+        "n": 6,
         "categoryAccuracy": 1
       },
       "Vulnerability": {
-        "n": 6,
+        "n": 8,
         "categoryAccuracy": 1
       },
+      "Vulnerability mgmt": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "WAF": {
+        "n": 1,
+        "categoryAccuracy": 0
+      },
       "WAN": {
-        "n": 6,
+        "n": 8,
+        "categoryAccuracy": 1
+      },
+      "Web filter": {
+        "n": 1,
         "categoryAccuracy": 1
       },
       "WiFi": {
-        "n": 5,
+        "n": 7,
+        "categoryAccuracy": 1
+      },
+      "ZTNA": {
+        "n": 1,
         "categoryAccuracy": 1
       }
     },
-    "avgLatencyMs": 0.431,
+    "avgLatencyMs": 1.882,
     "calibration": {
-      "n": 304,
-      "ece": 0.0944,
+      "n": 417,
+      "ece": 0.0911,
       "buckets": [
         {
           "lower": 0,
@@ -350,23 +554,23 @@
         {
           "lower": 0.4,
           "upper": 0.5,
-          "n": 1,
+          "n": 14,
           "avgConfidence": 0.4,
-          "accuracy": 1
+          "accuracy": 0.3571
         },
         {
           "lower": 0.5,
           "upper": 0.6,
-          "n": 1,
-          "avgConfidence": 0.575,
-          "accuracy": 1
+          "n": 0,
+          "avgConfidence": 0,
+          "accuracy": 0
         },
         {
           "lower": 0.6,
           "upper": 0.7,
-          "n": 49,
+          "n": 76,
           "avgConfidence": 0.65,
-          "accuracy": 0.9388
+          "accuracy": 0.8684
         },
         {
           "lower": 0.7,
@@ -378,25 +582,20 @@
         {
           "lower": 0.8,
           "upper": 0.9,
-          "n": 43,
-          "avgConfidence": 0.8017,
-          "accuracy": 0.814
+          "n": 71,
+          "avgConfidence": 0.8,
+          "accuracy": 0.9155
         },
         {
           "lower": 0.9,
           "upper": 1,
-          "n": 210,
+          "n": 256,
           "avgConfidence": 0.9,
-          "accuracy": 0.9619
+          "accuracy": 0.9492
         }
       ]
     },
     "misses": [
-      {
-        "text": "Ethernet port in meeting room 3 is dead",
-        "expected": "Network",
-        "predicted": "Hardware"
-      },
       {
         "text": "Windows update stuck at 45 percent",
         "expected": "Software",
@@ -408,9 +607,9 @@
         "predicted": "Email"
       },
       {
-        "text": "Outlook prompts for password repeatedly",
-        "expected": "Email",
-        "predicted": "Access"
+        "text": "Access request for the finance application pending",
+        "expected": "Access",
+        "predicted": "Software"
       },
       {
         "text": "Outlook rules not applied automatically",
@@ -423,24 +622,9 @@
         "predicted": "Access"
       },
       {
-        "text": "DNS lookups time out for the intranet domain",
-        "expected": "Network",
-        "predicted": "Email"
-      },
-      {
-        "text": "PowerPoint export to PDF loses images",
-        "expected": "Software",
-        "predicted": "Email"
-      },
-      {
         "text": "Edge cannot download the tax portal certificate",
         "expected": "Software",
         "predicted": "Security"
-      },
-      {
-        "text": "Firefox profile lost bookmarks after the refresh",
-        "expected": "Software",
-        "predicted": "Email"
       },
       {
         "text": "Ubuntu package upgrade breaks the SSH daemon",
@@ -453,21 +637,6 @@
         "predicted": "Network"
       },
       {
-        "text": "VPN login rejects a valid domain password",
-        "expected": "Access",
-        "predicted": "Email"
-      },
-      {
-        "text": "Password policy rejects every new password",
-        "expected": "Access",
-        "predicted": "Email"
-      },
-      {
-        "text": "User sees another person's name in the profile",
-        "expected": "Access",
-        "predicted": "Email"
-      },
-      {
         "text": "Calendar sharing permission denied",
         "expected": "Email",
         "predicted": "Access"
@@ -478,183 +647,345 @@
         "predicted": "Hardware"
       },
       {
-        "text": "Malware beaconing to an unknown domain",
+        "text": "Email spoofing of the CEO display name",
         "expected": "Security",
         "predicted": "Email"
       },
       {
-        "text": "Email spoofing of the CEO display name",
+        "text": "Mobile device management profile not installing",
+        "expected": "Software",
+        "predicted": "Access"
+      },
+      {
+        "text": "Contractor access expired before end of engagement period",
+        "expected": "Access",
+        "predicted": "Software"
+      },
+      {
+        "text": "Privileged access workstation not joining management domain",
+        "expected": "Access",
+        "predicted": "Network"
+      },
+      {
+        "text": "Security information and event management alert for anomalous login",
+        "expected": "Access",
+        "predicted": "Security"
+      },
+      {
+        "text": "Multi-factor authentication token clock drift causing rejections",
+        "expected": "Access",
+        "predicted": "Software"
+      },
+      {
+        "text": "Email encryption gateway blocking outbound sensitive messages",
+        "expected": "Email",
+        "predicted": "Network"
+      },
+      {
+        "text": "Email delegation calendar sharing permission sync failing",
+        "expected": "Email",
+        "predicted": "Access"
+      },
+      {
+        "text": "Email security gateway false positive on internal newsletter",
+        "expected": "Email",
+        "predicted": "Security"
+      },
+      {
+        "text": "Identity and access management user import failing from HR system",
+        "expected": "Security",
+        "predicted": "Access"
+      },
+      {
+        "text": "Web application firewall rule blocking legitimate traffic pattern",
+        "expected": "Security",
+        "predicted": "Network"
+      },
+      {
+        "text": "Active directory authentication down for entire domain",
+        "expected": "Access",
+        "predicted": "Software"
+      },
+      {
+        "text": "Privileged account password compromised and shared",
+        "expected": "Access",
+        "predicted": "Security"
+      },
+      {
+        "text": "Admin credentials found in public code repository",
+        "expected": "Access",
+        "predicted": "Security"
+      },
+      {
+        "text": "Database server crashed all applications affected",
+        "expected": "Network",
+        "predicted": "Software"
+      },
+      {
+        "text": "Payment gateway down all transactions failing",
+        "expected": "Software",
+        "predicted": "Security"
+      },
+      {
+        "text": "Badge reader system not authenticating employees",
+        "expected": "Access",
+        "predicted": "Network"
+      },
+      {
+        "text": "APT nation-state attack detected on network",
         "expected": "Security",
         "predicted": "Email"
+      },
+      {
+        "text": "Shared root password not changed after staff departure",
+        "expected": "Access",
+        "predicted": "Software"
+      },
+      {
+        "text": "Unauthorized privileged access group membership",
+        "expected": "Access",
+        "predicted": "Security"
+      },
+      {
+        "text": "Domain admin account compromised credential stuffing",
+        "expected": "Access",
+        "predicted": "Security"
+      },
+      {
+        "text": "Database containing PII exposed on public internet",
+        "expected": "Security",
+        "predicted": "Network"
+      },
+      {
+        "text": "Healthcare patient records accessed without authorization",
+        "expected": "Security",
+        "predicted": "Software"
+      },
+      {
+        "text": "Botnet command and control server contacted",
+        "expected": "Security",
+        "predicted": "Software"
+      },
+      {
+        "text": "Insider selling company secrets to competitor",
+        "expected": "Security",
+        "predicted": "Software"
+      },
+      {
+        "text": "Backup generator failed during power outage",
+        "expected": "Hardware",
+        "predicted": "Security"
+      },
+      {
+        "text": "Fire suppression system activated in data center",
+        "expected": "Hardware",
+        "predicted": "Security"
+      },
+      {
+        "text": "Fire alarm activated in server room",
+        "expected": "Security",
+        "predicted": "Hardware"
       }
     ]
   },
   "dev": {
-    "n": 186,
+    "n": 255,
     "category": {
-      "accuracy": 0.9301,
-      "macroF1": 0.9305,
-      "weightedF1": 0.9302,
+      "accuracy": 0.9176,
+      "macroF1": 0.9192,
+      "weightedF1": 0.9175,
       "perClass": {
         "Network": {
-          "precision": 0.9189,
-          "recall": 0.9714,
-          "f1": 0.9444,
-          "support": 35
-        },
-        "Hardware": {
-          "precision": 0.9286,
-          "recall": 0.963,
-          "f1": 0.9455,
-          "support": 27
+          "precision": 0.8868,
+          "recall": 0.9792,
+          "f1": 0.9307,
+          "support": 48
         },
         "Access": {
-          "precision": 0.931,
-          "recall": 0.931,
-          "f1": 0.931,
-          "support": 29
+          "precision": 0.9474,
+          "recall": 0.878,
+          "f1": 0.9114,
+          "support": 41
         },
         "Software": {
-          "precision": 1,
-          "recall": 0.8529,
-          "f1": 0.9206,
-          "support": 34
+          "precision": 0.8696,
+          "recall": 0.9091,
+          "f1": 0.8889,
+          "support": 44
         },
         "Email": {
-          "precision": 0.8485,
-          "recall": 0.9032,
-          "f1": 0.875,
-          "support": 31
+          "precision": 0.9677,
+          "recall": 0.8824,
+          "f1": 0.9231,
+          "support": 34
+        },
+        "Hardware": {
+          "precision": 0.9459,
+          "recall": 0.9722,
+          "f1": 0.9589,
+          "support": 36
         },
         "Security": {
-          "precision": 0.9667,
-          "recall": 0.9667,
-          "f1": 0.9667,
-          "support": 30
+          "precision": 0.92,
+          "recall": 0.8846,
+          "f1": 0.902,
+          "support": 52
         }
       },
       "confusion": {
         "Network": {
-          "Network": 34,
-          "Hardware": 1,
+          "Network": 47,
           "Access": 0,
-          "Software": 0,
+          "Software": 1,
           "Email": 0,
+          "Hardware": 0,
+          "Security": 0
+        },
+        "Access": {
+          "Network": 1,
+          "Access": 36,
+          "Software": 2,
+          "Email": 0,
+          "Hardware": 0,
+          "Security": 2
+        },
+        "Software": {
+          "Network": 1,
+          "Access": 0,
+          "Software": 40,
+          "Email": 1,
+          "Hardware": 0,
+          "Security": 2
+        },
+        "Email": {
+          "Network": 2,
+          "Access": 2,
+          "Software": 0,
+          "Email": 30,
+          "Hardware": 0,
           "Security": 0
         },
         "Hardware": {
           "Network": 1,
-          "Hardware": 26,
           "Access": 0,
           "Software": 0,
           "Email": 0,
-          "Security": 0
-        },
-        "Access": {
-          "Network": 0,
-          "Hardware": 0,
-          "Access": 27,
-          "Software": 0,
-          "Email": 2,
-          "Security": 0
-        },
-        "Software": {
-          "Network": 1,
-          "Hardware": 0,
-          "Access": 0,
-          "Software": 29,
-          "Email": 3,
-          "Security": 1
-        },
-        "Email": {
-          "Network": 1,
-          "Hardware": 0,
-          "Access": 2,
-          "Software": 0,
-          "Email": 28,
+          "Hardware": 35,
           "Security": 0
         },
         "Security": {
-          "Network": 0,
-          "Hardware": 1,
+          "Network": 1,
           "Access": 0,
-          "Software": 0,
+          "Software": 3,
           "Email": 0,
-          "Security": 29
+          "Hardware": 2,
+          "Security": 46
         }
       }
     },
     "priority": {
-      "accuracy": 0.6989,
-      "macroF1": 0.7477,
-      "weightedF1": 0.6913,
+      "accuracy": 0.6118,
+      "macroF1": 0.6313,
+      "weightedF1": 0.6089,
       "perClass": {
         "HIGH": {
-          "precision": 0.631,
-          "recall": 0.8154,
-          "f1": 0.7114,
-          "support": 65
+          "precision": 0.5197,
+          "recall": 0.7674,
+          "f1": 0.6197,
+          "support": 86
         },
         "MEDIUM": {
-          "precision": 0.6875,
-          "recall": 0.4925,
-          "f1": 0.5739,
-          "support": 67
+          "precision": 0.6066,
+          "recall": 0.4405,
+          "f1": 0.5103,
+          "support": 84
         },
         "CRITICAL": {
-          "precision": 0.9474,
-          "recall": 1,
-          "f1": 0.973,
-          "support": 18
+          "precision": 0.8667,
+          "recall": 0.5532,
+          "f1": 0.6753,
+          "support": 47
         },
         "LOW": {
-          "precision": 0.7429,
-          "recall": 0.7222,
-          "f1": 0.7324,
-          "support": 36
+          "precision": 0.7297,
+          "recall": 0.7105,
+          "f1": 0.72,
+          "support": 38
         }
       },
       "confusion": {
         "HIGH": {
-          "HIGH": 53,
-          "MEDIUM": 9,
-          "CRITICAL": 1,
+          "HIGH": 66,
+          "MEDIUM": 15,
+          "CRITICAL": 3,
           "LOW": 2
         },
         "MEDIUM": {
-          "HIGH": 27,
-          "MEDIUM": 33,
-          "CRITICAL": 0,
-          "LOW": 7
+          "HIGH": 38,
+          "MEDIUM": 37,
+          "CRITICAL": 1,
+          "LOW": 8
         },
         "CRITICAL": {
-          "HIGH": 0,
-          "MEDIUM": 0,
-          "CRITICAL": 18,
+          "HIGH": 18,
+          "MEDIUM": 3,
+          "CRITICAL": 26,
           "LOW": 0
         },
         "LOW": {
-          "HIGH": 4,
+          "HIGH": 5,
           "MEDIUM": 6,
           "CRITICAL": 0,
-          "LOW": 26
+          "LOW": 27
         }
       }
     },
-    "priorityWithinOneLevel": 0.9677,
-    "severeRecall": 0.8675,
+    "priorityWithinOneLevel": 0.9569,
+    "severeRecall": 0.8496,
     "bySubcategory": {
       "Account": {
-        "n": 2,
-        "categoryAccuracy": 0.5
+        "n": 4,
+        "categoryAccuracy": 1
+      },
+      "API gateway": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Backup": {
+        "n": 1,
+        "categoryAccuracy": 1
       },
       "Browser": {
         "n": 5,
-        "categoryAccuracy": 0.6
+        "categoryAccuracy": 0.8
+      },
+      "Compliance": {
+        "n": 2,
+        "categoryAccuracy": 0.5
+      },
+      "Conferencing": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Containers": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Contractor": {
+        "n": 1,
+        "categoryAccuracy": 0
       },
       "Data": {
-        "n": 4,
-        "categoryAccuracy": 0.75
+        "n": 6,
+        "categoryAccuracy": 0.6667
+      },
+      "Database": {
+        "n": 2,
+        "categoryAccuracy": 0.5
+      },
+      "Delegation": {
+        "n": 2,
+        "categoryAccuracy": 0.5
       },
       "Deliverability": {
         "n": 4,
@@ -665,35 +996,67 @@
         "categoryAccuracy": 1
       },
       "Developer tools": {
-        "n": 3,
+        "n": 4,
         "categoryAccuracy": 1
       },
       "DHCP": {
         "n": 2,
         "categoryAccuracy": 1
       },
+      "DLP": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
       "DNS": {
         "n": 2,
         "categoryAccuracy": 1
+      },
+      "Docking": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Document mgmt": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "EDR": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Encryption": {
+        "n": 1,
+        "categoryAccuracy": 0
       },
       "Exchange": {
         "n": 7,
         "categoryAccuracy": 1
       },
+      "Facilities": {
+        "n": 2,
+        "categoryAccuracy": 1
+      },
       "Firewall": {
-        "n": 1,
+        "n": 2,
         "categoryAccuracy": 1
       },
       "Identity": {
-        "n": 12,
-        "categoryAccuracy": 0.9167
+        "n": 15,
+        "categoryAccuracy": 0.9333
+      },
+      "ISP": {
+        "n": 1,
+        "categoryAccuracy": 1
       },
       "Laptop": {
         "n": 4,
         "categoryAccuracy": 0.75
       },
+      "Licensing": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
       "Line of business": {
-        "n": 7,
+        "n": 9,
         "categoryAccuracy": 1
       },
       "Lists": {
@@ -705,20 +1068,28 @@
         "categoryAccuracy": 1
       },
       "Malware": {
-        "n": 4,
+        "n": 6,
         "categoryAccuracy": 1
       },
       "MFA": {
-        "n": 4,
+        "n": 5,
         "categoryAccuracy": 1
       },
       "Mobile": {
         "n": 2,
         "categoryAccuracy": 1
       },
+      "NAC": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "NTP": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
       "Office": {
         "n": 6,
-        "categoryAccuracy": 0.8333
+        "categoryAccuracy": 1
       },
       "OS": {
         "n": 4,
@@ -732,6 +1103,14 @@
         "n": 2,
         "categoryAccuracy": 1
       },
+      "Password mgmt": {
+        "n": 2,
+        "categoryAccuracy": 0.5
+      },
+      "Payment": {
+        "n": 1,
+        "categoryAccuracy": 0
+      },
       "Peripherals": {
         "n": 7,
         "categoryAccuracy": 1
@@ -744,24 +1123,80 @@
         "n": 3,
         "categoryAccuracy": 1
       },
+      "Physical": {
+        "n": 5,
+        "categoryAccuracy": 0.6
+      },
+      "PKI": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "POS": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
       "Printing": {
-        "n": 3,
+        "n": 4,
+        "categoryAccuracy": 1
+      },
+      "Privileged access": {
+        "n": 1,
         "categoryAccuracy": 1
       },
       "Proxy": {
         "n": 1,
         "categoryAccuracy": 1
       },
+      "RADIUS": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Retention": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
       "Routing": {
+        "n": 2,
+        "categoryAccuracy": 1
+      },
+      "SCADA": {
+        "n": 2,
+        "categoryAccuracy": 1
+      },
+      "Scanning": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Secrets mgmt": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "SIEM": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "SOC": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "SSO": {
         "n": 1,
         "categoryAccuracy": 1
       },
       "Storage": {
-        "n": 3,
+        "n": 4,
         "categoryAccuracy": 1
       },
       "Switching": {
         "n": 3,
+        "categoryAccuracy": 1
+      },
+      "Threat intel": {
+        "n": 1,
+        "categoryAccuracy": 0
+      },
+      "UPS": {
+        "n": 1,
         "categoryAccuracy": 1
       },
       "VoIP": {
@@ -769,26 +1204,42 @@
         "categoryAccuracy": 1
       },
       "VPN": {
-        "n": 3,
-        "categoryAccuracy": 1
-      },
-      "Vulnerability": {
-        "n": 3,
-        "categoryAccuracy": 1
-      },
-      "WAN": {
         "n": 4,
         "categoryAccuracy": 1
       },
+      "Vulnerability": {
+        "n": 4,
+        "categoryAccuracy": 1
+      },
+      "Vulnerability mgmt": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "WAF": {
+        "n": 1,
+        "categoryAccuracy": 0
+      },
+      "WAN": {
+        "n": 5,
+        "categoryAccuracy": 1
+      },
+      "Web filter": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
       "WiFi": {
-        "n": 2,
+        "n": 3,
+        "categoryAccuracy": 1
+      },
+      "ZTNA": {
+        "n": 1,
         "categoryAccuracy": 1
       }
     },
-    "avgLatencyMs": 0.362,
+    "avgLatencyMs": 1.727,
     "calibration": {
-      "n": 186,
-      "ece": 0.0852,
+      "n": 255,
+      "ece": 0.098,
       "buckets": [
         {
           "lower": 0,
@@ -821,23 +1272,23 @@
         {
           "lower": 0.4,
           "upper": 0.5,
-          "n": 1,
+          "n": 9,
           "avgConfidence": 0.4,
-          "accuracy": 1
+          "accuracy": 0.3333
         },
         {
           "lower": 0.5,
           "upper": 0.6,
-          "n": 1,
-          "avgConfidence": 0.575,
-          "accuracy": 1
+          "n": 0,
+          "avgConfidence": 0,
+          "accuracy": 0
         },
         {
           "lower": 0.6,
           "upper": 0.7,
-          "n": 28,
+          "n": 44,
           "avgConfidence": 0.65,
-          "accuracy": 0.9286
+          "accuracy": 0.9091
         },
         {
           "lower": 0.7,
@@ -849,34 +1300,29 @@
         {
           "lower": 0.8,
           "upper": 0.9,
-          "n": 25,
-          "avgConfidence": 0.803,
-          "accuracy": 0.84
+          "n": 38,
+          "avgConfidence": 0.8,
+          "accuracy": 0.9474
         },
         {
           "lower": 0.9,
           "upper": 1,
-          "n": 131,
+          "n": 164,
           "avgConfidence": 0.9,
-          "accuracy": 0.9466
+          "accuracy": 0.9451
         }
       ]
     },
     "misses": [
-      {
-        "text": "Ethernet port in meeting room 3 is dead",
-        "expected": "Network",
-        "predicted": "Hardware"
-      },
       {
         "text": "Windows update stuck at 45 percent",
         "expected": "Software",
         "predicted": "Email"
       },
       {
-        "text": "Outlook prompts for password repeatedly",
-        "expected": "Email",
-        "predicted": "Access"
+        "text": "Access request for the finance application pending",
+        "expected": "Access",
+        "predicted": "Software"
       },
       {
         "text": "Outlook rules not applied automatically",
@@ -889,19 +1335,9 @@
         "predicted": "Access"
       },
       {
-        "text": "PowerPoint export to PDF loses images",
-        "expected": "Software",
-        "predicted": "Email"
-      },
-      {
         "text": "Edge cannot download the tax portal certificate",
         "expected": "Software",
         "predicted": "Security"
-      },
-      {
-        "text": "Firefox profile lost bookmarks after the refresh",
-        "expected": "Software",
-        "predicted": "Email"
       },
       {
         "text": "Ubuntu package upgrade breaks the SSH daemon",
@@ -914,184 +1350,251 @@
         "predicted": "Network"
       },
       {
-        "text": "VPN login rejects a valid domain password",
-        "expected": "Access",
-        "predicted": "Email"
-      },
-      {
-        "text": "User sees another person's name in the profile",
-        "expected": "Access",
-        "predicted": "Email"
-      },
-      {
         "text": "Laptop stolen from a car with corporate data",
+        "expected": "Security",
+        "predicted": "Hardware"
+      },
+      {
+        "text": "Contractor access expired before end of engagement period",
+        "expected": "Access",
+        "predicted": "Software"
+      },
+      {
+        "text": "Email encryption gateway blocking outbound sensitive messages",
+        "expected": "Email",
+        "predicted": "Network"
+      },
+      {
+        "text": "Email delegation calendar sharing permission sync failing",
+        "expected": "Email",
+        "predicted": "Access"
+      },
+      {
+        "text": "Web application firewall rule blocking legitimate traffic pattern",
+        "expected": "Security",
+        "predicted": "Network"
+      },
+      {
+        "text": "Privileged account password compromised and shared",
+        "expected": "Access",
+        "predicted": "Security"
+      },
+      {
+        "text": "Database server crashed all applications affected",
+        "expected": "Network",
+        "predicted": "Software"
+      },
+      {
+        "text": "Payment gateway down all transactions failing",
+        "expected": "Software",
+        "predicted": "Security"
+      },
+      {
+        "text": "Badge reader system not authenticating employees",
+        "expected": "Access",
+        "predicted": "Network"
+      },
+      {
+        "text": "Domain admin account compromised credential stuffing",
+        "expected": "Access",
+        "predicted": "Security"
+      },
+      {
+        "text": "Healthcare patient records accessed without authorization",
+        "expected": "Security",
+        "predicted": "Software"
+      },
+      {
+        "text": "Botnet command and control server contacted",
+        "expected": "Security",
+        "predicted": "Software"
+      },
+      {
+        "text": "Insider selling company secrets to competitor",
+        "expected": "Security",
+        "predicted": "Software"
+      },
+      {
+        "text": "Fire alarm activated in server room",
         "expected": "Security",
         "predicted": "Hardware"
       }
     ]
   },
   "test": {
-    "n": 118,
+    "n": 162,
     "category": {
-      "accuracy": 0.9492,
-      "macroF1": 0.948,
-      "weightedF1": 0.9512,
+      "accuracy": 0.8951,
+      "macroF1": 0.8981,
+      "weightedF1": 0.8947,
       "perClass": {
         "Network": {
-          "precision": 1,
-          "recall": 0.9444,
-          "f1": 0.9714,
-          "support": 18
+          "precision": 0.9167,
+          "recall": 1,
+          "f1": 0.9565,
+          "support": 22
         },
         "Software": {
-          "precision": 1,
-          "recall": 0.95,
-          "f1": 0.9744,
-          "support": 20
+          "precision": 0.88,
+          "recall": 0.9167,
+          "f1": 0.898,
+          "support": 24
         },
         "Email": {
-          "precision": 0.7619,
-          "recall": 0.9412,
-          "f1": 0.8421,
-          "support": 17
+          "precision": 0.8846,
+          "recall": 0.92,
+          "f1": 0.902,
+          "support": 25
         },
         "Hardware": {
           "precision": 1,
-          "recall": 1,
-          "f1": 1,
-          "support": 22
+          "recall": 0.9333,
+          "f1": 0.9655,
+          "support": 30
         },
         "Access": {
-          "precision": 0.9524,
-          "recall": 0.9524,
-          "f1": 0.9524,
-          "support": 21
+          "precision": 0.8929,
+          "recall": 0.7813,
+          "f1": 0.8333,
+          "support": 32
         },
         "Security": {
-          "precision": 1,
-          "recall": 0.9,
-          "f1": 0.9474,
-          "support": 20
+          "precision": 0.8065,
+          "recall": 0.8621,
+          "f1": 0.8333,
+          "support": 29
         }
       },
       "confusion": {
         "Network": {
-          "Network": 17,
+          "Network": 22,
           "Software": 0,
-          "Email": 1,
+          "Email": 0,
           "Hardware": 0,
           "Access": 0,
           "Security": 0
         },
         "Software": {
           "Network": 0,
-          "Software": 19,
+          "Software": 22,
           "Email": 1,
           "Hardware": 0,
-          "Access": 0,
+          "Access": 1,
           "Security": 0
         },
         "Email": {
           "Network": 0,
           "Software": 0,
-          "Email": 16,
+          "Email": 23,
           "Hardware": 0,
           "Access": 1,
-          "Security": 0
+          "Security": 1
         },
         "Hardware": {
           "Network": 0,
           "Software": 0,
           "Email": 0,
-          "Hardware": 22,
+          "Hardware": 28,
           "Access": 0,
-          "Security": 0
+          "Security": 2
         },
         "Access": {
-          "Network": 0,
-          "Software": 0,
-          "Email": 1,
+          "Network": 1,
+          "Software": 3,
+          "Email": 0,
           "Hardware": 0,
-          "Access": 20,
-          "Security": 0
+          "Access": 25,
+          "Security": 3
         },
         "Security": {
-          "Network": 0,
+          "Network": 1,
           "Software": 0,
           "Email": 2,
           "Hardware": 0,
-          "Access": 0,
-          "Security": 18
+          "Access": 1,
+          "Security": 25
         }
       }
     },
     "priority": {
-      "accuracy": 0.6271,
-      "macroF1": 0.6903,
-      "weightedF1": 0.625,
+      "accuracy": 0.5432,
+      "macroF1": 0.5836,
+      "weightedF1": 0.5566,
       "perClass": {
         "MEDIUM": {
-          "precision": 0.5806,
-          "recall": 0.3913,
-          "f1": 0.4675,
-          "support": 46
+          "precision": 0.5,
+          "recall": 0.3621,
+          "f1": 0.42,
+          "support": 58
         },
         "HIGH": {
-          "precision": 0.4375,
-          "recall": 0.6774,
-          "f1": 0.5316,
-          "support": 31
+          "precision": 0.3562,
+          "recall": 0.6667,
+          "f1": 0.4643,
+          "support": 39
         },
         "LOW": {
-          "precision": 0.8,
-          "recall": 0.7273,
-          "f1": 0.7619,
-          "support": 22
+          "precision": 0.7619,
+          "recall": 0.6154,
+          "f1": 0.6809,
+          "support": 26
         },
         "CRITICAL": {
-          "precision": 1,
-          "recall": 1,
-          "f1": 1,
-          "support": 19
+          "precision": 0.9615,
+          "recall": 0.641,
+          "f1": 0.7692,
+          "support": 39
         }
       },
       "confusion": {
         "MEDIUM": {
-          "MEDIUM": 18,
-          "HIGH": 24,
-          "LOW": 4,
+          "MEDIUM": 21,
+          "HIGH": 32,
+          "LOW": 5,
           "CRITICAL": 0
         },
         "HIGH": {
-          "MEDIUM": 10,
-          "HIGH": 21,
+          "MEDIUM": 12,
+          "HIGH": 26,
           "LOW": 0,
-          "CRITICAL": 0
+          "CRITICAL": 1
         },
         "LOW": {
-          "MEDIUM": 3,
-          "HIGH": 3,
+          "MEDIUM": 6,
+          "HIGH": 4,
           "LOW": 16,
           "CRITICAL": 0
         },
         "CRITICAL": {
-          "MEDIUM": 0,
-          "HIGH": 0,
+          "MEDIUM": 3,
+          "HIGH": 11,
           "LOW": 0,
-          "CRITICAL": 19
+          "CRITICAL": 25
         }
       }
     },
-    "priorityWithinOneLevel": 0.9746,
-    "severeRecall": 0.8,
+    "priorityWithinOneLevel": 0.9568,
+    "severeRecall": 0.8077,
     "bySubcategory": {
       "Account": {
         "n": 4,
         "categoryAccuracy": 1
       },
-      "Data": {
-        "n": 4,
+      "BI": {
+        "n": 1,
         "categoryAccuracy": 1
+      },
+      "Biometrics": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Compliance": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Data": {
+        "n": 6,
+        "categoryAccuracy": 0.8333
       },
       "Deliverability": {
         "n": 3,
@@ -1107,18 +1610,26 @@
       },
       "DNS": {
         "n": 1,
-        "categoryAccuracy": 0
+        "categoryAccuracy": 1
       },
       "Exchange": {
-        "n": 4,
+        "n": 5,
         "categoryAccuracy": 1
       },
       "Firewall": {
         "n": 1,
         "categoryAccuracy": 1
       },
+      "IAM": {
+        "n": 1,
+        "categoryAccuracy": 0
+      },
       "Identity": {
-        "n": 6,
+        "n": 10,
+        "categoryAccuracy": 0.8
+      },
+      "Identity mapping": {
+        "n": 1,
         "categoryAccuracy": 1
       },
       "Laptop": {
@@ -1130,18 +1641,30 @@
         "categoryAccuracy": 1
       },
       "Line of business": {
-        "n": 1,
-        "categoryAccuracy": 1
-      },
-      "Malware": {
-        "n": 5,
-        "categoryAccuracy": 0.8
-      },
-      "MFA": {
         "n": 2,
         "categoryAccuracy": 1
       },
+      "Malware": {
+        "n": 7,
+        "categoryAccuracy": 1
+      },
+      "MDM": {
+        "n": 1,
+        "categoryAccuracy": 0
+      },
+      "MFA": {
+        "n": 3,
+        "categoryAccuracy": 0.6667
+      },
+      "Migration": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
       "Mobile": {
+        "n": 2,
+        "categoryAccuracy": 1
+      },
+      "NAS": {
         "n": 1,
         "categoryAccuracy": 1
       },
@@ -1154,12 +1677,24 @@
         "categoryAccuracy": 1
       },
       "Outlook": {
-        "n": 7,
-        "categoryAccuracy": 0.8571
+        "n": 8,
+        "categoryAccuracy": 0.875
+      },
+      "PAM": {
+        "n": 1,
+        "categoryAccuracy": 0
       },
       "Password": {
         "n": 3,
-        "categoryAccuracy": 0.6667
+        "categoryAccuracy": 1
+      },
+      "Password mgmt": {
+        "n": 1,
+        "categoryAccuracy": 0
+      },
+      "Payment": {
+        "n": 1,
+        "categoryAccuracy": 1
       },
       "Peripherals": {
         "n": 3,
@@ -1173,20 +1708,72 @@
         "n": 1,
         "categoryAccuracy": 0
       },
+      "Physical": {
+        "n": 2,
+        "categoryAccuracy": 0.5
+      },
+      "POS": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
       "Printing": {
         "n": 2,
+        "categoryAccuracy": 1
+      },
+      "Projection": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Provisioning": {
+        "n": 1,
         "categoryAccuracy": 1
       },
       "Proxy": {
         "n": 1,
         "categoryAccuracy": 1
       },
+      "Secrets mgmt": {
+        "n": 1,
+        "categoryAccuracy": 0
+      },
       "Server": {
+        "n": 4,
+        "categoryAccuracy": 1
+      },
+      "SIEM": {
+        "n": 1,
+        "categoryAccuracy": 0
+      },
+      "SMTP": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "Spam filter": {
+        "n": 1,
+        "categoryAccuracy": 0
+      },
+      "Switching": {
         "n": 3,
         "categoryAccuracy": 1
       },
-      "Switching": {
+      "Threat intel": {
+        "n": 1,
+        "categoryAccuracy": 0
+      },
+      "Training": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "UPS": {
         "n": 2,
+        "categoryAccuracy": 0.5
+      },
+      "Voicemail": {
+        "n": 1,
+        "categoryAccuracy": 1
+      },
+      "VoIP": {
+        "n": 1,
         "categoryAccuracy": 1
       },
       "VPN": {
@@ -1194,22 +1781,22 @@
         "categoryAccuracy": 1
       },
       "Vulnerability": {
-        "n": 3,
+        "n": 4,
         "categoryAccuracy": 1
       },
       "WAN": {
-        "n": 2,
+        "n": 3,
         "categoryAccuracy": 1
       },
       "WiFi": {
-        "n": 3,
+        "n": 4,
         "categoryAccuracy": 1
       }
     },
-    "avgLatencyMs": 0.369,
+    "avgLatencyMs": 1.68,
     "calibration": {
-      "n": 118,
-      "ece": 0.1156,
+      "n": 162,
+      "ece": 0.0802,
       "buckets": [
         {
           "lower": 0,
@@ -1242,9 +1829,9 @@
         {
           "lower": 0.4,
           "upper": 0.5,
-          "n": 0,
-          "avgConfidence": 0,
-          "accuracy": 0
+          "n": 5,
+          "avgConfidence": 0.4,
+          "accuracy": 0.4
         },
         {
           "lower": 0.5,
@@ -1256,9 +1843,9 @@
         {
           "lower": 0.6,
           "upper": 0.7,
-          "n": 21,
+          "n": 32,
           "avgConfidence": 0.65,
-          "accuracy": 0.9524
+          "accuracy": 0.8125
         },
         {
           "lower": 0.7,
@@ -1270,16 +1857,16 @@
         {
           "lower": 0.8,
           "upper": 0.9,
-          "n": 18,
+          "n": 33,
           "avgConfidence": 0.8,
-          "accuracy": 0.7778
+          "accuracy": 0.8788
         },
         {
           "lower": 0.9,
           "upper": 1,
-          "n": 79,
+          "n": 92,
           "avgConfidence": 0.9,
-          "accuracy": 0.9873
+          "accuracy": 0.9565
         }
       ]
     },
@@ -1290,29 +1877,84 @@
         "predicted": "Email"
       },
       {
-        "text": "DNS lookups time out for the intranet domain",
-        "expected": "Network",
-        "predicted": "Email"
-      },
-      {
-        "text": "Password policy rejects every new password",
-        "expected": "Access",
-        "predicted": "Email"
-      },
-      {
         "text": "Calendar sharing permission denied",
         "expected": "Email",
         "predicted": "Access"
       },
       {
-        "text": "Malware beaconing to an unknown domain",
+        "text": "Email spoofing of the CEO display name",
         "expected": "Security",
         "predicted": "Email"
       },
       {
-        "text": "Email spoofing of the CEO display name",
+        "text": "Mobile device management profile not installing",
+        "expected": "Software",
+        "predicted": "Access"
+      },
+      {
+        "text": "Privileged access workstation not joining management domain",
+        "expected": "Access",
+        "predicted": "Network"
+      },
+      {
+        "text": "Security information and event management alert for anomalous login",
+        "expected": "Access",
+        "predicted": "Security"
+      },
+      {
+        "text": "Multi-factor authentication token clock drift causing rejections",
+        "expected": "Access",
+        "predicted": "Software"
+      },
+      {
+        "text": "Email security gateway false positive on internal newsletter",
+        "expected": "Email",
+        "predicted": "Security"
+      },
+      {
+        "text": "Identity and access management user import failing from HR system",
+        "expected": "Security",
+        "predicted": "Access"
+      },
+      {
+        "text": "Active directory authentication down for entire domain",
+        "expected": "Access",
+        "predicted": "Software"
+      },
+      {
+        "text": "Admin credentials found in public code repository",
+        "expected": "Access",
+        "predicted": "Security"
+      },
+      {
+        "text": "APT nation-state attack detected on network",
         "expected": "Security",
         "predicted": "Email"
+      },
+      {
+        "text": "Shared root password not changed after staff departure",
+        "expected": "Access",
+        "predicted": "Software"
+      },
+      {
+        "text": "Unauthorized privileged access group membership",
+        "expected": "Access",
+        "predicted": "Security"
+      },
+      {
+        "text": "Database containing PII exposed on public internet",
+        "expected": "Security",
+        "predicted": "Network"
+      },
+      {
+        "text": "Backup generator failed during power outage",
+        "expected": "Hardware",
+        "predicted": "Security"
+      },
+      {
+        "text": "Fire suppression system activated in data center",
+        "expected": "Hardware",
+        "predicted": "Security"
       }
     ]
   },
@@ -1320,188 +1962,200 @@
     "candidates": [
       {
         "name": "Naive Bayes, minDoc 1",
-        "cv": 0.5645161290322581
+        "cv": 0.6274509803921569
       },
       {
         "name": "Naive Bayes, minDoc 2",
-        "cv": 0.43548387096774194
+        "cv": 0.5490196078431373
       },
       {
         "name": "Naive Bayes, minDoc 2, alpha 0.5",
-        "cv": 0.45698924731182794
+        "cv": 0.5529411764705883
       },
       {
         "name": "TF-IDF centroid, minDoc 1",
-        "cv": 0.5860215053763441
+        "cv": 0.6078431372549019
       },
       {
         "name": "TF-IDF centroid, minDoc 2",
-        "cv": 0.45698924731182794
+        "cv": 0.5254901960784314
       }
     ],
-    "best": "TF-IDF centroid, minDoc 1",
-    "bestCv": 0.5860215053763441,
+    "best": "Naive Bayes, minDoc 1",
+    "bestCv": 0.6274509803921569,
     "test": {
-      "n": 118,
+      "n": 162,
       "category": {
-        "accuracy": 0.661,
-        "macroF1": 0.6582,
-        "weightedF1": 0.6572,
+        "accuracy": 0.679,
+        "macroF1": 0.6845,
+        "weightedF1": 0.6846,
         "perClass": {
           "Network": {
-            "precision": 0.5789,
-            "recall": 0.6111,
-            "f1": 0.5946,
-            "support": 18
-          },
-          "Hardware": {
-            "precision": 0.7273,
-            "recall": 0.7273,
-            "f1": 0.7273,
+            "precision": 0.5806,
+            "recall": 0.8182,
+            "f1": 0.6792,
             "support": 22
           },
-          "Access": {
-            "precision": 0.64,
-            "recall": 0.7619,
-            "f1": 0.6957,
-            "support": 21
+          "Security": {
+            "precision": 0.4722,
+            "recall": 0.5862,
+            "f1": 0.5231,
+            "support": 29
           },
           "Software": {
-            "precision": 0.6667,
-            "recall": 0.6,
-            "f1": 0.6316,
-            "support": 20
+            "precision": 0.7222,
+            "recall": 0.5417,
+            "f1": 0.619,
+            "support": 24
           },
-          "Security": {
-            "precision": 0.5625,
-            "recall": 0.45,
-            "f1": 0.5,
-            "support": 20
+          "Access": {
+            "precision": 0.697,
+            "recall": 0.7188,
+            "f1": 0.7077,
+            "support": 32
+          },
+          "Hardware": {
+            "precision": 0.9091,
+            "recall": 0.6667,
+            "f1": 0.7692,
+            "support": 30
           },
           "Email": {
-            "precision": 0.7778,
-            "recall": 0.8235,
-            "f1": 0.8,
-            "support": 17
+            "precision": 0.8636,
+            "recall": 0.76,
+            "f1": 0.8085,
+            "support": 25
           }
         },
         "confusion": {
           "Network": {
-            "Network": 11,
-            "Hardware": 1,
-            "Access": 4,
-            "Software": 2,
-            "Security": 0,
-            "Email": 0
-          },
-          "Hardware": {
-            "Network": 2,
-            "Hardware": 16,
-            "Access": 0,
-            "Software": 1,
+            "Network": 18,
             "Security": 2,
-            "Email": 1
-          },
-          "Access": {
-            "Network": 1,
-            "Hardware": 0,
-            "Access": 16,
             "Software": 1,
-            "Security": 1,
-            "Email": 2
-          },
-          "Software": {
-            "Network": 2,
-            "Hardware": 2,
-            "Access": 1,
-            "Software": 12,
-            "Security": 3,
+            "Access": 0,
+            "Hardware": 1,
             "Email": 0
           },
           "Security": {
-            "Network": 3,
-            "Hardware": 3,
-            "Access": 2,
+            "Network": 4,
+            "Security": 17,
             "Software": 2,
-            "Security": 9,
+            "Access": 4,
+            "Hardware": 1,
             "Email": 1
+          },
+          "Software": {
+            "Network": 3,
+            "Security": 7,
+            "Software": 13,
+            "Access": 1,
+            "Hardware": 0,
+            "Email": 0
+          },
+          "Access": {
+            "Network": 3,
+            "Security": 3,
+            "Software": 1,
+            "Access": 23,
+            "Hardware": 0,
+            "Email": 2
+          },
+          "Hardware": {
+            "Network": 3,
+            "Security": 4,
+            "Software": 1,
+            "Access": 2,
+            "Hardware": 20,
+            "Email": 0
           },
           "Email": {
             "Network": 0,
-            "Hardware": 0,
-            "Access": 2,
+            "Security": 3,
             "Software": 0,
-            "Security": 1,
-            "Email": 14
+            "Access": 3,
+            "Hardware": 0,
+            "Email": 19
           }
         }
       },
       "priority": {
-        "accuracy": 0.6271,
-        "macroF1": 0.6903,
-        "weightedF1": 0.625,
+        "accuracy": 0.5432,
+        "macroF1": 0.5836,
+        "weightedF1": 0.5566,
         "perClass": {
           "MEDIUM": {
-            "precision": 0.5806,
-            "recall": 0.3913,
-            "f1": 0.4675,
-            "support": 46
+            "precision": 0.5,
+            "recall": 0.3621,
+            "f1": 0.42,
+            "support": 58
           },
           "HIGH": {
-            "precision": 0.4375,
-            "recall": 0.6774,
-            "f1": 0.5316,
-            "support": 31
+            "precision": 0.3562,
+            "recall": 0.6667,
+            "f1": 0.4643,
+            "support": 39
           },
           "LOW": {
-            "precision": 0.8,
-            "recall": 0.7273,
-            "f1": 0.7619,
-            "support": 22
+            "precision": 0.7619,
+            "recall": 0.6154,
+            "f1": 0.6809,
+            "support": 26
           },
           "CRITICAL": {
-            "precision": 1,
-            "recall": 1,
-            "f1": 1,
-            "support": 19
+            "precision": 0.9615,
+            "recall": 0.641,
+            "f1": 0.7692,
+            "support": 39
           }
         },
         "confusion": {
           "MEDIUM": {
-            "MEDIUM": 18,
-            "HIGH": 24,
-            "LOW": 4,
+            "MEDIUM": 21,
+            "HIGH": 32,
+            "LOW": 5,
             "CRITICAL": 0
           },
           "HIGH": {
-            "MEDIUM": 10,
-            "HIGH": 21,
+            "MEDIUM": 12,
+            "HIGH": 26,
             "LOW": 0,
-            "CRITICAL": 0
+            "CRITICAL": 1
           },
           "LOW": {
-            "MEDIUM": 3,
-            "HIGH": 3,
+            "MEDIUM": 6,
+            "HIGH": 4,
             "LOW": 16,
             "CRITICAL": 0
           },
           "CRITICAL": {
-            "MEDIUM": 0,
-            "HIGH": 0,
+            "MEDIUM": 3,
+            "HIGH": 11,
             "LOW": 0,
-            "CRITICAL": 19
+            "CRITICAL": 25
           }
         }
       },
-      "priorityWithinOneLevel": 0.9746,
-      "severeRecall": 0.8,
+      "priorityWithinOneLevel": 0.9568,
+      "severeRecall": 0.8077,
       "bySubcategory": {
         "Account": {
           "n": 4,
           "categoryAccuracy": 1
         },
+        "BI": {
+          "n": 1,
+          "categoryAccuracy": 1
+        },
+        "Biometrics": {
+          "n": 1,
+          "categoryAccuracy": 0
+        },
+        "Compliance": {
+          "n": 1,
+          "categoryAccuracy": 1
+        },
         "Data": {
-          "n": 4,
+          "n": 6,
           "categoryAccuracy": 0.5
         },
         "Deliverability": {
@@ -1510,7 +2164,7 @@
         },
         "Desktop": {
           "n": 2,
-          "categoryAccuracy": 0
+          "categoryAccuracy": 0.5
         },
         "Developer tools": {
           "n": 1,
@@ -1521,16 +2175,24 @@
           "categoryAccuracy": 1
         },
         "Exchange": {
-          "n": 4,
-          "categoryAccuracy": 1
+          "n": 5,
+          "categoryAccuracy": 0.8
         },
         "Firewall": {
           "n": 1,
           "categoryAccuracy": 0
         },
+        "IAM": {
+          "n": 1,
+          "categoryAccuracy": 1
+        },
         "Identity": {
-          "n": 6,
-          "categoryAccuracy": 0.6667
+          "n": 10,
+          "categoryAccuracy": 0.4
+        },
+        "Identity mapping": {
+          "n": 1,
+          "categoryAccuracy": 0
         },
         "Laptop": {
           "n": 2,
@@ -1541,36 +2203,60 @@
           "categoryAccuracy": 0
         },
         "Line of business": {
-          "n": 1,
-          "categoryAccuracy": 1
-        },
-        "Malware": {
-          "n": 5,
-          "categoryAccuracy": 0.8
-        },
-        "MFA": {
           "n": 2,
           "categoryAccuracy": 1
         },
-        "Mobile": {
+        "Malware": {
+          "n": 7,
+          "categoryAccuracy": 1
+        },
+        "MDM": {
           "n": 1,
           "categoryAccuracy": 0
         },
-        "Office": {
+        "MFA": {
           "n": 3,
           "categoryAccuracy": 0.6667
+        },
+        "Migration": {
+          "n": 1,
+          "categoryAccuracy": 1
+        },
+        "Mobile": {
+          "n": 2,
+          "categoryAccuracy": 0.5
+        },
+        "NAS": {
+          "n": 1,
+          "categoryAccuracy": 1
+        },
+        "Office": {
+          "n": 3,
+          "categoryAccuracy": 0.3333
         },
         "OS": {
           "n": 3,
-          "categoryAccuracy": 0.6667
+          "categoryAccuracy": 0.3333
         },
         "Outlook": {
-          "n": 7,
-          "categoryAccuracy": 0.8571
+          "n": 8,
+          "categoryAccuracy": 0.75
+        },
+        "PAM": {
+          "n": 1,
+          "categoryAccuracy": 1
         },
         "Password": {
           "n": 3,
           "categoryAccuracy": 1
+        },
+        "Password mgmt": {
+          "n": 1,
+          "categoryAccuracy": 1
+        },
+        "Payment": {
+          "n": 1,
+          "categoryAccuracy": 0
         },
         "Peripherals": {
           "n": 3,
@@ -1584,40 +2270,92 @@
           "n": 1,
           "categoryAccuracy": 0
         },
+        "Physical": {
+          "n": 2,
+          "categoryAccuracy": 0.5
+        },
+        "POS": {
+          "n": 1,
+          "categoryAccuracy": 0
+        },
         "Printing": {
           "n": 2,
+          "categoryAccuracy": 1
+        },
+        "Projection": {
+          "n": 1,
+          "categoryAccuracy": 0
+        },
+        "Provisioning": {
+          "n": 1,
           "categoryAccuracy": 1
         },
         "Proxy": {
           "n": 1,
           "categoryAccuracy": 1
         },
+        "Secrets mgmt": {
+          "n": 1,
+          "categoryAccuracy": 1
+        },
         "Server": {
-          "n": 3,
+          "n": 4,
+          "categoryAccuracy": 0.25
+        },
+        "SIEM": {
+          "n": 1,
+          "categoryAccuracy": 0
+        },
+        "SMTP": {
+          "n": 1,
+          "categoryAccuracy": 1
+        },
+        "Spam filter": {
+          "n": 1,
           "categoryAccuracy": 0
         },
         "Switching": {
-          "n": 2,
+          "n": 3,
           "categoryAccuracy": 1
+        },
+        "Threat intel": {
+          "n": 1,
+          "categoryAccuracy": 1
+        },
+        "Training": {
+          "n": 1,
+          "categoryAccuracy": 1
+        },
+        "UPS": {
+          "n": 2,
+          "categoryAccuracy": 0.5
+        },
+        "Voicemail": {
+          "n": 1,
+          "categoryAccuracy": 1
+        },
+        "VoIP": {
+          "n": 1,
+          "categoryAccuracy": 0
         },
         "VPN": {
           "n": 2,
-          "categoryAccuracy": 0.5
+          "categoryAccuracy": 1
         },
         "Vulnerability": {
-          "n": 3,
-          "categoryAccuracy": 0
+          "n": 4,
+          "categoryAccuracy": 0.25
         },
         "WAN": {
-          "n": 2,
-          "categoryAccuracy": 0.5
+          "n": 3,
+          "categoryAccuracy": 1
         },
         "WiFi": {
-          "n": 3,
-          "categoryAccuracy": 0.6667
+          "n": 4,
+          "categoryAccuracy": 0.75
         }
       },
-      "avgLatencyMs": 0.402,
+      "avgLatencyMs": 2.449,
       "calibration": {
         "n": 0,
         "ece": 0,
@@ -1625,24 +2363,9 @@
       },
       "misses": [
         {
-          "text": "Network printer is unreachable from VLAN 20",
+          "text": "Intermittent packet loss on the switch uplink",
           "expected": "Network",
-          "predicted": "Hardware"
-        },
-        {
-          "text": "Proxy settings block access to the ticketing system",
-          "expected": "Network",
-          "predicted": "Access"
-        },
-        {
-          "text": "New laptop cannot join the corporate network",
-          "expected": "Network",
-          "predicted": "Access"
-        },
-        {
-          "text": "Docker desktop fails to start after upgrade",
-          "expected": "Software",
-          "predicted": "Hardware"
+          "predicted": "Security"
         },
         {
           "text": "Browser extension causes the intranet page to freeze",
@@ -1660,11 +2383,6 @@
           "predicted": "Access"
         },
         {
-          "text": "New employee cannot log in yet",
-          "expected": "Access",
-          "predicted": "Software"
-        },
-        {
           "text": "Permission denied when opening the HR folder",
           "expected": "Access",
           "predicted": "Email"
@@ -1673,11 +2391,6 @@
           "text": "Shared mailbox permission missing",
           "expected": "Access",
           "predicted": "Email"
-        },
-        {
-          "text": "Ransomware note on the file server",
-          "expected": "Security",
-          "predicted": "Hardware"
         },
         {
           "text": "Suspicious login from another country",
@@ -1690,14 +2403,9 @@
           "predicted": "Network"
         },
         {
-          "text": "Packet fragmentation breaks large uploads over VPN",
-          "expected": "Network",
-          "predicted": "Software"
-        },
-        {
           "text": "Firewall rule blocks SSH from the admin subnet",
           "expected": "Network",
-          "predicted": "Access"
+          "predicted": "Security"
         },
         {
           "text": "Captive portal certificate error on the guest SSID",
@@ -1705,9 +2413,14 @@
           "predicted": "Software"
         },
         {
-          "text": "Network share access is slow over the branch link",
-          "expected": "Network",
-          "predicted": "Access"
+          "text": "Excel macro blocked by trust center policy",
+          "expected": "Software",
+          "predicted": "Security"
+        },
+        {
+          "text": "Windows activation failed after motherboard swap",
+          "expected": "Software",
+          "predicted": "Security"
         },
         {
           "text": "Docker image pull fails behind the proxy",
@@ -1722,7 +2435,7 @@
         {
           "text": "Zoom audio output switches to the wrong device",
           "expected": "Software",
-          "predicted": "Hardware"
+          "predicted": "Network"
         },
         {
           "text": "Installer requires admin rights the user lacks",
@@ -1742,22 +2455,12 @@
         {
           "text": "Projector does not detect HDMI input",
           "expected": "Hardware",
-          "predicted": "Email"
-        },
-        {
-          "text": "Workstation power supply trips the breaker",
-          "expected": "Hardware",
-          "predicted": "Security"
-        },
-        {
-          "text": "Server room temperature alarm",
-          "expected": "Hardware",
-          "predicted": "Network"
+          "predicted": "Access"
         },
         {
           "text": "Server fails to POST after a memory reseat",
           "expected": "Hardware",
-          "predicted": "Software"
+          "predicted": "Network"
         },
         {
           "text": "SSO redirect loop on the intranet",
@@ -1770,6 +2473,11 @@
           "predicted": "Network"
         },
         {
+          "text": "LDAP bind fails after the certificate renewal",
+          "expected": "Access",
+          "predicted": "Security"
+        },
+        {
           "text": "iPhone mail keeps asking for the password",
           "expected": "Email",
           "predicted": "Access"
@@ -1780,7 +2488,17 @@
           "predicted": "Security"
         },
         {
+          "text": "Exchange database is in dirty shutdown state",
+          "expected": "Email",
+          "predicted": "Security"
+        },
+        {
           "text": "DKIM signature invalid on newsletters",
+          "expected": "Email",
+          "predicted": "Access"
+        },
+        {
+          "text": "MFA prompt appears when adding an email account",
           "expected": "Email",
           "predicted": "Access"
         },
@@ -1797,12 +2515,17 @@
         {
           "text": "Weak TLS version enabled on the load balancer",
           "expected": "Security",
-          "predicted": "Network"
+          "predicted": "Software"
         },
         {
-          "text": "Database backup stored unencrypted on a share",
+          "text": "Admin credentials found in a public repository",
           "expected": "Security",
-          "predicted": "Software"
+          "predicted": "Access"
+        },
+        {
+          "text": "Impossible travel alert for the CEO account",
+          "expected": "Security",
+          "predicted": "Access"
         },
         {
           "text": "Antivirus definitions are a month out of date",
@@ -1815,14 +2538,89 @@
           "predicted": "Email"
         },
         {
-          "text": "DLL sideloading alert on the file server",
+          "text": "Certificate private key found on a shared drive",
           "expected": "Security",
-          "predicted": "Hardware"
+          "predicted": "Network"
         },
         {
           "text": "Stolen session cookie used from another device",
           "expected": "Security",
           "predicted": "Access"
+        },
+        {
+          "text": "Voice VLAN not tagging correctly on phone ports",
+          "expected": "Network",
+          "predicted": "Hardware"
+        },
+        {
+          "text": "Mobile device management profile not installing",
+          "expected": "Software",
+          "predicted": "Security"
+        },
+        {
+          "text": "Biometric fingerprint scanner not enrolling new users",
+          "expected": "Hardware",
+          "predicted": "Access"
+        },
+        {
+          "text": "Server blade failed POST after memory module replacement",
+          "expected": "Hardware",
+          "predicted": "Security"
+        },
+        {
+          "text": "Projector lamp at end of life, dim image",
+          "expected": "Hardware",
+          "predicted": "Software"
+        },
+        {
+          "text": "Point of sale terminal not communicating with payment processor",
+          "expected": "Hardware",
+          "predicted": "Security"
+        },
+        {
+          "text": "Identity provider attribute mapping missing for new app",
+          "expected": "Access",
+          "predicted": "Software"
+        },
+        {
+          "text": "Security information and event management alert for anomalous login",
+          "expected": "Access",
+          "predicted": "Security"
+        },
+        {
+          "text": "Multi-factor authentication token clock drift causing rejections",
+          "expected": "Access",
+          "predicted": "Network"
+        },
+        {
+          "text": "Email security gateway false positive on internal newsletter",
+          "expected": "Email",
+          "predicted": "Security"
+        },
+        {
+          "text": "Active directory authentication down for entire domain",
+          "expected": "Access",
+          "predicted": "Network"
+        },
+        {
+          "text": "Database containing PII exposed on public internet",
+          "expected": "Security",
+          "predicted": "Network"
+        },
+        {
+          "text": "Financial transaction system tampering detected",
+          "expected": "Software",
+          "predicted": "Security"
+        },
+        {
+          "text": "Backup generator failed during power outage",
+          "expected": "Hardware",
+          "predicted": "Network"
+        },
+        {
+          "text": "Fire suppression system activated in data center",
+          "expected": "Hardware",
+          "predicted": "Security"
         }
       ]
     },

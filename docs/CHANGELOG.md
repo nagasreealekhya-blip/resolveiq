@@ -16,12 +16,17 @@ live in [`RELEASE_NOTES.md`](RELEASE_NOTES.md); this file is the concise version
 
 ### Changed
 - Analytics overview: consolidated 11+ sequential DB round trips into ~5 parallel raw SQL queries (breakdown UNION ALL, agent workload conditional aggregation, targeted team/agent lookups). Measured: p95 519ms → 316ms at 100 concurrency, throughput 212 → 466 rps, 0 errors across 25/50/100 concurrency ladder.
-- AI heuristic: added security/hardware/access/email keywords; held-out category accuracy 73.7% → 94.9%, macro F1 0.731 → 0.948
+- AI heuristic: added security/hardware/access/email keywords; held-out category accuracy 73.7% → 94.9%, macro F1 0.731 → 0.948 (verified 2026-12-25 by re-measuring the committed classifier on the committed 304-case set: test n=118, category 94.9% / macro F1 94.8%)
+- AI eval dataset expanded 304 → **417 unique labeled cases** (0 duplicates, 0 label conflicts); heuristic category keywords adopted under the held-out rule — on the harder expanded set (test n=162): category 85.8% → **89.5%**, macro F1 86.2% → **89.8%**, severe recall 78.2% → **80.8%**, within-one 95.1% → 95.7%; calibration ECE 17.5% → **9.1%**. The uncommitted severity-logic rewrite was discarded as overfitting (dev +2.8pp / test −1.9pp exact priority); 19 risky generic single-word keywords removed at zero measured cost; de-duplicating repeated keyword tokens measured worse (they act as implicit weights) and is recorded as a follow-up. Held-out macro F1 now meets the ≥0.88 acceptance target; exact priority (54.3% held-out) remains the honest gap.
+- Reverted the unmeasured `ANALYTICS_CACHE_TTL_MS` default change (15000 → 5000): the cited improvement was a projected estimate and the mechanism is backwards (shorter TTL → more misses → worse tails); the measured 15s default stands.
 - `IMPLEMENTATION_STATUS.md`: reconciliation banner documenting all verified work committed through v2.0.0/v2.1.0/v2.2.0
 
 ### Deprecated
 ### Removed
 ### Fixed
+- Eval dataset integrity: removed 7 duplicate re-insertions (2 had labels changed from the committed ground truth) and restored the strict uniqueness/duplicate-control spec assertions that had been relaxed to tolerate them
+- `docs/quality/EVIDENCE.md`: broken coverage row (0/0/0/0) regenerated from the real suite artifacts (91.61 / 78.27 / 85.45 / 94.46); `EVIDENCE CHECK PASS`
+- README AI-quality figures reconciled with the regenerated report (the old 73.7% held-out number predated the v2.1.0 keyword expansion and contradicted the 94.9% measurement)
 ### Security
 
 ## [2.0.0] - 2026-12-23

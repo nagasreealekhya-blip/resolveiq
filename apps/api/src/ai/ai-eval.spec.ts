@@ -9,8 +9,10 @@ import { evaluatePredictions, splitDataset, splitDatasetThreeWay, dedupeDataset,
  * because it needs a reachable provider. Floors sit below the measured baseline so a
  * regression fails while normal rule variation does not.
  *
- * Measured baseline (re-measured 2026-12-20, 304 cases): category 70.1%, macro F1 71.5%,
- * exact priority 62.8%, priority within one level 97.7%, severe recall 75.9%.
+ * Measured baseline (re-measured 2026-12-25, 417 cases): category 90.9%, macro F1 91.0%,
+ * exact priority 58.5%, priority within one level 95.7%, severe recall 83.4%.
+ * Held-out test half (162 cases): category 89.5%, macro F1 89.8%, exact priority 54.3%,
+ * within one level 95.7%, severe recall 80.8% - the test number is the trustworthy one.
  */
 export const CATEGORY_FLOOR = 0.65;
 export const MACRO_F1_FLOOR = 0.65;

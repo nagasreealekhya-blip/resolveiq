@@ -8,20 +8,20 @@
     "componentSchemas": 158
   },
   "apiTests": {
-    "suitesTotal": 68,
-    "suitesPassed": 67,
+    "suitesTotal": 69,
+    "suitesPassed": 68,
     "suitesSkipped": 1,
     "suitesFailed": 0,
-    "testsTotal": 666,
-    "passed": 656,
+    "testsTotal": 676,
+    "passed": 666,
     "skipped": 10,
     "failed": 0,
     "todo": 0,
     "coverage": {
-      "statements": 91.72,
-      "branches": 78.75,
-      "functions": 85.28,
-      "lines": 94.57
+      "statements": 91.61,
+      "branches": 78.27,
+      "functions": 85.45,
+      "lines": 94.46
     }
   },
   "scriptTests": {
@@ -33,7 +33,7 @@
     "cancelled": 0
   },
   "docs": {
-    "markdownFiles": 74,
+    "markdownFiles": 79,
     "relativeLinks": 70,
     "brokenLinks": 0
   },

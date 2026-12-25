@@ -105,17 +105,17 @@ code. External reviews are recorded as pending until actually completed.
 
 | ID | Claim | Status | Evidence | Checked |
 |---|---|---|---|---|
-| I1 | Category accuracy (overall) | VERIFIED | 82.2% (macro F1 82.3%) | 2026-12-20 |
-| I2 | Category accuracy (held-out) | VERIFIED | 73.7% (macro F1 73.1%) | 2026-12-20 |
-| I3 | Priority exact accuracy | VERIFIED | 67.4% overall / 61.0% held-out | 2026-12-20 |
-| I14 | Severe recall | VERIFIED | 83.5% overall / 76.0% held-out | 2026-12-20 |
-| I4 | Held-out accuracy >= 90% | NOT MET | 73.7% | 2026-12-20 |
-| I5 | Learned classifier beats heuristic | NOT MET | NB/centroid 66.1% held-out vs 73.7% | 2026-12-21 |
+| I1 | Category accuracy (overall) | VERIFIED | 90.9% (macro F1 91.0%) on 417 cases | 2026-12-25 |
+| I2 | Category accuracy (held-out) | VERIFIED | 89.5% (macro F1 89.8%), test n=162 | 2026-12-25 |
+| I3 | Priority exact accuracy | VERIFIED | 58.5% overall / 54.3% held-out | 2026-12-25 |
+| I14 | Severe recall | VERIFIED | 83.4% overall / 80.8% held-out | 2026-12-25 |
+| I4 | Held-out accuracy >= 90% | NOT MET | 89.5% (0.5pp short) | 2026-12-25 |
+| I5 | Learned classifier beats heuristic | NOT MET | NB/centroid 67.9% held-out vs 89.5% heuristic (417-case set) | 2026-12-25 |
 | I6 | Prompt injection defenses | VERIFIED | `ai-injection.spec.ts` (12) | 2026-12-18 |
 | I7 | Provider outage/timeout/malformed -> fallback | VERIFIED | `ai-provider.spec.ts` | 2026-12-20 |
 | I8 | AI never executes privileged actions | VERIFIED | Code review + tests | 2026-12-18 |
-| I9 | Calibration reported | VERIFIED | Bucket table + ECE 17.5% over 304 cases (`docs/performance/ai-eval-report.md`) | 2026-12-23 |
-| I10 | Train/validation/test split + dedupe | VERIFIED | Hash-banded 3-way split (137/49/118) + normalized dedupe with conflict flagging; `ai-eval.spec.ts` 20/20 | 2026-12-23 |
+| I9 | Calibration reported | VERIFIED | Bucket table + ECE 9.1% over 417 cases (`docs/performance/ai-eval-report.md`) | 2026-12-25 |
+| I10 | Train/validation/test split + dedupe | VERIFIED | Hash-banded 3-way split (184/71/162) + normalized dedupe with conflict flagging (0 duplicates, 0 conflicts in the shipped set); `ai-eval.spec.ts` | 2026-12-25 |
 | I11 | Live local generation within 5 s | BLOCKED BY EXTERNAL RESOURCE | Benchmark: no usable model in budget | 2026-12-20 |
 
 ## API and documentation

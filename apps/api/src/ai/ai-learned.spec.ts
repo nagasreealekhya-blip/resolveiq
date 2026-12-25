@@ -95,6 +95,6 @@ describe("cross-validation", () => {
   it("uses the same deterministic split as the report", () => {
     const { dev, test } = splitDataset(EVAL_DATASET);
     expect(dev.length + test.length).toBe(EVAL_DATASET.length);
-    expect(test.length).toBe(118);
+    expect(test.length).toBe(162);
   });
 });
