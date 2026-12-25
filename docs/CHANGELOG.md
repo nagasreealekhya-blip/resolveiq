@@ -24,6 +24,7 @@ live in [`RELEASE_NOTES.md`](RELEASE_NOTES.md); this file is the concise version
 ### Deprecated
 ### Removed
 ### Fixed
+- CI "Backup and restore verification": every build run since 2026-12-24 failed here because runner images now ship pg_dump ≥17, whose `SET transaction_timeout = 0;` the postgres:16 service rejects (pg_restore exits 1 despite "errors ignored"). `restore-verify.mjs` now tolerates exactly that error class via the pure `tolerableRestoreNoise` predicate (`scripts/lib/backup.mjs`, 4 new tests → lib suite 111/111); any other restore error still fails and the row-count gate is unchanged
 - Eval dataset integrity: removed 7 duplicate re-insertions (2 had labels changed from the committed ground truth) and restored the strict uniqueness/duplicate-control spec assertions that had been relaxed to tolerate them
 - `docs/quality/EVIDENCE.md`: broken coverage row (0/0/0/0) regenerated from the real suite artifacts (91.61 / 78.27 / 85.45 / 94.46); `EVIDENCE CHECK PASS`
 - README AI-quality figures reconciled with the regenerated report (the old 73.7% held-out number predated the v2.1.0 keyword expansion and contradicted the 94.9% measurement)

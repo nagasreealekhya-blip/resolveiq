@@ -7,7 +7,7 @@ import { execFileSync } from "child_process";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { pgTool } from "./lib/backup.mjs";
+import { pgTool, tolerableRestoreNoise } from "./lib/backup.mjs";
 
 function loadEnv() {
   for (const p of [".env", "apps/api/.env"]) {
@@ -31,11 +31,26 @@ const conn = ["-h", host, "-p", port, "-U", user];
 const psql = (db, sql) => execFileSync(exe("psql"), [...conn, "-d", db, "-t", "-A", "-c", sql], { env, encoding: "utf8" }).trim();
 let ok = false;
 try {
+  // Version transparency: CI runner images may ship newer client tools than the server.
+  try { console.log(execFileSync(exe("pg_dump"), ["--version"], { env, encoding: "utf8" }).trim()); } catch {}
   execFileSync(exe("pg_dump"), [...conn, "-Fc", "-f", dump, source], { env, stdio: "inherit" });
   console.log(`dump written: ${fs.statSync(dump).size} bytes from "${source}"`);
   execFileSync(exe("dropdb"), [...conn, "--if-exists", scratch], { env });
   execFileSync(exe("createdb"), [...conn, scratch], { env });
-  execFileSync(exe("pg_restore"), [...conn, "-d", scratch, "--no-owner", "--no-privileges", dump], { env, stdio: "inherit" });
+  try {
+    execFileSync(exe("pg_restore"), [...conn, "-d", scratch, "--no-owner", "--no-privileges", dump], { env, stdio: ["ignore", "inherit", "pipe"] });
+  } catch (e) {
+    // pg_dump >= 17 emits `SET transaction_timeout = 0` (a PG17 GUC) that PG16 servers
+    // reject; pg_restore continues past it but exits 1. Tolerate ONLY that exact class -
+    // the row-count comparison below remains the real gate. Any other error still fails.
+    const stderr = String(e.stderr ?? "");
+    if (!tolerableRestoreNoise(stderr)) {
+      if (stderr) console.error(stderr); // stderr is piped now - surface real errors before failing
+      throw e;
+    }
+    const notes = stderr.split(/\r?\n/).filter((l) => /^pg_restore: (error|warning):/.test(l));
+    console.log(`note: tolerated pg_restore client/server version noise (${notes.length} line(s)): ${notes.join(" | ")}`);
+  }
 
   let mismatches = 0;
   for (const t of TABLES) {
