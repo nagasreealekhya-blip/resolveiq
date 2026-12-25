@@ -19,7 +19,7 @@
   "license": "MIT",
   "engines": { "node": ">=20.0.0" },
   "packageManager": "pnpm@9.0.0",
-  "devDependencies": { "@prisma/client": "^5.22.0", "prisma": "^5.22.0" },
+  "devDependencies": { "@prisma/client": "^5.22.0", "prisma": "^8.0.1" },
   "pnpm": {
     "overrides": {
       "multer": "^2.1.0",
