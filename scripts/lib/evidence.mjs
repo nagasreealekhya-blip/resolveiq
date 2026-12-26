@@ -122,9 +122,43 @@ Authoritative claim status: [Verification register](VERIFICATION_REGISTER.md),
 `;
 }
 
+/**
+ * Coverage is the only environment-dependent evidence field: istanbul's branch
+ * counters were measured to differ across operating systems for the SAME code
+ * (2026-12-26, run 51921393455: Linux 78.74% on BOTH Node 22 and Node 24 vs
+ * Windows 78.27%; identical instrumentation totals 1352 vs 1344 of 1717), so
+ * coverage is compared with a documented tolerance while every other field
+ * stays strict. ±1.0pp covers the measured 0.47pp OS noise with ~2x margin;
+ * real staleness (code changes moving numbers by whole points, or count
+ * drift) still fails the gate.
+ */
+export const COVERAGE_TOLERANCE_PP = 1.0;
+
+/** True when every coverage metric exists on both sides and is within tolerance. */
+export function coverageWithinTolerance(committed, current) {
+  const a = committed ?? {}, b = current ?? {};
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) {
+    const x = Number(a[k]), y = Number(b[k]);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false; // missing/non-numeric = drift
+    if (Math.abs(x - y) > COVERAGE_TOLERANCE_PP) return false;
+  }
+  return true;
+}
+
 export function diffEvidenceSections(committed, current) {
   const keys = new Set([...Object.keys(committed ?? {}), ...Object.keys(current ?? {})]);
   return [...keys]
-    .filter(key => JSON.stringify(committed?.[key]) !== JSON.stringify(current?.[key]))
+    .filter(key => {
+      if (key === "apiTests") {
+        const a = { ...(committed?.apiTests ?? {}) };
+        const b = { ...(current?.apiTests ?? {}) };
+        const covA = a.coverage, covB = b.coverage;
+        delete a.coverage; delete b.coverage;
+        if (JSON.stringify(a) !== JSON.stringify(b)) return true; // counts stay strict
+        return !coverageWithinTolerance(covA, covB);              // coverage: environment-aware
+      }
+      return JSON.stringify(committed?.[key]) !== JSON.stringify(current?.[key]);
+    })
     .sort();
 }

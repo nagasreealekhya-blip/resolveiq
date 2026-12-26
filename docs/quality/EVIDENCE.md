@@ -21,7 +21,7 @@ Authoritative claim status: [Verification register](VERIFICATION_REGISTER.md),
 | API tests | Tests (total / passed / skipped / failed) | 676 / 666 / 10 / 0 |
 | Coverage | Statements / branches / functions / lines (%) | 91.61 / 78.27 / 85.45 / 94.46 |
 | Script tests | Files | 15 |
-| Script tests | Tests (total / passed / failed / skipped) | 111 / 111 / 0 / 0 |
+| Script tests | Tests (total / passed / failed / skipped) | 112 / 112 / 0 / 0 |
 | Documentation | Markdown files | 79 |
 | Documentation | Relative links checked / broken | 70 / 0 |
 | Shared contracts | Exports / with two app consumers | 14 / 14 |

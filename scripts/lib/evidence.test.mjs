@@ -77,3 +77,19 @@ test("diffEvidenceSections reports changed and missing top-level sections", () =
   assert.deepEqual(diffEvidenceSections(base, { ...base }), []);
   assert.deepEqual(diffEvidenceSections(base, { ...base, openapi: { paths: 2 }, extra: true }), ["extra", "openapi"]);
 });
+
+test("diffEvidenceSections treats apiTests coverage as environment-tolerant but counts as strict", () => {
+  const counts = { suitesTotal: 69, suitesPassed: 68, suitesSkipped: 1, suitesFailed: 0, testsTotal: 676, passed: 666, skipped: 10, failed: 0, todo: 0 };
+  const cov = { statements: 91.61, branches: 78.27, functions: 85.45, lines: 94.46 };
+  const committed = { apiTests: { ...counts, coverage: cov } };
+  // The measured OS noise (Linux 78.74 vs Windows 78.27 branches, run 51921393455) passes.
+  assert.deepEqual(diffEvidenceSections(committed, { apiTests: { ...counts, coverage: { ...cov, branches: 78.74 } } }), []);
+  // Real count drift still fails even when coverage is identical.
+  assert.deepEqual(diffEvidenceSections(committed, { apiTests: { ...counts, testsTotal: 677, coverage: cov } }), ["apiTests"]);
+  // Material coverage drift (> 1pp) fails.
+  assert.deepEqual(diffEvidenceSections(committed, { apiTests: { ...counts, coverage: { ...cov, lines: 90.0 } } }), ["apiTests"]);
+  // A missing coverage object on one side is drift, not a pass.
+  assert.deepEqual(diffEvidenceSections(committed, { apiTests: { ...counts } }), ["apiTests"]);
+  // Other sections remain strictly compared.
+  assert.deepEqual(diffEvidenceSections({ ...committed, openapi: { paths: 104 } }, { ...committed, openapi: { paths: 105 } }), ["openapi"]);
+});

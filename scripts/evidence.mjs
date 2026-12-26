@@ -191,7 +191,13 @@ if (mode === "write") {
     process.exit(1);
   }
   const changed = diffEvidenceSections(expected, current);
-  const markdownDrift = expectedMd !== renderEvidenceMarkdown(current);
+  // The Markdown coverage figures are an environment-dependent snapshot (Windows dev
+  // host vs Linux runners measure istanbul branch counters differently for the same
+  // code - see COVERAGE_TOLERANCE_PP in lib/evidence.mjs). Normalize that single line
+  // so strict Markdown comparison applies to everything else.
+  const coverageLine = /^\| Coverage \| Statements.*$/m;
+  const normalizeMd = (s) => String(s).replace(coverageLine, "| Coverage | (environment-dependent snapshot; compared with a ±1pp tolerance in EVIDENCE.json) |");
+  const markdownDrift = normalizeMd(expectedMd) !== normalizeMd(renderEvidenceMarkdown(current));
   if (changed.length || markdownDrift) {
     if (changed.length) console.error(`EVIDENCE CHECK FAIL: sections differ: ${changed.join(", ")}`);
     if (markdownDrift) console.error("EVIDENCE CHECK FAIL: docs/quality/EVIDENCE.md differs from generated content");
