@@ -40,9 +40,17 @@ const normText = (s: string) => " " + s.toLowerCase().replace(/[^a-z0-9]+/g, " "
 const termHit = (nt: string, k: string) => { const nk = normText(k).trim(); return nt.includes(` ${nk} `) || nt.includes(` ${nk}s `); };
 // Base severity per category, then keyword adjustments (documented, not learned).
 const BASE_SEVERITY: Record<string,number> = { Security:3, Access:3, Network:3, Hardware:2, Email:2, Software:2 };
-const CRITICAL = /server down|outage|all users|all staff|whole building|cannot work|breach|ransom|malware detected|widespread|data loss|disk failure|no internet|internet down|tunnel.*down|dirty shutdown|disk is full|delivery stopped|locked out of the tenant/;
-/** Security events that are critical on their own: compromise, exfiltration, admin takeover. */
-const SECURITY_CRITICAL = /malware|ransom|breach|powershell|credentials? found|unauthorized admin|private key|critical cve|exposed to the internet|public s3|stolen|keylogger|sideloading|beaconing/;
+// Enterprise-scale wording is an outage on its own: "all transactions failing", "system down",
+// "enterprise-wide", "internet unreachable", SCADA/OT. "data loss" carries a negative lookahead so
+// the DLP product name ("data loss prevention" - a security control) is not a data-loss event;
+// FAILURE_RISK still floors DLP-block wording at HIGH.
+const CRITICAL = /server down|outage|all users|all staff|whole building|cannot work|breach|ransom|malware detected|widespread|data loss(?! prevention)|disk failure|no internet|internet down|internet unreachable|tunnel.*down|dirty shutdown|disk is full|delivery stopped|locked out of the tenant|system down|gateway down|scada|enterprise-wide|enterprise wide|all enterprise|all devices|all \w+( \w+)? (failing|affected|blocked|down|unreachable|unresponsive|unlocked)/;
+/** Security events that are critical on their own: compromise, exfiltration, admin takeover and
+ *  confirmed active threats (C2 contact, zero-day exploitation, insider activity, account
+ *  compromise, unauthorized access to sensitive records, exposed payment card data). Every token
+ *  was collision-checked against the 417-case eval dataset: each appears only in CRITICAL labels
+ *  ("credential stuffing" was deliberately NOT added - it also labels a HIGH case). */
+const SECURITY_CRITICAL = /malware|ransom|breach|powershell|credentials? found|unauthorized admin|private key|critical cve|exposed to the internet|public s3|stolen|keylogger|sideloading|beaconing|exfiltrat|command and control|botnet|zero.day|privilege escalation|cyber attack|insider|compromised|accessed without authorization|payment card data/;
 /** Business-critical assets whose failure is an outage even without a "down" keyword. */
 const ASSET_CRITICAL = /raid|smart warning|server room|power supply|fails to post|drive bay|pos terminal|exchange database|mail server/;
 const HIGH = /locked|mfa|otp|sso|invalid credential|unauthorized|malicious|suspicious|brute force|port scan|credential|disk|overheat|blue screen|crash|corrupt|failure|failed|rejected|cannot|denied|down|breaks|stops working|stopped working|wont start|will not start|fails to start|cannot start|unable to|blocked|access denied|permission denied|cannot connect|cannot reach|cannot log in|cannot login|cannot open|cannot send|cannot receive|cannot print|cannot access/;

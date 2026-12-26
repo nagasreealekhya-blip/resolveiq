@@ -18,7 +18,7 @@
 | 6 | API & docs | 9.2 | PARTIALLY VERIFIED | CI evidence gate execution | GitHub runner |
 | 7 | AI | 8.0 | PARTIALLY VERIFIED | Priority macro F1 ≥0.85, severe recall ≥95% | Faster inference hardware |
 | 8 | Testing | 9.5 | PARTIALLY VERIFIED | None significant | None |
-| 9 | Performance | 8.7 | PARTIALLY VERIFIED | 30-minute soak (200/500-concurrency ladder measured 2026-12-23: 0 errors, ~186 rps saturation) | Load test infrastructure |
+| 9 | Performance | 8.7 | PARTIALLY VERIFIED | Overall p95 <=500ms target NOT MET (D13); multi-instance soak pending (single-instance 30-min soak done 2026-12-26: 234,700 req, 0 errors, no leak signal) | Second instance for multi-instance soak |
 | 10 | DevOps | 8.2 | BLOCKED | Real staging deployment, rollback, restore | Staging host |
 | 11 | Observability | 8.7 | PARTIALLY VERIFIED | Alert delivery to real channel, 30-day SLO history | External on-call channel |
 | 12 | Documentation | 9.2 | PARTIALLY VERIFIED | None significant | None |
@@ -50,13 +50,13 @@
 | S2.1 WCAG 2.2 AA + NVDA audit | TODO | Automated a11y clean; manual review pending |
 | S2.2 Mutation testing >=85% | PARTIAL | 7 files mutated, all >=85%; auth/RBAC/incidents not mutated |
 | S2.3 Deterministic E2E | PARTIAL | Flake tracking automated; 0 flaky/51 active (Chromium only) |
-| S2.4 AI quality program | PARTIAL | Held-out category 94.9% (target 90% met); priority/severe recall below target |
+| S2.4 AI quality program | PARTIAL | 417-case set: held-out category 89.5% (>=90% target missed by 0.5pp), macro F1 89.8% (>=0.88 met); priority/severe recall below target |
 
 ### Stage 3 - Production Readiness
 
 | Milestone | Status | Evidence |
 |-----------|--------|----------|
-| S3.1 Per-endpoint budgets + soak | PARTIAL | p95 316ms at 100 concurrency; 7-min soak done; 30-min pending |
+| S3.1 Per-endpoint budgets + soak | DONE | `BUDGET_ENDPOINT_MS` enforced by the nightly load gate (14 unit tests); 30-min soak 2026-12-26: 234,700 requests, 0 errors, no leak signal - `docs/verification/soak-30min-2026-12-26.md` |
 | S3.2 Edge rate limiting + pen-test prep | PARTIAL | Edge config static check; PEN_TEST_PACK.md prepared |
 | S3.3 Staging host + deploy + rollback | BLOCKED | `docs/operations/STAGING_DEPLOY.md` prepared; host needed |
 | S3.4 Alert delivery + SLOs + incident drill | PARTIAL | Alertmanager configured; local webhook sink; real channel pending |
@@ -115,7 +115,7 @@
 2. **Commission penetration test** → Use `PEN_TEST_EXECUTION.md` → Unlocks S4.1
 3. **Configure external alert channel** → Use `alertmanager.staging.yml` → Unlocks S3.4
 4. **Commission accessibility audit** → Use automated results as baseline → Unlocks S4.2
-5. **Run 30-minute soak** (200/500-concurrency ladder done 2026-12-23, 0 errors) → Unlocks S3.1 remainder
+5. ~~Run 30-minute soak~~ **Done 2026-12-26** (single instance: 0 errors, no leak signal); a multi-instance soak remains a follow-up
 6. **Record portfolio videos** → Unlocks S5.2
 
 ---

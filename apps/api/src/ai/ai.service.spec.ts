@@ -11,6 +11,25 @@ describe("AI heuristic fallback + schema",()=>{
   it("does not downgrade a multi-user symptom",()=>{ expect(heuristicClassify("VPN disconnects for the entire team").priority).toBe("HIGH"); });
   it("keeps a rejected mailbox with an exceeded quota at HIGH, not CRITICAL",()=>{ expect(heuristicClassify("Mailbox quota exceeded and mail is rejected").priority).toBe("HIGH"); });
   it("never downgrades a CRITICAL event",()=>{ expect(heuristicClassify("malware detected on the server for all users").priority).toBe("CRITICAL"); });
+  it("confirmed active-threat wording is CRITICAL (exfiltration in progress, C2 contact, zero-day, insider, compromise)",()=>{
+    expect(heuristicClassify("Insider threat data exfiltration in progress").priority).toBe("CRITICAL");
+    expect(heuristicClassify("Botnet command and control server contacted").priority).toBe("CRITICAL");
+    expect(heuristicClassify("Zero-day exploit actively being exploited").priority).toBe("CRITICAL");
+    expect(heuristicClassify("Privileged account password compromised and shared").priority).toBe("CRITICAL");
+    expect(heuristicClassify("Healthcare patient records accessed without authorization").priority).toBe("CRITICAL");
+  });
+  it("enterprise-scale wording is CRITICAL (all-transactions failing, enterprise-wide, internet unreachable, system down)",()=>{
+    expect(heuristicClassify("Payment gateway down all transactions failing").priority).toBe("CRITICAL");
+    expect(heuristicClassify("Firewall blocking all outbound traffic enterprise-wide").priority).toBe("CRITICAL");
+    expect(heuristicClassify("Core router BGP session down internet unreachable").priority).toBe("CRITICAL");
+    expect(heuristicClassify("ERP system down month-end close blocked").priority).toBe("CRITICAL");
+  });
+  it("data loss prevention (the DLP product name) is not a data-loss event",()=>{
+    // "data loss prevention" must not trip the CRITICAL "data loss" token; FAILURE_RISK still floors it at HIGH.
+    expect(heuristicClassify("Data loss prevention blocked a large upload").priority).toBe("HIGH");
+    // genuine data-loss wording stays CRITICAL.
+    expect(heuristicClassify("customer database data loss confirmed after the migration").priority).toBe("CRITICAL");
+  });
 });
 
 function setup(over: any = {}) {

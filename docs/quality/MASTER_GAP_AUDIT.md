@@ -130,7 +130,7 @@ Classification: **VERIFIED** / **PARTIALLY VERIFIED** / **NOT IMPLEMENTED** / **
 - **Automated tests → measurements required:** repeatable ladder at 25/50/100/200/500, 30-min soak, spike.
 - **Manual verification required:** review of profiles.
 - **Acceptance criteria:** ordinary API p95 <=500 ms, p99 <=1 s, <=0.1% errors, stable 100-user workload, no leak in soak - only if measured.
-- **Classification:** measured ladder **VERIFIED** (25/50/100; extended to 200/500 on 2026-12-23 with 0 errors at both levels, ~186 rps saturation); targets **NOT MET**; 30-minute soak **NOT TESTED** (7-minute smoke only, 2026-12-23).
+- **Classification:** measured ladder **VERIFIED** (25/50/100; extended to 200/500 on 2026-12-23 with 0 errors at both levels, ~186 rps saturation); targets **NOT MET**; 30-minute soak **VERIFIED** single-instance (2026-12-26: 234,700 requests, 0 errors, no leak signal - `docs/verification/soak-30min-2026-12-26.md`); multi-instance soak pending.
 
 ## 10. DevOps (8.0)
 

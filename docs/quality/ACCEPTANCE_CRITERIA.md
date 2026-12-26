@@ -138,9 +138,9 @@ Targets are engineering goals, not certified thresholds; accept a model only wit
 | Ordinary API p99 | <=1 s | Load ladder | NOT MET |
 | Error rate | <=0.1% | Load ladder | VERIFIED (0 errors in measured runs) |
 | 100-user workload stable | yes | Load ladder | VERIFIED (measured, single host) |
-| 200/500 users | measured | Load ladder | NOT TESTED |
-| 30-minute soak | no leak | Soak test | NOT TESTED |
-| Per-endpoint budgets | defined | Config | NOT IMPLEMENTED |
+| 200/500 users | measured | Load ladder | VERIFIED (2026-12-23: 0 errors at both levels, ~186 rps saturation, single host) |
+| 30-minute soak | no leak | Soak test | VERIFIED (2026-12-26, single instance: 234,700 requests, 0 errors, no leak signal - `docs/verification/soak-30min-2026-12-26.md`; multi-instance soak pending) |
+| Per-endpoint budgets | defined | Config | VERIFIED (`BUDGET_ENDPOINT_MS` + global budgets, enforced by the nightly load gate; `scripts/lib/load-budget.mjs`, 14 unit tests) |
 | Analytics optimized vs baseline | improved | Benchmark | VERIFIED (p95 1769 -> 1324 ms) |
 
 No capacity claim beyond what was measured on this host.
