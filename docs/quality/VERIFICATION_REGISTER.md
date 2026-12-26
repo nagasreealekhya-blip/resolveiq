@@ -81,7 +81,7 @@ code. External reviews are recorded as pending until actually completed.
 | D8 | RTO/RPO documented | VERIFIED | `docs/operations/BACKUP_RESTORE.md`: measured backup 1 s (804,931 B dump, 17 MB DB), restore+verify 7.4 s all tables identical; RPO <= 24 h with daily dumps (minutes with WAL archiving), RTO target <= 30 min | 2026-12-22 |
 | D9 | Analytics optimized on 100k rows | VERIFIED | `docs/performance/benchmark.md` | 2026-12-18 |
 | D10 | 100-user load, 0 errors | VERIFIED | Load ladder (single host) | 2026-12-18 |
-| D11 | 200/500 users | NOT TESTED | - | - |
+| D11 | 200/500 users | VERIFIED | Load ladder `load-test-auth.mjs` 200/500 concurrency x 400 requests (2026-12-23, single host): 0 errors at both levels, 187.6 / 185.8 rps, p50 871 / 1706 ms - throughput saturates ~186 rps and extra concurrency queues; recorded in `docs/performance/benchmark.md`; not a capacity claim | 2026-12-23 |
 | D12 | 30-minute soak / memory leak | PARTIALLY VERIFIED | 7-minute soak smoke (2026-12-23): 46 runs x 100 mixed requests = 4,600 requests, 0 errors, worst p95 788 ms, RSS 157.7 -> 123.9 MB (peak 157.7) - no upward trend in the window. The full 30-minute soak and a multi-instance soak remain pending | 2026-12-23 |
 | D13 | p95 <= 500 ms target | NOT MET | Measured ~2.3 s at 100 users | 2026-12-18 |
 

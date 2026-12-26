@@ -18,7 +18,7 @@
 | 6 | API & docs | 9.2 | PARTIALLY VERIFIED | CI evidence gate execution | GitHub runner |
 | 7 | AI | 8.0 | PARTIALLY VERIFIED | Priority macro F1 ≥0.85, severe recall ≥95% | Faster inference hardware |
 | 8 | Testing | 9.5 | PARTIALLY VERIFIED | None significant | None |
-| 9 | Performance | 8.7 | PARTIALLY VERIFIED | 30-minute soak, 200/500-concurrency | Load test infrastructure |
+| 9 | Performance | 8.7 | PARTIALLY VERIFIED | 30-minute soak (200/500-concurrency ladder measured 2026-12-23: 0 errors, ~186 rps saturation) | Load test infrastructure |
 | 10 | DevOps | 8.2 | BLOCKED | Real staging deployment, rollback, restore | Staging host |
 | 11 | Observability | 8.7 | PARTIALLY VERIFIED | Alert delivery to real channel, 30-day SLO history | External on-call channel |
 | 12 | Documentation | 9.2 | PARTIALLY VERIFIED | None significant | None |
@@ -115,7 +115,7 @@
 2. **Commission penetration test** → Use `PEN_TEST_EXECUTION.md` → Unlocks S4.1
 3. **Configure external alert channel** → Use `alertmanager.staging.yml` → Unlocks S3.4
 4. **Commission accessibility audit** → Use automated results as baseline → Unlocks S4.2
-5. **Run 30-minute soak + 200/500-concurrency** → Unlocks S3.1 remainder
+5. **Run 30-minute soak** (200/500-concurrency ladder done 2026-12-23, 0 errors) → Unlocks S3.1 remainder
 6. **Record portfolio videos** → Unlocks S5.2
 
 ---
@@ -127,7 +127,7 @@ All code-level work is complete and verified. The project is architecturally sou
 - Comprehensive test coverage (92% statements, 79% branches)
 - Three-browser E2E with zero failures
 - Security controls (httpOnly cookies, hashed refresh tokens, RBAC, DTO validation, field sanitization)
-- AI with honest quality metrics (94.9% held-out category accuracy, heuristic fallback)
-- Performance optimization (p95 316ms at 100 concurrency, 0 errors)
+- AI with honest quality metrics (417-case set: 90.9% overall / 89.5% held-out category accuracy, macro F1 89.8% held-out, heuristic fallback)
+- Performance optimization (316ms p95 is the analytics endpoint after v2.2.0; overall mixed-load p95 at 100 concurrency remains above the 500ms target - register D13 NOT MET)
 
 The remaining path to 10/10 requires **external resources**, not more code. No area is artificially inflated — all scores reflect actual measured evidence.
