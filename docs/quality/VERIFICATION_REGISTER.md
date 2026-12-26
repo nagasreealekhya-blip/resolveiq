@@ -107,8 +107,8 @@ code. External reviews are recorded as pending until actually completed.
 |---|---|---|---|---|
 | I1 | Category accuracy (overall) | VERIFIED | 90.9% (macro F1 91.0%) on 417 cases | 2026-12-25 |
 | I2 | Category accuracy (held-out) | VERIFIED | 89.5% (macro F1 89.8%), test n=162 | 2026-12-25 |
-| I3 | Priority exact accuracy | VERIFIED | 58.5% overall / 54.3% held-out | 2026-12-25 |
-| I14 | Severe recall | VERIFIED | 83.4% overall / 80.8% held-out | 2026-12-25 |
+| I3 | Priority exact accuracy | VERIFIED | 63.3% overall / 54.9% held-out (macro F1 66.6% / 58.9%; 2026-12-26 severity rules under the held-out rule: enterprise-scale + confirmed-active-threat wording, every token collision-checked against the dataset; zero new misclassifications in either half) | 2026-12-26 |
+| I14 | Severe recall | VERIFIED | 84.8% overall / 80.8% held-out (dev 87.2%) | 2026-12-26 |
 | I4 | Held-out accuracy >= 90% | NOT MET | 89.5% (0.5pp short) | 2026-12-25 |
 | I5 | Learned classifier beats heuristic | NOT MET | NB/centroid 67.9% held-out vs 89.5% heuristic (417-case set) | 2026-12-25 |
 | I6 | Prompt injection defenses | VERIFIED | `ai-injection.spec.ts` (12) | 2026-12-18 |

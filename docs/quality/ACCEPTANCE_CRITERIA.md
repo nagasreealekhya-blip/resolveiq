@@ -106,7 +106,7 @@ NOT TESTED / BLOCKED BY EXTERNAL RESOURCE. **No target below is claimed as met.*
 |---|---|---|---|
 | Held-out category accuracy | >=90% | Eval CLI | NOT MET (89.5%, 0.5pp short - 2026-12-25) |
 | Category macro F1 | >=0.88 | Eval CLI | VERIFIED (0.898 held-out - 2026-12-25) |
-| Priority macro F1 | >=0.85 | Eval CLI | NOT MET (61.6% overall / 58.4% held-out macro F1; exact accuracy 58.5% - 2026-12-25) |
+| Priority macro F1 | >=0.85 | Eval CLI | NOT MET (66.6% overall / 58.9% held-out macro F1; exact accuracy 63.3% overall / 54.9% held-out - improved 2026-12-26 via enterprise-scale + confirmed-active-threat severity wording under the held-out rule; the held-out remainder is MEDIUM/HIGH boundary judgement) |
 | Severe-priority recall | >=95% | Eval CLI | NOT MET (80.8% held-out - 2026-12-25) |
 | Schema-valid responses | 100% | Zod tests | VERIFIED (invalid -> fallback) |
 | Privileged actions triggered by AI | 0 | Code review | VERIFIED |
