@@ -52,7 +52,7 @@ jobs:
       # actions/attest-build-provenance adds a GitHub-signed (Sigstore) statement.
       - name: Build and push API
         id: api
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: apps/api/Dockerfile
@@ -68,7 +68,7 @@ jobs:
           push: true
       - name: Build and push web
         id: web
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: apps/web/Dockerfile
@@ -85,7 +85,7 @@ jobs:
           push: true
       - name: Build and push migration image
         id: migrate
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: apps/api/Dockerfile
