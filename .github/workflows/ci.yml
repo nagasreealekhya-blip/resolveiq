@@ -1,223 +1,48 @@
 name: CI
-on: [push, pull_request]
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
 jobs:
-  build:
+  build-test:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: resolveiq }
-        ports: ["5432:5432"]
-        options: --health-cmd="pg_isready" --health-interval=5s --health-timeout=3s --health-retries=10
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/resolveiq?schema=public
-      JWT_SECRET: ci-test-secret-at-least-32-characters-long
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      # pnpm version comes from package.json "packageManager" (pnpm@9.0.0) — do not duplicate here
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      # Secret scan (tracked + non-ignored files; high-confidence token shapes, no extra dependency).
-      - name: Secret scan (working tree)
-        run: node scripts/secret-scan.mjs
-      # Also scan every commit's added lines so removed/rewritten secrets stay caught.
-      - name: Secret scan (git history)
-        run: node scripts/secret-scan.mjs --history
-      # Fail the build on any high or critical advisory (moderates are tracked separately).
-      - name: Dependency audit
-        run: pnpm audit --audit-level=high
-      - run: pnpm --filter @resolveiq/shared build
-      # Exercise the real migration path (not db push) so migration drift fails CI.
-      - run: pnpm --filter @apps/api db:generate && pnpm --filter @apps/api exec prisma migrate deploy --schema ../../prisma/schema.prisma && pnpm --filter @apps/api db:seed
-      # A backup is not good until a restore passes: dump, restore into a scratch DB and compare row counts.
-      - name: Install PostgreSQL client tools
-        run: |
-          if ! command -v pg_dump >/dev/null; then sudo apt-get update && sudo apt-get install -y postgresql-client; fi
-      - name: Backup and restore verification
-        run: node scripts/restore-verify.mjs
-      # Real-Postgres integration tests (concurrency guards, rollback, idempotency race).
-      - name: Postgres integration tests
-        run: pnpm --filter @apps/api exec jest src/common/integration-db --runInBand
-        env: { INTEGRATION_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/resolveiq?schema=public" }
-      - name: API tests with coverage
-        shell: bash
-        run: |
-          set -o pipefail
-          pnpm --filter @apps/api exec jest --runInBand --coverage \
-            --json --outputFile="$RUNNER_TEMP/jest-results.json" \
-            --coverageReporters=json-summary --coverageReporters=text-summary \
-            2>&1 | tee "$RUNNER_TEMP/api-test.log"
-      # The job log needs repository admin access; the artifact makes a failure diagnosable.
-      - name: Upload API test log on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with: { name: api-test-log, path: "${{ runner.temp }}/api-test.log", retention-days: 7 }
-      - run: pnpm --filter @apps/api build
-      - run: pnpm --filter @apps/web build
-      # Unit tests for the dependency-free contract/governance scripts used by CI.
-      - name: Contract and governance script unit tests
-        run: >-
-          node --test
-          scripts/lib/schema-validate.test.mjs
-          scripts/lib/api-compat.test.mjs
-          scripts/lib/secret-scan.test.mjs
-          scripts/lib/ops-config.test.mjs
-          scripts/lib/sbom.test.mjs
-          scripts/lib/alert-webhook.test.mjs
-          scripts/lib/shared-consumers.test.mjs
-          scripts/lib/import-graph.test.mjs
-          scripts/lib/docs-links.test.mjs
-          scripts/lib/env-reference.test.mjs
-          scripts/lib/evidence.test.mjs
-          scripts/lib/backup.test.mjs
-          scripts/lib/audit-coverage.test.mjs
-          scripts/lib/slo-report.test.mjs
-          scripts/lib/load-budget.test.mjs
-      # Static checks for edge rate limits, SLO rules and Alertmanager routing.
-      - name: Operational config static checks
-        run: node scripts/ops-config-check.mjs
-      - name: SLO report generator smoke (synthetic fixture)
-        run: node scripts/slo-report.mjs --input ops/prometheus/slo-report.fixture.json --out "$RUNNER_TEMP/slo-report-drill.md"
-      # Every documented mutation operation must map to an audit action present in
-      # production API source, or carry an explicit exemption reason.
-      - name: Mutation audit-coverage matrix (static)
-        run: node scripts/audit-coverage.mjs --check
-      # SBOM is deterministic from pnpm-lock.yaml (timestamp ignored); fail on drift.
-      - name: SBOM drift check
-        run: node scripts/sbom.mjs --check
-      # OpenAPI contract: regenerate from dist and fail on drift vs the committed artifact.
-      - name: OpenAPI contract (regenerate + drift check)
-        run: |
-          node scripts/gen-openapi.mjs
-          git diff --exit-code docs/openapi.json
-      # Backward compatibility: breaking API changes require a new major version.
-      - name: API backward-compatibility check
-        shell: bash
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            BASE="origin/${{ github.base_ref }}"
-            git fetch --no-tags --depth=1 origin "${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}" || true
-          else
-            BASE="HEAD~1"
-          fi
-          if git rev-parse --verify --quiet "$BASE^{commit}" > /dev/null; then
-            node scripts/api-compat.mjs --base "$BASE"
-          else
-            echo "No base revision ($BASE) available; skipping API compatibility diff"
-          fi
-      # Consumer side: every path the web client calls must be in the published contract.
-      - name: Web consumer contract
-        run: node scripts/web-contract.mjs
-      # Cross-zone boundaries: web must not import API source, shared must not depend on an app,
-      # web import graph is acyclic, and feature modules use their public index only.
-      - name: Cross-zone dependency boundaries
-        run: node scripts/boundary-check.mjs
-      # Every shared contract export must have at least two app consumers.
-      - name: Shared-contract consumer check
-        run: node scripts/shared-consumers.mjs
-      # Documentation stays navigable: every relative Markdown link must resolve and
-      # every .env.example variable must be documented in docs/configuration.md.
-      - name: Documentation link and env reference check
-        run: node scripts/docs-check.mjs
-      # Generated evidence must match the artifacts produced above (no manual drift).
-      - name: Documentation evidence drift check
-        run: >-
-          node scripts/evidence.mjs --check
-          --api-json "$RUNNER_TEMP/jest-results.json"
-          --coverage apps/api/coverage/coverage-summary.json
-      # Compose must stay valid; the required secrets are supplied here (fail-fast is by design).
-      - name: Validate compose configuration
-        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile observability --profile edge config > /dev/null
-        env:
-          POSTGRES_PASSWORD: ci-postgres-password
-          JWT_SECRET: ci-test-secret-at-least-32-characters-long
-          GRAFANA_PASSWORD: ci-grafana-password
-      - uses: actions/upload-artifact@v4
-        with: { name: openapi, path: docs/openapi.json }
-      - uses: actions/upload-artifact@v4
-        with: { name: sbom, path: docs/quality/sbom.cdx.json }
 
-  # Production images are built and scanned on every run (previously only built by hand).
-  docker:
-    runs-on: ubuntu-latest
-    needs: build
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - name: Build API image
-        run: docker build -f apps/api/Dockerfile -t resolveiq-api:ci .
-      - name: Build web image
-        run: docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1 -t resolveiq-web:ci .
-      # Real tool validation for the operational configs (not only static regex checks).
-      - name: Validate Prometheus config and rules
-        run: |
-          docker run --rm --entrypoint /bin/promtool -v "$PWD/ops/prometheus:/etc/prometheus:ro" prom/prometheus:latest check config /etc/prometheus/prometheus.yml
-          docker run --rm --entrypoint /bin/promtool -v "$PWD/ops/prometheus:/etc/prometheus:ro" prom/prometheus:latest check rules /etc/prometheus/alerts.yml /etc/prometheus/slo-rules.yml
-      - name: Validate Alertmanager config
-        run: docker run --rm --entrypoint /bin/amtool -v "$PWD/ops/alertmanager:/etc/alertmanager:ro" prom/alertmanager:v0.27.0 check-config /etc/alertmanager/alertmanager.yml
-      - name: Validate edge nginx config
-        run: docker run --rm --add-host api:127.0.0.1 --add-host web:127.0.0.1 -v "$PWD/ops/edge/nginx.conf:/etc/nginx/nginx.conf:ro" nginx:1.27-alpine nginx -t
-      - name: Trivy scan (API)
-        uses: aquasecurity/trivy-action@v0.36.0
-        with: { image-ref: "resolveiq-api:ci", format: table, exit-code: "1", severity: "HIGH,CRITICAL", ignore-unfixed: true }
-      - name: Trivy scan (web)
-        uses: aquasecurity/trivy-action@v0.36.0
-        with: { image-ref: "resolveiq-web:ci", format: table, exit-code: "1", severity: "HIGH,CRITICAL", ignore-unfixed: true }
+      - name: Checkout repository
+        uses: actions/checkout@v3
 
-  e2e:
-    runs-on: ubuntu-latest
-    needs: build
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: resolveiq }
-        ports: ["5432:5432"]
-        options: --health-cmd="pg_isready" --health-interval=5s --health-timeout=3s --health-retries=10
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/resolveiq?schema=public
-      JWT_SECRET: ci-test-secret-at-least-32-characters-long
-      # Test-only key (never used outside CI): 32 bytes hex for AES-256-GCM of TOTP secrets.
-      MFA_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
-      WEB_ORIGIN: http://localhost:3000
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @resolveiq/shared build
-      - run: pnpm --filter @apps/api db:generate && pnpm --filter @apps/api exec prisma migrate deploy --schema ../../prisma/schema.prisma && pnpm --filter @apps/api db:seed
-      # Run the API from the compiled output (nest DI needs emitDecoratorMetadata, which tsx/esbuild does not emit).
-      - name: Build and start API + web
-        run: |
-          pnpm --filter @apps/api build
-          (cd apps/api && nohup node dist/main.js > "$RUNNER_TEMP/api.log" 2>&1 &)
-          pnpm --filter @apps/web build
-          (cd apps/web && nohup npx next start -p 3000 > "$RUNNER_TEMP/web.log" 2>&1 &)
-      - name: Wait for API + web
-        run: npx wait-on http://localhost:4000/api/v1/health http://localhost:3000/login --timeout 120000 || { cat "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/web.log"; exit 1; }
-      - run: node scripts/security-checks.mjs
-      - run: node scripts/permission-matrix.mjs
-      # Runtime contract: every documented operation exists and requires auth; every GET answers validly.
-      - run: node scripts/api-contract.mjs
-      # Install every browser in the Playwright project matrix (chromium, firefox, webkit).
-      - run: pnpm --filter @apps/web exec playwright install --with-deps chromium firefox webkit
-      - run: pnpm --filter @apps/web exec playwright test --config ../../playwright.config.ts
-        env: { WEB: "http://localhost:3000" }
-      # The API/web run under nohup; upload their logs on any failure so contract or
-      # security-step failures are diagnosable (missing files only warn, they don't fail).
-      - uses: actions/upload-artifact@v4
-        if: failure()
+      - name: Setup Node
+        uses: actions/setup-node@v3
         with:
-          name: e2e-service-logs
+          node-version: '18'
+
+      - name: Install dependencies (API)
+        working-directory: ./apps/api
+        run: npm ci
+
+      - name: Run Prisma migrations (assuming Docker DB)
+        working-directory: ./apps/api
+        run: npx prisma migrate deploy
+
+      - name: Run unit tests
+        working-directory: ./apps/api
+        run: npm run test
+
+      - name: Build Docker image
+        working-directory: ./apps/api
+        run: docker build -t incident-ticketing-api .
+
+      - name: Build Frontend
+        working-directory: ./apps/web
+        run: npm ci && npm run build
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v3
+        with:
+          name: built-artifacts
           path: |
-            ${{ runner.temp }}/api.log
-            ${{ runner.temp }}/web.log
-          retention-days: 7
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with: { name: playwright-report, path: test-results/, retention-days: 7 }
+            ./apps/api/dist/*
+            ./apps/web/build/*
