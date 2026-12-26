@@ -12,8 +12,8 @@
     "suitesPassed": 68,
     "suitesSkipped": 1,
     "suitesFailed": 0,
-    "testsTotal": 676,
-    "passed": 666,
+    "testsTotal": 679,
+    "passed": 669,
     "skipped": 10,
     "failed": 0,
     "todo": 0,
@@ -33,7 +33,7 @@
     "cancelled": 0
   },
   "docs": {
-    "markdownFiles": 79,
+    "markdownFiles": 80,
     "relativeLinks": 70,
     "brokenLinks": 0
   },
