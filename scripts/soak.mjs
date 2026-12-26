@@ -12,6 +12,7 @@
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { windowMediansMB, slopeMBPer100Rounds } from "./lib/soak-stats.mjs";
 
 const MINUTES = Number(process.argv[2] || process.env.SOAK_MINUTES || 30);
 const CONC = Number(process.argv[3] || process.env.SOAK_CONCURRENCY || 25);
@@ -94,6 +95,13 @@ while (Date.now() < deadline) {
 const rss = rounds.map((r) => r.rssBytes).filter((v) => v != null);
 const first = median(rss.slice(0, 5));
 const last = median(rss.slice(-5));
+// Honest memory trend: per-window medians + post-warm-up slope. The first/last-5 medians
+// below can straddle the warm-up ramp or a post-GC tail and misread in both directions
+// (the 2026-12-26 soak read +94% "growth" on a flat-then-reclaimed run - see
+// docs/verification/soak-30min-2026-12-26.md). A leak is monotonic-positive; a healthy
+// process plateaus and gets reclaimed.
+const warmupSkip = Math.min(100, rounds.length);
+const postWarmup = rounds.slice(warmupSkip).map((r) => r.rssBytes);
 const summary = {
   minutes: MINUTES,
   concurrency: CONC,
@@ -112,10 +120,25 @@ const summary = {
         growthPct: first ? +(((last - first) / first) * 100).toFixed(1) : null,
       }
     : null,
+  memory: {
+    windowsMB: windowMediansMB(rounds, 300),
+    slopeMBPer100Rounds: slopeMBPer100Rounds(postWarmup),
+    warmupRoundsSkipped: warmupSkip,
+  },
 };
 
 console.log("\nSOAK SUMMARY");
 console.log(JSON.stringify(summary, null, 2));
+const mem = summary.memory;
+if (mem.windowsMB.length) {
+  console.log(`RSS window medians (MB): ${mem.windowsMB.map((w) => w.medianMB).join(" -> ")}`);
+}
+if (mem.slopeMBPer100Rounds !== null) {
+  const trend = mem.slopeMBPer100Rounds > 0
+    ? "WARNING: upward RSS trend - investigate for a leak"
+    : "no upward RSS trend (plateau/reclamation)";
+  console.log(`Post-warm-up RSS slope: ${mem.slopeMBPer100Rounds} MB/100 rounds - ${trend}`);
+}
 if (summary.errors > 0) process.exitCode = 1;
 if (OUT) {
   writeFileSync(OUT, JSON.stringify({ summary, rounds }, null, 2));
