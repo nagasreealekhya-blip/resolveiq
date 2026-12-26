@@ -50,7 +50,7 @@
 | S2.1 WCAG 2.2 AA + NVDA audit | TODO | Automated a11y clean; manual review pending |
 | S2.2 Mutation testing >=85% | PARTIAL | 7 files mutated, all >=85%; auth/RBAC/incidents not mutated |
 | S2.3 Deterministic E2E | PARTIAL | Flake tracking automated; 0 flaky/51 active (Chromium only) |
-| S2.4 AI quality program | PARTIAL | 417-case set: held-out category 89.5% (>=90% target missed by 0.5pp), macro F1 89.8% (>=0.88 met); priority/severe recall below target |
+| S2.4 AI quality program | PARTIAL | 417-case set: held-out category 89.5% (>=90% target missed by 0.5pp), macro F1 89.8% (>=0.88 met); priority exact improved 2026-12-26 (63.3% overall / 54.9% held-out) but still below target; severe recall 84.8% / 80.8% below >=95% |
 
 ### Stage 3 - Production Readiness
 
