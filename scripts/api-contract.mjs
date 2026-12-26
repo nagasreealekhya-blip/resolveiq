@@ -9,7 +9,10 @@
 //     needs and are deleted afterwards (zero skips are allowed),
 //   - every documented non-GET operation's success path is executed (write-path
 //     sweep with chained temporary fixtures), and each executed step's request
-//     body and success response are validated against the declared schemas,
+//     body and success response are validated against the declared schemas;
+//     the admin profile rename used by the sweep is captured before the patch
+//     and restored in the cleanup pass (the sweep may share its database with
+//     later CI steps such as the Playwright matrix),
 //   - every documented JSON request body rejects an unknown field with 400 and every
 //     request body with required fields rejects an empty object with 400 (no side effects).
 // It also reports how many operations declare response/request schemas in OpenAPI
@@ -381,7 +384,14 @@ must(probe2res?.user?.id, "POST /auth/register (probe2)", "create failed");
 ctx.probe2 = probe2res.user.id;
 const probe2Email = probe2res.user.email;
 
-// admin self-profile patch
+// admin self-profile patch. Capture the seeded name first: in CI this sweep
+// shares its database with the Playwright matrix, and the rename is a
+// persistent change to a seeded user that the fixture cleanup cannot delete
+// (observed 2026-12-26: "Contract Admin Admin" broke the asset-register test's
+// /system admin/i assertion in all three browsers).
+const meBefore = await req("GET", "/auth/me", { cookie });
+const adminFirstName = (meBefore.json?.user ?? meBefore.json)?.firstName;
+must(adminFirstName, "GET /auth/me (capture admin name)", `status ${meBefore.status}`);
 await wstep("PATCH", "/auth/me/profile", { body: { firstName: "Contract Admin" } });
 
 // probe1 password change
@@ -715,6 +725,17 @@ for (const [method, path] of cleanup.reverse()) {
   }
   cleanupPass++;
   if (op && r.json !== undefined) validateAgainstDeclared(op, r.json, `${method} ${template}`);
+}
+
+// Restore the admin profile renamed by the self-profile step above: a persistent
+// change to seeded state, not a deletable fixture. Without this the sweep leaves
+// the shared CI database dirty for every later step (the Playwright matrix).
+const restoreProfile = await req("PATCH", "/auth/me/profile", { cookie, body: { firstName: adminFirstName } });
+if (restoreProfile.status < 200 || restoreProfile.status >= 300) {
+  cleanupFail++;
+  check(false, "cleanup PATCH /auth/me/profile (restore admin name)", `status ${restoreProfile.status}`);
+} else {
+  cleanupPass++;
 }
 
 // ---------- summary ----------
