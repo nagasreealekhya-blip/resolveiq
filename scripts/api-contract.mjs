@@ -53,9 +53,21 @@ const jsonSchemaCount = operations.filter(({ op }) => successMedia(op)?.mediaTyp
 
 let failures = 0;
 const results = [];
-const check = (ok, name, detail = "") => { if (!ok) failures++; results.push({ ok, name, detail }); };
+// Failures print immediately: a mid-run crash must not lose the evidence of what already failed.
+const check = (ok, name, detail = "") => { if (!ok) { failures++; console.error(`FAIL ${name}${detail ? `: ${detail}` : ""}`); } results.push({ ok, name, detail }); };
 let runtimeSchemaPass = 0, runtimeSchemaFail = 0;
 let requestSchemaPass = 0, requestSchemaFail = 0;
+
+// Abort diagnostics: an unhandled error (e.g. a socket-level fetch failure) otherwise kills
+// the run silently because results are only printed in the final summary.
+const dumpProgress = (err) => {
+  const failed = results.filter((r) => !r.ok);
+  console.error(`[api-contract] aborted: ${err?.stack || err}`);
+  console.error(`[api-contract] checks recorded before abort: ${results.length} (${failed.length} failed)`);
+  console.error(`[api-contract] runtime schema pass/fail so far: ${runtimeSchemaPass}/${runtimeSchemaFail}; request schema pass/fail so far: ${requestSchemaPass}/${requestSchemaFail}`);
+};
+process.on("uncaughtException", (err) => { dumpProgress(err); process.exit(1); });
+process.on("unhandledRejection", (err) => { dumpProgress(err); process.exit(1); });
 const validateAgainstDeclared = (op, body, label) => {
   const contract = successMedia(op);
   if (!contract) {
@@ -97,7 +109,14 @@ const validateRequestAgainstDeclared = (op, body, label) => {
 };
 
 async function req(method, path, { cookie, body, stream, form, headers: extraHeaders } = {}) {
-  const headers = { ...(body ? { "Content-Type": "application/json" } : {}), ...(cookie ? { Cookie: cookie } : {}), ...(extraHeaders || {}) };
+  // Connection: close is deliberate: the write sweep includes TOTP window waits
+  // (up to 30s, replay protection), which leave pooled keep-alive sockets idle
+  // beyond Express's 5s keepAliveTimeout; the server closes them and reusing one
+  // for a POST then fails with "other side closed" (observed in CI run
+  // 51925109392 at POST /auth/mfa/verify while the API process stayed alive).
+  // Per-request connections make the stale-socket race unreachable; the cost is
+  // negligible for a few hundred localhost requests.
+  const headers = { "Connection": "close", ...(body ? { "Content-Type": "application/json" } : {}), ...(cookie ? { Cookie: cookie } : {}), ...(extraHeaders || {}) };
   const r = await fetch(B + path, {
     method: method.toUpperCase(),
     headers,
