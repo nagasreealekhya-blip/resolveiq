@@ -17,8 +17,12 @@ jobs:
         with: { fetch-depth: 0 }
       # pnpm version comes from package.json "packageManager" (pnpm@9.0.0) — do not duplicate here
       - uses: pnpm/action-setup@v4
+      # Node 24 to match the dev host that produces the committed evidence artifacts:
+      # istanbul branch coverage measured differently across Node majors for the SAME
+      # code (78.74% on Node 22/Linux vs 78.27% on Node 24/Windows, run 51817948695),
+      # and the evidence drift gate compares coverage exactly.
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
+        with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       # Secret scan (tracked + non-ignored files; high-confidence token shapes, no extra dependency).
       - name: Secret scan (working tree)
